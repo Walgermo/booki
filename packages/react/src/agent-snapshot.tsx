@@ -1,4 +1,4 @@
-import { msg } from "@booki-aui/core/msg";
+import { agentSnapshotMessages } from "@booki-aui/core/msg/agent-snapshot";
 import { elementOf } from "@ui-sdk/react/observe";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import type { AgentBridge } from "./booki-agent.js";
@@ -149,7 +149,7 @@ export function AgentSnapshot({
     };
   }, [agent, scope, dialogs]);
 
-  const title = heading === undefined ? say(msg("agent-snapshot.heading")) : heading;
+  const title = heading === undefined ? say(agentSnapshotMessages.msg("agent-snapshot.heading")) : heading;
   const style: CSSProperties = {
     maxHeight: typeof maxHeight === "number" ? `${maxHeight}px` : maxHeight,
     overflowY: "auto",
@@ -167,7 +167,7 @@ export function AgentSnapshot({
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the capped snapshot is independently scrollable. */}
       <div data-slot="agent-snapshot-scroll" tabIndex={entries.length ? 0 : undefined} style={style}>
         {entries.length === 0 ? (
-          <p data-slot="agent-snapshot-empty">{emptyLabel ?? say(msg("agent-snapshot.empty"))}</p>
+          <p data-slot="agent-snapshot-empty">{emptyLabel ?? say(agentSnapshotMessages.msg("agent-snapshot.empty"))}</p>
         ) : (
           <ul data-slot="agent-snapshot-entries">
             {entries.map((entry) => (
@@ -177,12 +177,12 @@ export function AgentSnapshot({
                   <p data-slot="agent-snapshot-actions">{entry.actions.join(" · ")}</p>
                 ) : (
                   <p data-slot="agent-snapshot-actions" data-empty="">
-                    {say(msg("agent-snapshot.no-actions"))}
+                    {say(agentSnapshotMessages.msg("agent-snapshot.no-actions"))}
                   </p>
                 )}
                 {entry.confirm ? (
                   <p data-slot="agent-snapshot-confirm">
-                    {say(msg("agent-snapshot.confirm", { confirm: entry.confirm }))}
+                    {say(agentSnapshotMessages.msg("agent-snapshot.confirm", { confirm: entry.confirm }))}
                   </p>
                 ) : null}
                 <pre data-slot="agent-snapshot-state">{stateOf(entry)}</pre>

@@ -1,5 +1,6 @@
 import { safeMinorTotal } from "./money.js";
-import { BookiError, msg } from "./msg.js";
+import { agingMessages } from "./msg-aging.js";
+import { wordMessages } from "./msg-word.js";
 
 export type OpenItemKind = "receivable" | "payable";
 
@@ -72,12 +73,14 @@ function utcDay(value: unknown, what: string): number {
     const time = Date.parse(`${value}T00:00:00Z`);
     if (!Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === value) return time / DAY_MS;
   }
-  throw new BookiError("aging.date-format", { what, value: String(value) });
+  throw agingMessages.error("aging.date-format", { what, value: String(value) });
 }
 
 /** Whole calendar days from the due date to the as-of date, counted in UTC. Negative before the due date. */
 export function daysOverdue(dueDate: string, asOf: string): number {
-  return utcDay(asOf, msg("aging.what.as-of")) - utcDay(dueDate, msg("aging.what.due-date"));
+  return (
+    utcDay(asOf, agingMessages.msg("aging.what.as-of")) - utcDay(dueDate, agingMessages.msg("aging.what.due-date"))
+  );
 }
 
 /**
@@ -91,7 +94,7 @@ export function agingBuckets(limits: readonly number[] = DEFAULT_AGING_LIMITS): 
     limits[0] === 0 &&
     limits.every((limit, index) => Number.isSafeInteger(limit) && (index === 0 || limit > limits[index - 1]!));
   if (!valid) {
-    throw new BookiError("aging.limits", { value: String(JSON.stringify(limits)) });
+    throw agingMessages.error("aging.limits", { value: String(JSON.stringify(limits)) });
   }
   const buckets: AgingBucket[] = [{ id: "not-due", toDays: 0 }];
   for (let index = 1; index < limits.length; index += 1) {
@@ -113,7 +116,7 @@ function bucketIndex(days: number, limits: readonly number[]): number {
 
 function checkKind(kind: unknown): OpenItemKind {
   if (kind !== "receivable" && kind !== "payable") {
-    throw new BookiError("aging.kind", { value: String(kind) });
+    throw agingMessages.error("aging.kind", { value: String(kind) });
   }
   return kind;
 }
@@ -122,16 +125,16 @@ function checkItems(items: OpenItem[], kind: OpenItemKind | undefined): { kind: 
   const ids = new Set<string>();
   const kinds = new Set<OpenItemKind>();
   for (const item of items) {
-    if (ids.has(item.id)) throw new BookiError("aging.item-twice", { id: String(item.id) });
+    if (ids.has(item.id)) throw agingMessages.error("aging.item-twice", { id: String(item.id) });
     ids.add(item.id);
     if (!Number.isSafeInteger(item.amountMinor)) {
-      throw new BookiError("aging.item-amount", { id: String(item.id), value: String(item.amountMinor) });
+      throw agingMessages.error("aging.item-amount", { id: String(item.id), value: String(item.amountMinor) });
     }
     kinds.add(checkKind(item.kind));
   }
   if (kind === undefined) {
     if (kinds.size > 1) {
-      throw new BookiError("aging.mixed-kinds");
+      throw agingMessages.error("aging.mixed-kinds");
     }
     return { kind: [...kinds][0] ?? "receivable", items };
   }
@@ -153,12 +156,12 @@ export function ageItems(
   kind?: OpenItemKind,
 ): AgingReport {
   const columns = agingBuckets(buckets);
-  const today = utcDay(asOf, msg("aging.what.as-of"));
+  const today = utcDay(asOf, agingMessages.msg("aging.what.as-of"));
   const checked = checkItems(items, kind);
   const byParty = new Map<string, { partyId: string; partyName: string; amountsMinor: bigint[]; itemCount: number }>();
   const totalsMinor = columns.map(() => 0n);
   for (const item of checked.items) {
-    const days = today - utcDay(item.dueDate, msg("aging.what.item-due-date", { id: String(item.id) }));
+    const days = today - utcDay(item.dueDate, agingMessages.msg("aging.what.item-due-date", { id: String(item.id) }));
     const column = bucketIndex(days, buckets);
     let row = byParty.get(item.partyId);
     if (!row) {
@@ -208,12 +211,12 @@ export function partyItems(
   const limits = options.buckets ?? DEFAULT_AGING_LIMITS;
   const columns = agingBuckets(limits);
   if (options.bucket !== undefined && !columns.some((column) => column.id === options.bucket)) {
-    throw new BookiError("aging.no-bucket", {
+    throw agingMessages.error("aging.no-bucket", {
       bucket: String(options.bucket),
       buckets: columns.map((column) => column.id).join(", "),
     });
   }
-  const today = utcDay(asOf, msg("aging.what.as-of"));
+  const today = utcDay(asOf, agingMessages.msg("aging.what.as-of"));
   const checked = checkItems(items, options.kind);
   const id = String(partyId ?? "");
   const own = checked.items.filter((item) => item.partyId === id);
@@ -221,14 +224,17 @@ export function partyItems(
     const known = [...new Set(checked.items.map((item) => item.partyId))];
     const listed =
       known.length > 20
-        ? msg("word.and-more", { list: known.slice(0, 20).join(", "), count: known.length - 20 })
+        ? wordMessages.msg("word.and-more", { list: known.slice(0, 20).join(", "), count: known.length - 20 })
         : known.join(", ");
-    const params = { id, parties: listed || msg("word.none") };
-    throw new BookiError(checked.kind === "payable" ? "aging.no-party-payables" : "aging.no-party-receivables", params);
+    const params = { id, parties: listed || wordMessages.msg("word.none") };
+    throw agingMessages.error(
+      checked.kind === "payable" ? "aging.no-party-payables" : "aging.no-party-receivables",
+      params,
+    );
   }
   return own
     .map((item): AgedItem => {
-      const days = today - utcDay(item.dueDate, msg("aging.what.item-due-date", { id: String(item.id) }));
+      const days = today - utcDay(item.dueDate, agingMessages.msg("aging.what.item-due-date", { id: String(item.id) }));
       return { ...item, daysOverdue: days, bucket: columns[bucketIndex(days, limits)]!.id };
     })
     .filter((item) => options.bucket === undefined || item.bucket === options.bucket)
@@ -242,13 +248,13 @@ export function partyItems(
  */
 export function overdueParties(items: OpenItem[], asOf: string, minDays = 1, kind?: OpenItemKind): OverdueParty[] {
   if (!Number.isSafeInteger(minDays) || minDays < 1) {
-    throw new BookiError("aging.min-days", { value: String(minDays) });
+    throw agingMessages.error("aging.min-days", { value: String(minDays) });
   }
-  const today = utcDay(asOf, msg("aging.what.as-of"));
+  const today = utcDay(asOf, agingMessages.msg("aging.what.as-of"));
   const checked = checkItems(items, kind);
   const byParty = new Map<string, Omit<OverdueParty, "overdueMinor"> & { overdueMinor: bigint }>();
   for (const item of checked.items) {
-    const days = today - utcDay(item.dueDate, msg("aging.what.item-due-date", { id: String(item.id) }));
+    const days = today - utcDay(item.dueDate, agingMessages.msg("aging.what.item-due-date", { id: String(item.id) }));
     if (days < minDays) continue;
     const party = byParty.get(item.partyId) ?? {
       partyId: item.partyId,

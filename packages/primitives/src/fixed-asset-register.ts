@@ -14,7 +14,7 @@ import {
   type RunAccount,
   type ScheduleEntry,
 } from "@booki-aui/core/fixed-assets";
-import { BookiError } from "@booki-aui/core/msg";
+import { assetsMessages } from "@booki-aui/core/msg/assets";
 import { parseToMinor } from "@booki-aui/core/money";
 import { periodBounds } from "@booki-aui/core/period";
 import { createChange, definePrimitive, dispatch, type PrimitiveContext } from "@ui-sdk/core";
@@ -181,7 +181,7 @@ function fixedAssetRegisterApi(context: PrimitiveContext<Options, FixedAssetRegi
     const { assets } = context.store.get();
     const found = assets.find((item) => item.id === String(assetId));
     if (!found) {
-      throw new BookiError("assets.no-asset", {
+      throw assetsMessages.error("assets.no-asset", {
         id: String(assetId),
         ids: assets.map((item) => item.id).join(", ") || "none",
       });

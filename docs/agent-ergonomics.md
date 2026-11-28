@@ -35,7 +35,8 @@ fails on a number whose name says money but not its unit.
 Before this audit, most refusals that listed valid choices were literal English
 strings in `@booki-aui/primitives`, so a Norwegian person (or an agent working in
 Norwegian) got English. They now come from the message catalogue
-(`packages/core/src/messages-en.ts` / `messages-nb.ts`). The English wording of
+(English in `packages/core/src/msg-<prefix>.ts`, one file per code prefix,
+which `messages-en.ts` puts together; Norwegian in `messages-nb.ts`). The English wording of
 existing refusals is unchanged unless the row says otherwise.
 
 | Control | Rule | Gap | Fix |

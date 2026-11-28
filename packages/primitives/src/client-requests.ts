@@ -15,7 +15,8 @@ import {
   type ClientRequestPatch,
   type RedactedClientRequest,
 } from "@booki-aui/core/client-request";
-import { BookiError } from "@booki-aui/core/msg";
+import { permissionsMessages } from "@booki-aui/core/msg/permissions";
+import { requestMessages } from "@booki-aui/core/msg/request";
 import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { refuseDenied } from "./access.js";
 import { checkFields, commitSecret, recordOf } from "./fields.js";
@@ -130,7 +131,7 @@ function clientRequestsApi(context: PrimitiveContext<Options, ClientRequestsStat
     const requests = context.store.get().requests;
     const request = requests.find((item) => item.id === String(id));
     if (!request) {
-      throw new BookiError("request.no-request", {
+      throw requestMessages.error("request.no-request", {
         id: String(id),
         ids: requests.map((item) => item.id).join(", ") || "none",
       });
@@ -158,7 +159,7 @@ function clientRequestsApi(context: PrimitiveContext<Options, ClientRequestsStat
     });
   const person = (permission: string) => {
     const actor = String(context.options().actor ?? "").trim();
-    if (actor === "") throw new BookiError("permissions.signed-out", { permission });
+    if (actor === "") throw permissionsMessages.error("permissions.signed-out", { permission });
     return actor;
   };
   return {

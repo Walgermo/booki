@@ -1,4 +1,4 @@
-import { BookiError, msg } from "./msg.js";
+import { auditMessages } from "./msg-audit.js";
 
 /** Round half away from zero, on exact integer arithmetic. */
 function divRound(numerator: bigint, denominator: bigint): number {
@@ -10,8 +10,8 @@ function divRound(numerator: bigint, denominator: bigint): number {
 
 function whole(value: unknown, what: string, min?: number): number {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || (min !== undefined && value < min)) {
-    if (min !== undefined) throw new BookiError("audit.whole-min", { what, min, value: String(value) });
-    throw new BookiError("audit.whole", { what, value: String(value) });
+    if (min !== undefined) throw auditMessages.error("audit.whole-min", { what, min, value: String(value) });
+    throw auditMessages.error("audit.whole", { what, value: String(value) });
   }
   return value;
 }
@@ -43,18 +43,18 @@ export type Materiality = {
  * minor units. Performance and trivial are shares of overall materiality.
  */
 export function materiality(input: MaterialityInput): Materiality {
-  const benchmark = whole(input?.benchmarkMinor, msg("audit.what.benchmark"), 1);
-  const overallBp = whole(input.overallBp, msg("audit.what.overall"), 1);
-  const performanceBp = whole(input.performanceBp, msg("audit.what.performance"), 1);
-  const trivialBp = whole(input.trivialBp, msg("audit.what.trivial"), 0);
+  const benchmark = whole(input?.benchmarkMinor, auditMessages.msg("audit.what.benchmark"), 1);
+  const overallBp = whole(input.overallBp, auditMessages.msg("audit.what.overall"), 1);
+  const performanceBp = whole(input.performanceBp, auditMessages.msg("audit.what.performance"), 1);
+  const trivialBp = whole(input.trivialBp, auditMessages.msg("audit.what.trivial"), 0);
   if (overallBp > 10_000) {
-    throw new BookiError("audit.overall-too-high", { value: overallBp });
+    throw auditMessages.error("audit.overall-too-high", { value: overallBp });
   }
   if (performanceBp > 10_000) {
-    throw new BookiError("audit.performance-too-high", { value: performanceBp });
+    throw auditMessages.error("audit.performance-too-high", { value: performanceBp });
   }
   if (trivialBp > performanceBp) {
-    throw new BookiError("audit.trivial-too-high", { trivial: trivialBp, performance: performanceBp });
+    throw auditMessages.error("audit.trivial-too-high", { trivial: trivialBp, performance: performanceBp });
   }
   const overallMinor = divRound(BigInt(benchmark) * BigInt(overallBp), 10_000n);
   return {
@@ -147,14 +147,14 @@ function below(next: () => number, n: bigint): bigint {
 
 /** Throws when an id is missing or repeated or an amount is not whole minor units. Returns the items in id order. */
 export function checkPopulation(population: PopulationItem[]): PopulationItem[] {
-  if (!Array.isArray(population)) throw new BookiError("audit.population-shape");
+  if (!Array.isArray(population)) throw auditMessages.error("audit.population-shape");
   const ids = new Set<string>();
   for (const item of population) {
     const id = typeof item?.id === "string" ? item.id.trim() : "";
-    if (id === "") throw new BookiError("audit.population-id-required");
-    if (ids.has(item.id)) throw new BookiError("audit.population-id-twice", { id: String(item.id) });
+    if (id === "") throw auditMessages.error("audit.population-id-required");
+    if (ids.has(item.id)) throw auditMessages.error("audit.population-id-twice", { id: String(item.id) });
     ids.add(item.id);
-    whole(item.amountMinor, msg("audit.what.population-amount", { id: String(item.id) }));
+    whole(item.amountMinor, auditMessages.msg("audit.what.population-amount", { id: String(item.id) }));
   }
   return [...population].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
@@ -174,23 +174,26 @@ const absTotal = (items: Pick<PopulationItem, "amountMinor">[]) =>
 export function drawSample(population: PopulationItem[], options: SampleOptions): Sample {
   const ordered = checkPopulation(population);
   if (typeof options !== "object" || options === null) {
-    throw new BookiError("audit.sample-options");
+    throw auditMessages.error("audit.sample-options");
   }
   const { method } = options;
   if (!SAMPLE_METHODS.includes(method)) {
-    throw new BookiError("audit.unknown-method", {
+    throw auditMessages.error("audit.unknown-method", {
       method: String(JSON.stringify(method)),
       methods: SAMPLE_METHODS.join(", "),
     });
   }
   if (typeof options.seed !== "string" || options.seed.trim() === "") {
-    throw new BookiError("audit.seed-required");
+    throw auditMessages.error("audit.seed-required");
   }
-  if (ordered.length === 0) throw new BookiError("audit.population-empty");
+  if (ordered.length === 0) throw auditMessages.error("audit.population-empty");
   const seed = options.seed;
-  const size = options.size === undefined ? undefined : whole(options.size, msg("audit.what.sample-size"), 1);
+  const size =
+    options.size === undefined ? undefined : whole(options.size, auditMessages.msg("audit.what.sample-size"), 1);
   const tolerable =
-    options.tolerableMinor === undefined ? undefined : whole(options.tolerableMinor, msg("audit.what.tolerable"), 1);
+    options.tolerableMinor === undefined
+      ? undefined
+      : whole(options.tolerableMinor, auditMessages.msg("audit.what.tolerable"), 1);
   const populationAbsMinor = absTotal(ordered);
   const base = {
     method,
@@ -202,15 +205,15 @@ export function drawSample(population: PopulationItem[], options: SampleOptions)
 
   if (method === "all-above") {
     if (tolerable === undefined) {
-      throw new BookiError("audit.all-above-needs-tolerable");
+      throw auditMessages.error("audit.all-above-needs-tolerable");
     }
     return { ...base, tolerableMinor: tolerable, items: ordered.filter((item) => abs(item.amountMinor) >= tolerable) };
   }
 
   if (method === "random") {
-    if (size === undefined) throw new BookiError("audit.random-needs-size");
+    if (size === undefined) throw auditMessages.error("audit.random-needs-size");
     if (size > ordered.length) {
-      throw new BookiError("audit.random-too-many", { size, count: ordered.length });
+      throw auditMessages.error("audit.random-too-many", { size, count: ordered.length });
     }
     const next = seeded(seed);
     // Partial Fisher–Yates over positions; the picked positions are then put back in id order.
@@ -232,10 +235,10 @@ export function drawSample(population: PopulationItem[], options: SampleOptions)
 
   // monetary-unit
   if (populationAbsMinor === 0) {
-    throw new BookiError("audit.mus-all-zero");
+    throw auditMessages.error("audit.mus-all-zero");
   }
   if (size === undefined && tolerable === undefined) {
-    throw new BookiError("audit.mus-needs-size");
+    throw auditMessages.error("audit.mus-needs-size");
   }
   // With a size, the interval is the population divided by it, rounded up so there are never more points than asked for.
   const interval =
@@ -321,19 +324,19 @@ export function startWorkpaper(sample: Sample, previous?: Workpaper): Workpaper 
 
 function assertUnsigned(workpaper: Workpaper): void {
   if (workpaper.reviewer) {
-    throw new BookiError("audit.locked-reviewed", { by: String(workpaper.reviewer.by) });
+    throw auditMessages.error("audit.locked-reviewed", { by: String(workpaper.reviewer.by) });
   }
   if (workpaper.preparer) {
-    throw new BookiError("audit.locked-prepared", { by: String(workpaper.preparer.by) });
+    throw auditMessages.error("audit.locked-prepared", { by: String(workpaper.preparer.by) });
   }
 }
 
 function findItem(workpaper: Workpaper, itemId: string): WorkpaperItem {
   const item = workpaper.items.find((entry) => entry.id === itemId);
   if (!item) {
-    throw new BookiError("audit.no-item", {
+    throw auditMessages.error("audit.no-item", {
       id: String(itemId),
-      items: workpaper.items.map((entry) => entry.id).join(", ") || msg("audit.none-draw-first"),
+      items: workpaper.items.map((entry) => entry.id).join(", ") || auditMessages.msg("audit.none-draw-first"),
     });
   }
   return item;
@@ -341,7 +344,7 @@ function findItem(workpaper: Workpaper, itemId: string): WorkpaperItem {
 
 function who(by: string): string {
   const actor = String(by ?? "").trim();
-  if (actor === "") throw new BookiError("audit.change-actor-required");
+  if (actor === "") throw auditMessages.error("audit.change-actor-required");
   return actor;
 }
 
@@ -364,16 +367,16 @@ export function setItemResult(
   const actor = who(by);
   const item = findItem(workpaper, String(itemId));
   if (!TEST_RESULTS.includes(result)) {
-    throw new BookiError("audit.unknown-result", {
+    throw auditMessages.error("audit.unknown-result", {
       result: String(JSON.stringify(result)),
       id: String(item.id),
       results: TEST_RESULTS.join(", "),
     });
   }
   if (misstatementMinor !== undefined && misstatementMinor !== null) {
-    whole(misstatementMinor, msg("audit.what.misstatement", { id: String(item.id) }));
+    whole(misstatementMinor, auditMessages.msg("audit.what.misstatement", { id: String(item.id) }));
     if (result !== "exception" && misstatementMinor !== 0) {
-      throw new BookiError("audit.misstatement-needs-exception", { id: String(item.id), result: String(result) });
+      throw auditMessages.error("audit.misstatement-needs-exception", { id: String(item.id), result: String(result) });
     }
   }
   const { misstatementMinor: _old, ...rest } = item;
@@ -398,9 +401,11 @@ export function setItemTickMark(
   const item = findItem(workpaper, String(itemId));
   const mark = String(symbol ?? "");
   if (mark !== "" && !legend.some((entry) => entry.symbol === mark)) {
-    throw new BookiError("audit.unknown-tick-mark", {
+    throw auditMessages.error("audit.unknown-tick-mark", {
       mark,
-      marks: legend.map((entry) => `${entry.symbol} (${entry.meaning})`).join(", ") || msg("audit.none-legend-empty"),
+      marks:
+        legend.map((entry) => `${entry.symbol} (${entry.meaning})`).join(", ") ||
+        auditMessages.msg("audit.none-legend-empty"),
     });
   }
   const { tickMark: _old, ...rest } = item;
@@ -461,7 +466,7 @@ export function summarizeSample(workpaper: Workpaper, tolerableMinor?: number): 
   const tolerable =
     tolerableMinor === undefined
       ? workpaper.sample?.tolerableMinor
-      : whole(tolerableMinor, msg("audit.what.tolerable"), 0);
+      : whole(tolerableMinor, auditMessages.msg("audit.what.tolerable"), 0);
   const known = items.reduce((sum, item) => sum + (item.result === "exception" ? (item.misstatementMinor ?? 0) : 0), 0);
   const sampledAbsMinor = absTotal(items);
   const populationAbsMinor = workpaper.sample?.populationAbsMinor ?? sampledAbsMinor;
@@ -487,15 +492,17 @@ export function summarizeSample(workpaper: Workpaper, tolerableMinor?: number): 
 /** Everything that stops the workpaper from being signed, as sentences. */
 export function workpaperIssues(workpaper: Workpaper): string[] {
   const issues: string[] = [];
-  if (!workpaper.sample) issues.push(msg("audit.no-sample"));
-  else if (workpaper.items.length === 0) issues.push(msg("audit.sample-empty"));
+  if (!workpaper.sample) issues.push(auditMessages.msg("audit.no-sample"));
+  else if (workpaper.items.length === 0) issues.push(auditMessages.msg("audit.sample-empty"));
   const untested = workpaper.items.filter((item) => item.result === "untested");
   if (untested.length > 0) {
-    issues.push(msg("audit.untested", { count: untested.length, ids: untested.map((item) => item.id).join(", ") }));
+    issues.push(
+      auditMessages.msg("audit.untested", { count: untested.length, ids: untested.map((item) => item.id).join(", ") }),
+    );
   }
   for (const item of workpaper.items) {
     if (item.result === "exception" && !item.note) {
-      issues.push(msg("audit.exception-without-note", { id: String(item.id) }));
+      issues.push(auditMessages.msg("audit.exception-without-note", { id: String(item.id) }));
     }
   }
   return issues;
@@ -504,7 +511,7 @@ export function workpaperIssues(workpaper: Workpaper): string[] {
 /** Throws while an item is untested or an exception has no note. */
 export function assertReadyForSignOff(workpaper: Workpaper): void {
   const issues = workpaperIssues(workpaper);
-  if (issues.length > 0) throw new BookiError("audit.not-ready", { issues });
+  if (issues.length > 0) throw auditMessages.error("audit.not-ready", { issues });
 }
 
 /**
@@ -513,19 +520,19 @@ export function assertReadyForSignOff(workpaper: Workpaper): void {
  */
 export function signOffWorkpaper(workpaper: Workpaper, role: SignOffRole, by: string, at: string): Workpaper {
   const actor = String(by ?? "").trim();
-  if (actor === "") throw new BookiError("audit.signer-required");
+  if (actor === "") throw auditMessages.error("audit.signer-required");
   if (role !== "preparer" && role !== "reviewer") {
-    throw new BookiError("audit.unknown-role", { role: String(JSON.stringify(role)) });
+    throw auditMessages.error("audit.unknown-role", { role: String(JSON.stringify(role)) });
   }
   assertReadyForSignOff(workpaper);
   if (role === "preparer") {
-    if (workpaper.preparer) throw new BookiError("audit.already-prepared", { by: String(workpaper.preparer.by) });
+    if (workpaper.preparer) throw auditMessages.error("audit.already-prepared", { by: String(workpaper.preparer.by) });
     return { ...workpaper, preparer: { by: actor, at } };
   }
-  if (!workpaper.preparer) throw new BookiError("audit.preparer-first");
-  if (workpaper.reviewer) throw new BookiError("audit.already-reviewed", { by: String(workpaper.reviewer.by) });
+  if (!workpaper.preparer) throw auditMessages.error("audit.preparer-first");
+  if (workpaper.reviewer) throw auditMessages.error("audit.already-reviewed", { by: String(workpaper.reviewer.by) });
   if (workpaper.preparer.by === actor) {
-    throw new BookiError("audit.preparer-cannot-review", { actor });
+    throw auditMessages.error("audit.preparer-cannot-review", { actor });
   }
   return { ...workpaper, reviewer: { by: actor, at } };
 }
@@ -536,17 +543,17 @@ export function signOffWorkpaper(workpaper: Workpaper, role: SignOffRole, by: st
  */
 export function withdrawSignOff(workpaper: Workpaper, by: string): Workpaper {
   const actor = String(by ?? "").trim();
-  if (actor === "") throw new BookiError("audit.withdrawer-required");
+  if (actor === "") throw auditMessages.error("audit.withdrawer-required");
   if (workpaper.reviewer) {
     if (workpaper.reviewer.by !== actor) {
-      throw new BookiError("audit.only-reviewer-withdraws", { by: String(workpaper.reviewer.by) });
+      throw auditMessages.error("audit.only-reviewer-withdraws", { by: String(workpaper.reviewer.by) });
     }
     const { reviewer: _reviewer, ...rest } = workpaper;
     return rest;
   }
-  if (!workpaper.preparer) throw new BookiError("audit.nothing-to-withdraw");
+  if (!workpaper.preparer) throw auditMessages.error("audit.nothing-to-withdraw");
   if (workpaper.preparer.by !== actor) {
-    throw new BookiError("audit.only-preparer-withdraws", { by: String(workpaper.preparer.by) });
+    throw auditMessages.error("audit.only-preparer-withdraws", { by: String(workpaper.preparer.by) });
   }
   const { preparer: _preparer, ...rest } = workpaper;
   return rest;

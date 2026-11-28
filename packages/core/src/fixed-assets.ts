@@ -1,4 +1,5 @@
-import { BookiError, msg } from "./msg.js";
+import { agingMessages } from "./msg-aging.js";
+import { assetsMessages } from "./msg-assets.js";
 import { parsePeriodCode, periodBounds } from "./period.js";
 import type { NewVoucherLine } from "./voucher.js";
 
@@ -61,7 +62,7 @@ function parseDay(value: unknown, what: string): Day {
   const day = Number(match?.[3]);
   const last = match ? new Date(Date.UTC(year, month, 0)).getUTCDate() : 0;
   if (!match || month < 1 || month > 12 || day < 1 || day > last) {
-    throw new BookiError("assets.date-format", { what, value: String(JSON.stringify(value)) });
+    throw assetsMessages.error("assets.date-format", { what, value: String(JSON.stringify(value)) });
   }
   return { year, month, day, index: year * 12 + (month - 1), lastOfMonth: day === last };
 }
@@ -71,8 +72,8 @@ const monthCode = (index: number) => `${Math.floor(index / 12)}-${pad2((index % 
 function whole(value: unknown, what: string, assetId: string, min: number, max?: number): number {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < min || (max !== undefined && value > max)) {
     if (max !== undefined)
-      throw new BookiError("assets.whole-range", { id: assetId, what, min, max, value: String(value) });
-    throw new BookiError("assets.whole-min", { id: assetId, what, min, value: String(value) });
+      throw assetsMessages.error("assets.whole-range", { id: assetId, what, min, max, value: String(value) });
+    throw assetsMessages.error("assets.whole-min", { id: assetId, what, min, value: String(value) });
   }
   return value;
 }
@@ -80,27 +81,27 @@ function whole(value: unknown, what: string, assetId: string, min: number, max?:
 /** Check one asset and return it. Throws with a sentence that says what to fix. */
 export function validateAsset(asset: FixedAsset): FixedAsset {
   const id = typeof asset?.id === "string" ? asset.id.trim() : "";
-  if (id === "") throw new BookiError("assets.id-required");
-  const acquired = parseDay(asset.acquiredOn, msg("assets.what.asset-acquisition-date", { id }));
-  const cost = whole(asset.costMinor, msg("assets.what.cost"), id, 0);
-  whole(asset.residualMinor, msg("assets.what.residual"), id, 0, cost);
+  if (id === "") throw assetsMessages.error("assets.id-required");
+  const acquired = parseDay(asset.acquiredOn, assetsMessages.msg("assets.what.asset-acquisition-date", { id }));
+  const cost = whole(asset.costMinor, assetsMessages.msg("assets.what.cost"), id, 0);
+  whole(asset.residualMinor, assetsMessages.msg("assets.what.residual"), id, 0, cost);
   if (!DEPRECIATION_METHODS.includes(asset.method)) {
-    throw new BookiError("assets.unknown-method", {
+    throw assetsMessages.error("assets.unknown-method", {
       id,
       method: String(JSON.stringify(asset.method)),
       methods: DEPRECIATION_METHODS.join(", "),
     });
   }
   if (asset.method === "straight-line" || asset.usefulLifeMonths !== undefined) {
-    whole(asset.usefulLifeMonths, msg("assets.what.useful-life"), id, 1, MAX_SCHEDULE_MONTHS);
+    whole(asset.usefulLifeMonths, assetsMessages.msg("assets.what.useful-life"), id, 1, MAX_SCHEDULE_MONTHS);
   }
   if (asset.method === "declining-balance") {
-    whole(asset.rateBp, msg("assets.what.rate"), id, 1, 10_000);
+    whole(asset.rateBp, assetsMessages.msg("assets.what.rate"), id, 1, 10_000);
   }
   if (asset.disposedOn !== undefined) {
-    const disposed = parseDay(asset.disposedOn, msg("assets.what.asset-disposal-date", { id }));
+    const disposed = parseDay(asset.disposedOn, assetsMessages.msg("assets.what.asset-disposal-date", { id }));
     if (disposed.index < acquired.index || (disposed.index === acquired.index && disposed.day < acquired.day)) {
-      throw new BookiError("assets.disposed-before-acquired", {
+      throw assetsMessages.error("assets.disposed-before-acquired", {
         id,
         disposed: asset.disposedOn,
         acquired: asset.acquiredOn,
@@ -108,9 +109,9 @@ export function validateAsset(asset: FixedAsset): FixedAsset {
     }
   }
   if (asset.disposalProceedsMinor !== undefined) {
-    whole(asset.disposalProceedsMinor, msg("assets.what.proceeds"), id, 0);
+    whole(asset.disposalProceedsMinor, assetsMessages.msg("assets.what.proceeds"), id, 0);
     if (asset.disposedOn === undefined) {
-      throw new BookiError("assets.proceeds-without-date", { id });
+      throw assetsMessages.error("assets.proceeds-without-date", { id });
     }
   }
   return asset;
@@ -118,11 +119,11 @@ export function validateAsset(asset: FixedAsset): FixedAsset {
 
 /** Throws when an asset is invalid or an id is repeated. */
 export function checkAssets(assets: FixedAsset[]): void {
-  if (!Array.isArray(assets)) throw new BookiError("assets.list-shape");
+  if (!Array.isArray(assets)) throw assetsMessages.error("assets.list-shape");
   const ids = new Set<string>();
   for (const asset of assets) {
     validateAsset(asset);
-    if (ids.has(asset.id)) throw new BookiError("assets.id-twice", { id: String(asset.id) });
+    if (ids.has(asset.id)) throw assetsMessages.error("assets.id-twice", { id: String(asset.id) });
     ids.add(asset.id);
   }
 }
@@ -135,9 +136,11 @@ export function checkAssets(assets: FixedAsset[]): void {
  */
 export function depreciationSchedule(asset: FixedAsset): ScheduleEntry[] {
   validateAsset(asset);
-  const first = parseDay(asset.acquiredOn, msg("assets.what.acquisition-date")).index;
+  const first = parseDay(asset.acquiredOn, assetsMessages.msg("assets.what.acquisition-date")).index;
   const stop =
-    asset.disposedOn === undefined ? Infinity : parseDay(asset.disposedOn, msg("assets.what.disposal-date")).index;
+    asset.disposedOn === undefined
+      ? Infinity
+      : parseDay(asset.disposedOn, assetsMessages.msg("assets.what.disposal-date")).index;
   const depreciable = asset.costMinor - asset.residualMinor;
   const entries: ScheduleEntry[] = [];
   let accumulated = 0;
@@ -176,11 +179,11 @@ function monthRange(periodCode: string): { from: number; to: number } {
   const period = typeof periodCode === "string" ? parsePeriodCode(periodCode) : null;
   const bounds = period ? periodBounds(period) : null;
   if (!period || !bounds) {
-    throw new BookiError("assets.period-code", { value: String(JSON.stringify(periodCode)) });
+    throw assetsMessages.error("assets.period-code", { value: String(JSON.stringify(periodCode)) });
   }
   return {
-    from: parseDay(bounds.from, msg("assets.what.period-start")).index,
-    to: parseDay(bounds.to, msg("assets.what.period-end")).index,
+    from: parseDay(bounds.from, assetsMessages.msg("assets.what.period-start")).index,
+    to: parseDay(bounds.to, assetsMessages.msg("assets.what.period-end")).index,
   };
 }
 
@@ -205,7 +208,7 @@ export function depreciationFor(asset: FixedAsset, periodCode: string): number {
  * before it.
  */
 export function accumulatedDepreciation(asset: FixedAsset, date: string): number {
-  const day = parseDay(date, msg("aging.what.as-of"));
+  const day = parseDay(date, agingMessages.msg("aging.what.as-of"));
   const through = day.lastOfMonth ? day.index : day.index - 1;
   const lastCode = monthCode(through);
   let accumulated = 0;
@@ -222,7 +225,7 @@ export function accumulatedDepreciation(asset: FixedAsset, date: string): number
  */
 export function carryingAmount(asset: FixedAsset, date: string): number {
   validateAsset(asset);
-  parseDay(date, msg("aging.what.as-of"));
+  parseDay(date, agingMessages.msg("aging.what.as-of"));
   if (date < asset.acquiredOn) return 0;
   if (asset.disposedOn !== undefined && date >= asset.disposedOn) return 0;
   return asset.costMinor - accumulatedDepreciation(asset, date);
@@ -245,17 +248,17 @@ export type Disposal = {
 export function disposeAsset(asset: FixedAsset, date: string, proceedsMinor: number): Disposal {
   validateAsset(asset);
   if (asset.disposedOn !== undefined) {
-    throw new BookiError("assets.already-disposed", { id: String(asset.id), date: asset.disposedOn });
+    throw assetsMessages.error("assets.already-disposed", { id: String(asset.id), date: asset.disposedOn });
   }
-  parseDay(date, msg("assets.what.asset-disposal-date", { id: String(asset.id) }));
+  parseDay(date, assetsMessages.msg("assets.what.asset-disposal-date", { id: String(asset.id) }));
   if (date < asset.acquiredOn) {
-    throw new BookiError("assets.dispose-before-acquired", {
+    throw assetsMessages.error("assets.dispose-before-acquired", {
       id: String(asset.id),
       date: String(date),
       acquired: asset.acquiredOn,
     });
   }
-  const proceeds = whole(proceedsMinor, msg("assets.what.proceeds"), asset.id, 0);
+  const proceeds = whole(proceedsMinor, assetsMessages.msg("assets.what.proceeds"), asset.id, 0);
   const next: FixedAsset = { ...asset, disposedOn: date, disposalProceedsMinor: proceeds };
   const carryingMinor = asset.costMinor - (depreciationSchedule(next).at(-1)?.accumulatedMinor ?? 0);
   return { asset: next, carryingMinor, proceedsMinor: proceeds, gainLossMinor: proceeds - carryingMinor };
@@ -287,7 +290,7 @@ export type DepreciationRun = {
 function account(value: RunAccount | undefined, option: string): RunAccount {
   const number = typeof value?.number === "string" ? value.number.trim() : "";
   if (number === "") {
-    throw new BookiError("assets.run-account", { option });
+    throw assetsMessages.error("assets.run-account", { option });
   }
   return { number, name: String(value?.name ?? "") };
 }
@@ -308,8 +311,8 @@ export function depreciationRun(
   for (const done of options.runs ?? []) {
     const overlap = periodMonths(done).filter((month) => months.includes(month));
     if (overlap.length > 0) {
-      if (done === periodCode) throw new BookiError("assets.already-run", { period: String(periodCode) });
-      throw new BookiError("assets.run-overlaps", {
+      if (done === periodCode) throw assetsMessages.error("assets.already-run", { period: String(periodCode) });
+      throw assetsMessages.error("assets.run-overlaps", {
         period: String(periodCode),
         done: String(done),
         months: overlap.join(", "),
@@ -351,16 +354,26 @@ export function depreciationRun(
     if (acquiredMonth > last) {
       skip(
         "not-acquired",
-        msg("assets.skip.not-acquired", { id: asset.id, acquired: asset.acquiredOn, period: periodCode }),
+        assetsMessages.msg("assets.skip.not-acquired", {
+          id: asset.id,
+          acquired: asset.acquiredOn,
+          period: periodCode,
+        }),
       );
     } else if (disposedMonth !== undefined && disposedMonth <= first) {
-      skip("disposed", msg("assets.skip.disposed", { id: asset.id, date: String(asset.disposedOn) }));
+      skip("disposed", assetsMessages.msg("assets.skip.disposed", { id: asset.id, date: String(asset.disposedOn) }));
     } else if (asset.costMinor === asset.residualMinor) {
-      skip("nothing-to-depreciate", msg("assets.skip.residual-equals-cost", { id: asset.id }));
+      skip("nothing-to-depreciate", assetsMessages.msg("assets.skip.residual-equals-cost", { id: asset.id }));
     } else if ((depreciationSchedule(asset).at(-1)?.period ?? "") < first) {
-      skip("fully-depreciated", msg("assets.skip.fully-depreciated", { id: asset.id, period: periodCode }));
+      skip(
+        "fully-depreciated",
+        assetsMessages.msg("assets.skip.fully-depreciated", { id: asset.id, period: periodCode }),
+      );
     } else {
-      skip("nothing-to-depreciate", msg("assets.skip.nothing-in-period", { id: asset.id, period: periodCode }));
+      skip(
+        "nothing-to-depreciate",
+        assetsMessages.msg("assets.skip.nothing-in-period", { id: asset.id, period: periodCode }),
+      );
     }
   }
   return run;
@@ -375,9 +388,9 @@ export function assertRunnable(
   const run = depreciationRun(assets, periodCode, options);
   if (run.lines.length === 0) {
     const reasons = run.skipped.map((skip) => skip.reason);
-    throw new BookiError("assets.nothing-to-run", {
+    throw assetsMessages.error("assets.nothing-to-run", {
       period: String(periodCode),
-      reasons: reasons.length > 0 ? reasons : [msg("assets.no-assets")],
+      reasons: reasons.length > 0 ? reasons : [assetsMessages.msg("assets.no-assets")],
     });
   }
   return run;

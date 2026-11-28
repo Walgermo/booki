@@ -10,7 +10,7 @@ import {
   type InvoiceTotals,
   type TaxCategory,
 } from "@booki-aui/core/invoice";
-import { BookiError } from "@booki-aui/core/msg";
+import { invoiceMessages } from "@booki-aui/core/msg/invoice";
 import { parseToMinor } from "@booki-aui/core/money";
 import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { refuseDenied } from "./access.js";
@@ -142,7 +142,7 @@ function invoiceEditorApi(context: PrimitiveContext<Options, InvoiceEditorState,
     const invoice = draft();
     const current = invoice.lines.find((line) => line.id === String(lineId));
     if (!current) {
-      throw new BookiError("invoice.no-line", {
+      throw invoiceMessages.error("invoice.no-line", {
         id: String(lineId),
         lines: invoice.lines.map((line) => line.id).join(", ") || "none",
       });
@@ -161,7 +161,7 @@ function invoiceEditorApi(context: PrimitiveContext<Options, InvoiceEditorState,
   function removeLine(lineId: string, event?: Event) {
     const invoice = draft();
     if (!invoice.lines.some((line) => line.id === String(lineId))) {
-      throw new BookiError("invoice.no-line", {
+      throw invoiceMessages.error("invoice.no-line", {
         id: String(lineId),
         lines: invoice.lines.map((line) => line.id).join(", ") || "none",
       });
@@ -187,7 +187,7 @@ function invoiceEditorApi(context: PrimitiveContext<Options, InvoiceEditorState,
     const fields = invoiceLineFields(input, id);
     const missing = (["quantityMilli", "unitPriceMinor"] as const).filter((key) => fields[key] === undefined);
     if (missing.length) {
-      throw new BookiError("invoice.line-missing", {
+      throw invoiceMessages.error("invoice.line-missing", {
         id,
         fields: missing.map((key) => (key === "quantityMilli" ? "quantity" : key)).join(", "),
       });

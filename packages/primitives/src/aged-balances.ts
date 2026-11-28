@@ -12,7 +12,8 @@ import {
   type OpenItemKind,
   type OverdueParty,
 } from "@booki-aui/core/aging";
-import { BookiError, isBookiError } from "@booki-aui/core/msg";
+import { agingMessages } from "@booki-aui/core/msg/aging";
+import { hasMessageCode } from "@booki-aui/core/msg/check";
 import { matchingRows, normalizeQuery, tableView, type TableColumn, type TableQuery } from "@booki-aui/core/table";
 import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { freshQuery, queryMethods, queryOptionKinds, type QueryOptions, type TablePaging } from "./table-query.js";
@@ -98,7 +99,10 @@ export const itemColumns: TableColumn<AgedItem>[] = [
 export function checkBucket(buckets: AgingBucket[], value: unknown): string {
   const id = String(value ?? "").trim();
   if (!buckets.some((bucket) => bucket.id === id)) {
-    throw new BookiError("aging.no-bucket", { bucket: id, buckets: buckets.map((bucket) => bucket.id).join(", ") });
+    throw agingMessages.error("aging.no-bucket", {
+      bucket: id,
+      buckets: buckets.map((bucket) => bucket.id).join(", "),
+    });
   }
   return id;
 }
@@ -256,7 +260,7 @@ function display(
   try {
     return { ...derive(options, asOf, partyId, query, tableQuery), issues: [] as string[] };
   } catch (error) {
-    if (!isBookiError(error) || error.code !== "money.not-safe-integer") throw error;
+    if (!hasMessageCode(error, "money.not-safe-integer")) throw error;
     return { ...derive({ ...options, items: [] }, "", null), issues: [error.message] };
   }
 }

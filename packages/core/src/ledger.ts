@@ -1,4 +1,5 @@
-import { BookiError, msg } from "./msg.js";
+import { ledgerMessages } from "./msg-ledger.js";
+import { wordMessages } from "./msg-word.js";
 import { isIsoDate } from "./iso-date.js";
 import { periodBounds } from "./period.js";
 
@@ -105,13 +106,13 @@ export function checkRange(range: LedgerRange = {}): LedgerRange {
   const from = range.from === "" || range.from === null ? undefined : range.from;
   const to = range.to === "" || range.to === null ? undefined : range.to;
   if (from !== undefined && !isIsoDate(from)) {
-    throw new BookiError("ledger.range-start-format", { value: String(from) });
+    throw ledgerMessages.error("ledger.range-start-format", { value: String(from) });
   }
   if (to !== undefined && !isIsoDate(to)) {
-    throw new BookiError("ledger.range-end-format", { value: String(to) });
+    throw ledgerMessages.error("ledger.range-end-format", { value: String(to) });
   }
   if (from !== undefined && to !== undefined && from > to) {
-    throw new BookiError("ledger.range-order", { from: String(from), to: String(to) });
+    throw ledgerMessages.error("ledger.range-order", { from: String(from), to: String(to) });
   }
   return { ...(from === undefined ? {} : { from }), ...(to === undefined ? {} : { to }) };
 }
@@ -123,14 +124,14 @@ function checkEntry(entry: LedgerEntry): void {
     entry.debitMinor < 0 ||
     entry.creditMinor < 0
   ) {
-    throw new BookiError("ledger.entry-amounts", {
+    throw ledgerMessages.error("ledger.entry-amounts", {
       id: String(entry.id),
       debit: String(entry.debitMinor),
       credit: String(entry.creditMinor),
     });
   }
   if (!isIsoDate(entry.date)) {
-    throw new BookiError("ledger.entry-date", { id: String(entry.id), value: String(entry.date) });
+    throw ledgerMessages.error("ledger.entry-date", { id: String(entry.id), value: String(entry.date) });
   }
 }
 
@@ -140,9 +141,9 @@ function compareText(a: string, b: string): number {
 
 function knownAccounts(entries: LedgerEntry[]): string {
   const accounts = [...new Set(entries.map((entry) => entry.account))].sort(compareText);
-  if (accounts.length === 0) return msg("word.none");
+  if (accounts.length === 0) return wordMessages.msg("word.none");
   return accounts.length > 20
-    ? msg("word.and-more", { list: accounts.slice(0, 20).join(", "), count: accounts.length - 20 })
+    ? wordMessages.msg("word.and-more", { list: accounts.slice(0, 20).join(", "), count: accounts.length - 20 })
     : accounts.join(", ");
 }
 
@@ -227,20 +228,22 @@ export function trialBalance(entries: LedgerEntry[], range: LedgerRange = {}): T
   if (!result.balanced) {
     const off = unbalancedVouchers(entries, range);
     const namedCommaList = off.slice(0, 5).map((voucher) =>
-      msg("ledger.voucher-difference", {
+      ledgerMessages.msg("ledger.voucher-difference", {
         voucher: voucher.voucherNumber || voucher.voucherId,
         difference: voucher.differenceMinor,
       }),
     );
     const opening =
-      result.totals.openingMinor === 0 ? "" : msg("ledger.opening-off", { opening: result.totals.openingMinor });
+      result.totals.openingMinor === 0
+        ? ""
+        : ledgerMessages.msg("ledger.opening-off", { opening: result.totals.openingMinor });
     const tail =
       off.length === 0
-        ? msg("ledger.split-voucher")
+        ? ledgerMessages.msg("ledger.split-voucher")
         : off.length > 5
-          ? msg("ledger.unbalanced-vouchers-more", { namedCommaList, count: off.length - 5 })
-          : msg("ledger.unbalanced-vouchers", { namedCommaList });
-    throw new BookiError("ledger.not-balanced", {
+          ? ledgerMessages.msg("ledger.unbalanced-vouchers-more", { namedCommaList, count: off.length - 5 })
+          : ledgerMessages.msg("ledger.unbalanced-vouchers", { namedCommaList });
+    throw ledgerMessages.error("ledger.not-balanced", {
       debit: result.totals.debitMinor,
       credit: result.totals.creditMinor,
       opening,
@@ -297,7 +300,7 @@ export function accountLedger(entries: LedgerEntry[], account: string, range: Le
     else inRange.push(entry);
   }
   if (accountName === undefined) {
-    throw new BookiError("ledger.no-account", { number, accounts: knownAccounts(entries) });
+    throw ledgerMessages.error("ledger.no-account", { number, accounts: knownAccounts(entries) });
   }
   inRange.sort(byDateThenVoucher);
   let balanceMinor = openingMinor;
@@ -325,7 +328,7 @@ export function accountLedger(entries: LedgerEntry[], account: string, range: Le
 function boundsOf(code: string, which: string): { code: string; from: string; to: string } {
   const bounds = typeof code === "string" ? periodBounds(code) : null;
   if (!bounds) {
-    throw new BookiError("ledger.period-code", { which, value: String(code) });
+    throw ledgerMessages.error("ledger.period-code", { which, value: String(code) });
   }
   return { code: code.trim(), ...bounds };
 }
@@ -339,7 +342,7 @@ export function explainVariance(entries: LedgerEntry[], account: string, periodA
   const a = boundsOf(periodA, "A");
   const b = boundsOf(periodB, "B");
   if (a.code === b.code) {
-    throw new BookiError("ledger.same-periods", { code: a.code });
+    throw ledgerMessages.error("ledger.same-periods", { code: a.code });
   }
   const number = String(account ?? "").trim();
   let accountName: string | undefined;
@@ -378,7 +381,7 @@ export function explainVariance(entries: LedgerEntry[], account: string, periodA
     }
   }
   if (accountName === undefined) {
-    throw new BookiError("ledger.no-account", { number, accounts: knownAccounts(entries) });
+    throw ledgerMessages.error("ledger.no-account", { number, accounts: knownAccounts(entries) });
   }
   return {
     account: number,

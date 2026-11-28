@@ -1,4 +1,3 @@
-import { BookiError, type MessageCode } from "@booki-aui/core/msg";
 import { createChange } from "@ui-sdk/core";
 
 type DrillContext = {
@@ -8,9 +7,16 @@ type DrillContext = {
 
 /**
  * The drill every report chart shares: one item by id, or null to clear it.
- * An unknown id is refused with the ids that exist, from the catalogue.
+ * An unknown id is refused with the ids that exist, from the catalogue:
+ * `refuse` makes that error from the chart's own slice, so a chart does not
+ * load the whole catalogue for one sentence.
  */
-export function createDrill(context: DrillContext, ids: () => string[], code: MessageCode, refresh: () => void) {
+export function createDrill(
+  context: DrillContext,
+  ids: () => string[],
+  refuse: (params: { id: string; ids: string }) => Error,
+  refresh: () => void,
+) {
   const change = createChange(context as never) as unknown as (
     key: string,
     value: unknown,
@@ -25,7 +31,7 @@ export function createDrill(context: DrillContext, ids: () => string[], code: Me
     const id = String(value);
     const listed = ids();
     if (!listed.includes(id)) {
-      throw new BookiError(code, {
+      throw refuse({
         id,
         ids: `${listed.slice(0, 20).join(", ") || "none"}${listed.length > 20 ? `, … (${listed.length})` : ""}`,
       });

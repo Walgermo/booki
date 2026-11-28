@@ -11,7 +11,7 @@ import {
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { AgentBridge } from "./booki-agent.js";
 import { formatMoney, money } from "@booki-aui/core/money";
-import { isBookiError } from "@booki-aui/core/msg";
+import { hasMessageCode } from "@booki-aui/core/msg/check";
 import { createBookiHistory } from "./booki-agent.js";
 import { useBookiLocaleOptional } from "./locale.js";
 
@@ -169,8 +169,8 @@ function useAgentToasts(agent: AgentBridge | null | undefined, options: AgentToa
                     if (index !== history.position() - 1) return Promise.reject(new Error(words.later));
                     // Checked again when the undo's turn runs: a person may edit while an agent turn holds it back.
                     return history.undoEntry(entry.id).catch((error: unknown) => {
-                      if (isBookiError(error) && error.code === "history.later-changes") throw new Error(words.later);
-                      if (isBookiError(error) && error.code === "history.no-entry") return undefined;
+                      if (hasMessageCode(error, "history.later-changes")) throw new Error(words.later);
+                      if (hasMessageCode(error, "history.no-entry")) return undefined;
                       throw error;
                     });
                   },

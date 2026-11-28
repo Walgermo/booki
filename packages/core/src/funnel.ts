@@ -1,4 +1,4 @@
-import { msg } from "./msg.js";
+import { funnelMessages } from "./msg-funnel.js";
 
 /**
  * A conversion funnel: how many records reached each step, in order. A step
@@ -40,11 +40,11 @@ export function funnel(input: readonly FunnelStepInput[]): Funnel {
   const kept = input.filter((step) => {
     const id = String(step?.id ?? "");
     if (id === "" || seen.has(id)) {
-      issues.push(msg(id === "" ? "funnel.issue.no-id" : "funnel.issue.twice", { id }));
+      issues.push(funnelMessages.msg(id === "" ? "funnel.issue.no-id" : "funnel.issue.twice", { id }));
       return false;
     }
     if (!Number.isSafeInteger(step.count) || step.count < 0) {
-      issues.push(msg("funnel.issue.count", { id, value: String(step.count) }));
+      issues.push(funnelMessages.msg("funnel.issue.count", { id, value: String(step.count) }));
       return false;
     }
     seen.add(id);
@@ -56,7 +56,7 @@ export function funnel(input: readonly FunnelStepInput[]): Funnel {
   const steps = kept.map((step, index): FunnelStep => {
     const before = index === 0 ? null : kept[index - 1]!;
     if (before && step.count > before.count) {
-      issues.push(msg("funnel.issue.rises", { id: step.id, before: before.id }));
+      issues.push(funnelMessages.msg("funnel.issue.rises", { id: step.id, before: before.id }));
     }
     const dropOff = before ? Math.max(0, before.count - step.count) : 0;
     if (

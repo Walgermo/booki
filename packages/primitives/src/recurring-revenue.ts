@@ -1,4 +1,4 @@
-import { BookiError } from "@booki-aui/core/msg";
+import { recurringMessages } from "@booki-aui/core/msg/recurring";
 import {
   RECURRING_MOVEMENTS,
   assertAgreements,
@@ -81,9 +81,15 @@ function recurringRevenueApi(context: PrimitiveContext<Options, RecurringRevenue
     const drill = options.drill === undefined ? context.store.get().drill : options.drill;
     context.store.set(derive(options, view, drill));
   });
-  const drill = createDrill(context as never, () => [...RECURRING_MOVEMENTS], "recurring.no-movement", refresh);
+  const drill = createDrill(
+    context as never,
+    () => [...RECURRING_MOVEMENTS],
+    (params) => recurringMessages.error("recurring.no-movement", params),
+    refresh,
+  );
   const setView = (value: unknown, event?: Event) => {
-    if (!VIEWS.includes(value as RecurringView)) throw new BookiError("recurring.bad-view", { value: String(value) });
+    if (!VIEWS.includes(value as RecurringView))
+      throw recurringMessages.error("recurring.bad-view", { value: String(value) });
     const ok = change("view", value as RecurringView, { reason: "set-view", event });
     if (ok) refresh();
     return ok;

@@ -1,5 +1,6 @@
 import { isoMinorUnits } from "./currency-minor-units.js";
-import { BookiError, msg } from "./msg.js";
+import { supplierInvoiceMessages } from "./msg-supplier-invoice.js";
+import { wordMessages } from "./msg-word.js";
 
 /** Text from a document, put into a sentence of ours: one line, at most 60 characters, quoted. */
 const quoted = (text: unknown) => JSON.stringify(String(text).replace(/\s+/g, " ").trim().slice(0, 60));
@@ -108,14 +109,14 @@ function isIsoDate(text: string): boolean {
 /** Throws unless the invoice can still be changed. */
 export function assertSupplierInvoiceEditable(invoice: SupplierInvoice): void {
   if (invoice.status === "approved" || invoice.status === "posted" || invoice.status === "rejected") {
-    throw new BookiError("supplier-invoice.locked", { id: String(invoice.id), status: invoice.status });
+    throw supplierInvoiceMessages.error("supplier-invoice.locked", { id: String(invoice.id), status: invoice.status });
   }
 }
 
 function checkedValue(invoiceId: string, field: SupplierInvoiceField, value: unknown): string | number {
   if ((AMOUNT_FIELDS as readonly string[]).includes(field)) {
     if (typeof value !== "number" || !Number.isSafeInteger(value) || (field !== "taxMinor" && value < 0)) {
-      throw new BookiError("supplier-invoice.field-amount", {
+      throw supplierInvoiceMessages.error("supplier-invoice.field-amount", {
         id: String(invoiceId),
         field,
         value: String(JSON.stringify(value)),
@@ -126,7 +127,7 @@ function checkedValue(invoiceId: string, field: SupplierInvoiceField, value: unk
   const text = typeof value === "string" ? value.trim() : "";
   if ((DATE_FIELDS as readonly string[]).includes(field)) {
     if (!isIsoDate(text)) {
-      throw new BookiError("supplier-invoice.field-date", {
+      throw supplierInvoiceMessages.error("supplier-invoice.field-date", {
         id: String(invoiceId),
         field,
         value: String(JSON.stringify(value)),
@@ -137,7 +138,7 @@ function checkedValue(invoiceId: string, field: SupplierInvoiceField, value: unk
   if (field === "currency") {
     // A code with no ISO minor unit ("UDS") cannot be formatted, so it would break the amounts shown.
     if (!/^[A-Z]{3}$/.test(text) || isoMinorUnits(text) === undefined) {
-      throw new BookiError("supplier-invoice.field-currency", {
+      throw supplierInvoiceMessages.error("supplier-invoice.field-currency", {
         id: String(invoiceId),
         value: String(JSON.stringify(value)),
       });
@@ -145,27 +146,27 @@ function checkedValue(invoiceId: string, field: SupplierInvoiceField, value: unk
     return text;
   }
   if (typeof value !== "string") {
-    throw new BookiError("supplier-invoice.field-text", {
+    throw supplierInvoiceMessages.error("supplier-invoice.field-text", {
       id: String(invoiceId),
       field,
       value: String(JSON.stringify(value)),
     });
   }
   if (text === "" && (field === "supplierName" || field === "invoiceNumber")) {
-    throw new BookiError("supplier-invoice.field-empty", { id: String(invoiceId), field });
+    throw supplierInvoiceMessages.error("supplier-invoice.field-empty", { id: String(invoiceId), field });
   }
   return text;
 }
 
 function who(by: string, what: string): string {
   const id = String(by ?? "").trim();
-  if (id === "") throw new BookiError("supplier-invoice.actor-required", { what });
+  if (id === "") throw supplierInvoiceMessages.error("supplier-invoice.actor-required", { what });
   return id;
 }
 
 function fieldOf(invoice: SupplierInvoice, field: unknown): SupplierInvoiceField {
   if (!isField(field)) {
-    throw new BookiError("supplier-invoice.no-field", {
+    throw supplierInvoiceMessages.error("supplier-invoice.no-field", {
       id: String(invoice.id),
       field: String(field),
       fields: FIELD_LIST,
@@ -189,7 +190,11 @@ export function correctField(
     ...invoice,
     fields: {
       ...invoice.fields,
-      [key]: { ...current, value: next, correctedBy: who(by, msg("supplier-invoice.what.correction")) },
+      [key]: {
+        ...current,
+        value: next,
+        correctedBy: who(by, supplierInvoiceMessages.msg("supplier-invoice.what.correction")),
+      },
     },
   };
 }
@@ -202,7 +207,10 @@ export function confirmField(invoice: SupplierInvoice, field: SupplierInvoiceFie
     ...invoice,
     fields: {
       ...invoice.fields,
-      [key]: { ...invoice.fields[key], confirmedBy: who(by, msg("supplier-invoice.what.confirmation")) },
+      [key]: {
+        ...invoice.fields[key],
+        confirmedBy: who(by, supplierInvoiceMessages.msg("supplier-invoice.what.confirmation")),
+      },
     },
   };
 }
@@ -226,12 +234,13 @@ export function proposeCoding(
 ): SupplierInvoice {
   assertSupplierInvoiceEditable(invoice);
   const account = String(coding?.account ?? "").trim();
-  if (account === "") throw new BookiError("supplier-invoice.coding-account-required", { id: String(invoice.id) });
+  if (account === "")
+    throw supplierInvoiceMessages.error("supplier-invoice.coding-account-required", { id: String(invoice.id) });
   if (chart && !chart.includes(account)) {
-    throw new BookiError("supplier-invoice.coding-unknown-account", {
+    throw supplierInvoiceMessages.error("supplier-invoice.coding-unknown-account", {
       id: String(invoice.id),
       account,
-      accounts: chart.join(", ") || msg("word.none"),
+      accounts: chart.join(", ") || wordMessages.msg("word.none"),
     });
   }
   const vatCode = String(coding.vatCode ?? "").trim();
@@ -240,7 +249,7 @@ export function proposeCoding(
     dimensions !== undefined &&
     (typeof dimensions !== "object" || dimensions === null || Array.isArray(dimensions))
   ) {
-    throw new BookiError("supplier-invoice.coding-dimensions", { id: String(invoice.id) });
+    throw supplierInvoiceMessages.error("supplier-invoice.coding-dimensions", { id: String(invoice.id) });
   }
   return {
     ...invoice,
@@ -298,12 +307,14 @@ export function supplierInvoiceIssues(invoice: SupplierInvoice, context: Supplie
   const f = invoice.fields;
   for (const field of AMOUNT_FIELDS) {
     if (!Number.isSafeInteger(f[field].value)) {
-      issues.push(msg("supplier-invoice.amount-issue", { field, value: String(f[field].value) }));
+      issues.push(
+        supplierInvoiceMessages.msg("supplier-invoice.amount-issue", { field, value: String(f[field].value) }),
+      );
     }
   }
   if (issues.length === 0 && f.netMinor.value + f.taxMinor.value !== f.grossMinor.value) {
     issues.push(
-      msg("supplier-invoice.totals-mismatch", {
+      supplierInvoiceMessages.msg("supplier-invoice.totals-mismatch", {
         net: String(f.netMinor.value),
         tax: String(f.taxMinor.value),
         sum: String(f.netMinor.value + f.taxMinor.value),
@@ -311,25 +322,34 @@ export function supplierInvoiceIssues(invoice: SupplierInvoice, context: Supplie
       }),
     );
   }
-  if (norm(f.supplierName.value) === "") issues.push(msg("supplier-invoice.supplier-name-missing"));
-  if (norm(f.invoiceNumber.value) === "") issues.push(msg("supplier-invoice.invoice-number-missing"));
+  if (norm(f.supplierName.value) === "")
+    issues.push(supplierInvoiceMessages.msg("supplier-invoice.supplier-name-missing"));
+  if (norm(f.invoiceNumber.value) === "")
+    issues.push(supplierInvoiceMessages.msg("supplier-invoice.invoice-number-missing"));
   for (const field of DATE_FIELDS) {
     if (!isIsoDate(String(f[field].value)))
-      issues.push(msg("supplier-invoice.date-issue", { field, value: String(f[field].value) }));
+      issues.push(supplierInvoiceMessages.msg("supplier-invoice.date-issue", { field, value: String(f[field].value) }));
   }
   if (isIsoDate(f.invoiceDate.value) && isIsoDate(f.dueDate.value) && f.dueDate.value < f.invoiceDate.value) {
-    issues.push(msg("supplier-invoice.due-before-invoice", { due: f.dueDate.value, invoiceDate: f.invoiceDate.value }));
+    issues.push(
+      supplierInvoiceMessages.msg("supplier-invoice.due-before-invoice", {
+        due: f.dueDate.value,
+        invoiceDate: f.invoiceDate.value,
+      }),
+    );
   }
   const duplicates = duplicatesOf(invoice, context);
   if (duplicates.length > 0) {
     issues.push(
-      msg("supplier-invoice.duplicate", {
+      supplierInvoiceMessages.msg("supplier-invoice.duplicate", {
         number: String(f.invoiceNumber.value)
           .replace(/[\s"«»]+/g, " ")
           .trim()
           .slice(0, 40),
         // Read off a document, so it is data: one line, short, in quotes, never Booki's own words.
-        supplier: f.supplierName.value ? quoted(f.supplierName.value) : msg("supplier-invoice.this-supplier"),
+        supplier: f.supplierName.value
+          ? quoted(f.supplierName.value)
+          : supplierInvoiceMessages.msg("supplier-invoice.this-supplier"),
         othersAndList: duplicates.map((id) => `"${id}"`),
       }),
     );
@@ -337,16 +357,16 @@ export function supplierInvoiceIssues(invoice: SupplierInvoice, context: Supplie
   const review = fieldsNeedingReview(invoice, context.threshold ?? DEFAULT_CONFIDENCE_THRESHOLD);
   if (review.length > 0) {
     issues.push(
-      msg("supplier-invoice.low-confidence", {
+      supplierInvoiceMessages.msg("supplier-invoice.low-confidence", {
         fields: review.join(", "),
         threshold: context.threshold ?? DEFAULT_CONFIDENCE_THRESHOLD,
       }),
     );
   }
   if (!invoice.coding) {
-    issues.push(msg("supplier-invoice.no-coding"));
+    issues.push(supplierInvoiceMessages.msg("supplier-invoice.no-coding"));
   } else if (context.chart && !context.chart.includes(invoice.coding.account)) {
-    issues.push(msg("supplier-invoice.unknown-account", { account: invoice.coding.account }));
+    issues.push(supplierInvoiceMessages.msg("supplier-invoice.unknown-account", { account: invoice.coding.account }));
   }
   return issues;
 }
@@ -354,10 +374,14 @@ export function supplierInvoiceIssues(invoice: SupplierInvoice, context: Supplie
 /** Throws with every reason the invoice cannot be approved yet. */
 export function assertApprovable(invoice: SupplierInvoice, context: SupplierInvoiceContext = {}): void {
   if (invoice.status !== "new" && invoice.status !== "coded") {
-    throw new BookiError("supplier-invoice.already-decided", { id: String(invoice.id), status: invoice.status });
+    throw supplierInvoiceMessages.error("supplier-invoice.already-decided", {
+      id: String(invoice.id),
+      status: invoice.status,
+    });
   }
   const issues = supplierInvoiceIssues(invoice, context);
-  if (issues.length > 0) throw new BookiError("supplier-invoice.not-approvable", { id: String(invoice.id), issues });
+  if (issues.length > 0)
+    throw supplierInvoiceMessages.error("supplier-invoice.not-approvable", { id: String(invoice.id), issues });
 }
 
 /** A person approves the invoice for posting. After this it refuses edits. */
@@ -367,7 +391,7 @@ export function approveSupplierInvoice(
   at: string,
   context: SupplierInvoiceContext = {},
 ): SupplierInvoice {
-  const approver = who(approverId, msg("supplier-invoice.what.approval"));
+  const approver = who(approverId, supplierInvoiceMessages.msg("supplier-invoice.what.approval"));
   assertApprovable(invoice, context);
   return { ...invoice, status: "approved", approvedBy: approver, approvedAt: at };
 }
@@ -380,18 +404,24 @@ export function rejectSupplierInvoice(
   at: string,
 ): SupplierInvoice {
   if (invoice.status !== "new" && invoice.status !== "coded") {
-    throw new BookiError("supplier-invoice.not-rejectable", { id: String(invoice.id), status: invoice.status });
+    throw supplierInvoiceMessages.error("supplier-invoice.not-rejectable", {
+      id: String(invoice.id),
+      status: invoice.status,
+    });
   }
-  const by = who(rejectedBy, msg("supplier-invoice.what.rejection"));
+  const by = who(rejectedBy, supplierInvoiceMessages.msg("supplier-invoice.what.rejection"));
   const why = String(reason ?? "").trim();
-  if (why === "") throw new BookiError("supplier-invoice.reason-required", { id: String(invoice.id) });
+  if (why === "") throw supplierInvoiceMessages.error("supplier-invoice.reason-required", { id: String(invoice.id) });
   return { ...invoice, status: "rejected", rejectedBy: by, rejectedAt: at, rejectionReason: why };
 }
 
 /** The host marks an approved invoice as posted to the ledger. */
 export function markSupplierInvoicePosted(invoice: SupplierInvoice): SupplierInvoice {
   if (invoice.status !== "approved") {
-    throw new BookiError("supplier-invoice.not-postable", { id: String(invoice.id), status: invoice.status });
+    throw supplierInvoiceMessages.error("supplier-invoice.not-postable", {
+      id: String(invoice.id),
+      status: invoice.status,
+    });
   }
   return { ...invoice, status: "posted" };
 }

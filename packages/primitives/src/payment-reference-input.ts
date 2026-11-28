@@ -1,5 +1,5 @@
 import { formatKid, generateKid, isValidKid } from "@booki-aui/core/kid";
-import { BookiError } from "@booki-aui/core/msg";
+import { referenceMessages } from "@booki-aui/core/msg/reference";
 import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { bindInputValidity, asEvent, textOf } from "./fields.js";
 import { inputLockAttrs, isLocked, lockOptions, lockState } from "./lock.js";
@@ -81,12 +81,12 @@ function paymentReferenceApi(context: PrimitiveContext<PaymentReferenceOptions, 
     generateKid: (body?: string) => {
       const { kind } = context.store.get();
       if (kind !== "kid") {
-        throw new BookiError("reference.kid-only", { kind });
+        throw referenceMessages.error("reference.kid-only", { kind });
       }
       const seed = body !== undefined && String(body).length > 0 ? String(body) : "1001234";
       const kid = generateKid(seed, 10);
       if (!kid) {
-        throw new BookiError("reference.kid-failed", { seed });
+        throw referenceMessages.error("reference.kid-failed", { seed });
       }
       return commit(kid, "generate-kid");
     },

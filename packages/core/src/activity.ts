@@ -1,4 +1,4 @@
-import { BookiError, msg } from "./msg.js";
+import { activityMessages } from "./msg-activity.js";
 
 /**
  * What happened with a customer, and what is to be done next: calls, emails,
@@ -69,26 +69,26 @@ function realTime(value: string): boolean {
 
 const who = (by: unknown) => {
   const id = String(by ?? "").trim();
-  if (id === "") throw new BookiError("activity.actor-required");
+  if (id === "") throw activityMessages.error("activity.actor-required");
   return id;
 };
 
 function text(id: string, field: string, value: unknown, required: boolean): string | undefined {
   if (value === undefined || value === null) {
-    if (required) throw new BookiError("activity.field-empty", { id, field });
+    if (required) throw activityMessages.error("activity.field-empty", { id, field });
     return undefined;
   }
   if (typeof value !== "string") {
-    throw new BookiError("activity.field-text", { id, field, value: JSON.stringify(value) ?? String(value) });
+    throw activityMessages.error("activity.field-text", { id, field, value: JSON.stringify(value) ?? String(value) });
   }
   const trimmed = value.trim();
-  if (required && trimmed === "") throw new BookiError("activity.field-empty", { id, field });
+  if (required && trimmed === "") throw activityMessages.error("activity.field-empty", { id, field });
   return trimmed === "" ? undefined : trimmed;
 }
 
 function dueDate(id: string, value: unknown): string {
   const date = String(value ?? "").trim();
-  if (!realDate(date)) throw new BookiError("activity.due-date-format", { id, value: String(value ?? "") });
+  if (!realDate(date)) throw activityMessages.error("activity.due-date-format", { id, value: String(value ?? "") });
   return date;
 }
 
@@ -104,14 +104,14 @@ function tidy<T extends Record<string, unknown>>(value: T): T {
  */
 export function logActivity(input: NewLoggedActivity, by: string, now: string, today?: string): Activity {
   const id = String(input?.id ?? "").trim();
-  if (id === "") throw new BookiError("activity.id-required");
+  if (id === "") throw activityMessages.error("activity.id-required");
   if (!LOGGED_KINDS.includes(input.kind)) {
-    throw new BookiError("activity.kind", { id, kind: String(input.kind), kinds: LOGGED_KINDS.join(", ") });
+    throw activityMessages.error("activity.kind", { id, kind: String(input.kind), kinds: LOGGED_KINDS.join(", ") });
   }
   const at = String(input.at ?? "").trim();
-  if (!realTime(at)) throw new BookiError("activity.at-format", { id, value: at });
+  if (!realTime(at)) throw activityMessages.error("activity.at-format", { id, value: at });
   const future = at.length === 10 ? at > (today ?? now.slice(0, 10)) : Date.parse(at) > Date.parse(now);
-  if (future) throw new BookiError("activity.in-future", { id, at });
+  if (future) throw activityMessages.error("activity.in-future", { id, at });
   return tidy({
     id,
     kind: input.kind,
@@ -126,7 +126,7 @@ export function logActivity(input: NewLoggedActivity, by: string, now: string, t
 /** Schedule a task for later. */
 export function scheduleTask(input: NewTask, by: string, at: string): Activity {
   const id = String(input?.id ?? "").trim();
-  if (id === "") throw new BookiError("activity.id-required");
+  if (id === "") throw activityMessages.error("activity.id-required");
   return tidy({
     id,
     kind: "task" as ActivityKind,
@@ -140,8 +140,9 @@ export function scheduleTask(input: NewTask, by: string, at: string): Activity {
 }
 
 function openTask(activity: Activity): void {
-  if (activity.kind !== "task") throw new BookiError("activity.not-task", { id: activity.id, kind: activity.kind });
-  if (activity.doneAt) throw new BookiError("activity.task-done", { id: activity.id, at: activity.doneAt });
+  if (activity.kind !== "task")
+    throw activityMessages.error("activity.not-task", { id: activity.id, kind: activity.kind });
+  if (activity.doneAt) throw activityMessages.error("activity.task-done", { id: activity.id, at: activity.doneAt });
 }
 
 /** Mark an open task done. */
@@ -202,10 +203,10 @@ export function lastTouch(activities: readonly Activity[], options: TimelineOpti
 export function activityIssues(activity: Activity, today: string): string[] {
   const issues: string[] = [];
   if ((activity.kind === "call" || activity.kind === "meeting") && !activity.evidence) {
-    issues.push(msg("activity.issue.no-evidence", { id: activity.id }));
+    issues.push(activityMessages.msg("activity.issue.no-evidence", { id: activity.id }));
   }
   if (activity.kind === "task" && !activity.doneAt && activity.dueDate && activity.dueDate < today) {
-    issues.push(msg("activity.issue.overdue", { id: activity.id, due: activity.dueDate }));
+    issues.push(activityMessages.msg("activity.issue.overdue", { id: activity.id, due: activity.dueDate }));
   }
   return issues;
 }
@@ -214,7 +215,7 @@ export function activityIssues(activity: Activity, today: string): string[] {
 export function findActivity(activities: readonly Activity[], id: unknown): Activity {
   const activity = activities.find((item) => item.id === String(id));
   if (!activity) {
-    throw new BookiError("activity.no-activity", {
+    throw activityMessages.error("activity.no-activity", {
       id: String(id),
       ids: activities.map((item) => item.id).join(", ") || "none",
     });

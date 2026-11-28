@@ -1,5 +1,7 @@
 import { closest, LISTED_WHOLE } from "@booki-aui/core/closest";
-import { BookiError } from "@booki-aui/core/msg";
+import { selectMessages, type SELECT_EN } from "@booki-aui/core/msg/select";
+
+type SelectCode = keyof typeof SELECT_EN;
 
 export type OfferedItem = { value: string; label: string };
 
@@ -23,11 +25,12 @@ export const itemsHint = (items: OfferedItem[]): string =>
 export function refuseUnknown(code: string, items: OfferedItem[], raw: unknown): never {
   const value = String(raw).slice(0, 80);
   if (items.length <= LISTED_WHOLE) {
-    throw new BookiError(code as never, { value, items: items.map((i) => i.label).join(", ") || "(none)" } as never);
+    throw selectMessages.error(code as SelectCode, { value, items: items.map((i) => i.label).join(", ") || "(none)" });
   }
   const near = closest(items, raw, (item) => item.label, 8);
-  throw new BookiError(
-    `${code}-more` as never,
-    { value, items: near.map((i) => i.label).join(", "), count: items.length } as never,
-  );
+  throw selectMessages.error(`${code}-more` as SelectCode, {
+    value,
+    items: near.map((i) => i.label).join(", "),
+    count: items.length,
+  });
 }

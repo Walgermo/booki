@@ -12,7 +12,7 @@
  * `@booki-aui/core/server`); the four-eyes rule is checked here, because it is
  * about the document's own history.
  */
-import { BookiError, type MessageCode } from "./msg.js";
+import { SIGNOFF_EN, signoffMessages } from "./msg-signoff.js";
 
 export type SignoffLevel = "performed" | "reviewed" | "approved";
 
@@ -86,8 +86,11 @@ export function signoffStates(document: SignableDocument): LevelState[] {
 }
 
 /** What stops a signature right now, as message codes. Empty when it can be signed. */
-export function signObstacles(document: SignableDocument, rules: SignoffRules = {}): MessageCode[] {
-  const obstacles: MessageCode[] = [];
+/** A reason a document cannot be signed: one of the "signoff." codes. */
+export type SignObstacle = keyof typeof SIGNOFF_EN;
+
+export function signObstacles(document: SignableDocument, rules: SignoffRules = {}): SignObstacle[] {
+  const obstacles: SignObstacle[] = [];
   if (document.saveState === "unsaved") obstacles.push("signoff.unsaved");
   if (document.saveState === "pending") obstacles.push("signoff.saving");
   if (document.saveState === "conflict") obstacles.push("signoff.conflict");
@@ -110,20 +113,20 @@ export function signDocument(
   rules: SignoffRules = {},
 ): SignableDocument {
   const [obstacle] = signObstacles(document, rules);
-  if (obstacle) throw new BookiError(obstacle, { id: document.id, count: document.openPoints.length });
+  if (obstacle) throw signoffMessages.error(obstacle, { id: document.id, count: document.openPoints.length });
   const index = SIGNOFF_LEVELS.indexOf(level);
   if (index < 0)
-    throw new BookiError("signoff.unknown-level", { level: String(level), levels: SIGNOFF_LEVELS.join(", ") });
+    throw signoffMessages.error("signoff.unknown-level", { level: String(level), levels: SIGNOFF_LEVELS.join(", ") });
   const before = SIGNOFF_LEVELS[index - 1];
   if (before && !activeSignature(document, before)) {
-    throw new BookiError("signoff.needs-earlier", { level, earlier: before });
+    throw signoffMessages.error("signoff.needs-earlier", { level, earlier: before });
   }
   const current = activeSignature(document, level);
   if (current && current.version === document.version && !document.basisChanged?.includes(level)) {
-    throw new BookiError("signoff.already-signed", { level, version: document.version });
+    throw signoffMessages.error("signoff.already-signed", { level, version: document.version });
   }
   if (level !== "performed" && activeSignature(document, "performed")?.by === signer.id) {
-    throw new BookiError("signoff.four-eyes", { level });
+    throw signoffMessages.error("signoff.four-eyes", { level });
   }
   const signature: DocumentSignature = {
     level,
@@ -158,8 +161,8 @@ export function withdrawSignature(
   options: { minReason?: number } = {},
 ): SignableDocument {
   const min = options.minReason ?? 20;
-  if (reason.trim().length < min) throw new BookiError("signoff.reason-required", { min });
-  if (!activeSignature(document, level)) throw new BookiError("signoff.not-signed", { level });
+  if (reason.trim().length < min) throw signoffMessages.error("signoff.reason-required", { min });
+  if (!activeSignature(document, level)) throw signoffMessages.error("signoff.not-signed", { level });
   const from = SIGNOFF_LEVELS.indexOf(level);
   const affected = new Set(SIGNOFF_LEVELS.slice(from));
   const signatures = document.signatures.map((signature) =>

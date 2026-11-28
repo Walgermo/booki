@@ -1,4 +1,4 @@
-import { BookiError, msg } from "./msg.js";
+import { approvalMessages } from "./msg-approval.js";
 
 /** Someone who may approve at a level. */
 export type Approver = {
@@ -65,20 +65,20 @@ export type ApprovalState = {
 };
 
 function checkChain(chain: ApprovalLevel[]): void {
-  if (chain.length === 0) throw new BookiError("approval.chain-empty");
+  if (chain.length === 0) throw approvalMessages.error("approval.chain-empty");
   const seen = new Set<string>();
   for (const level of chain) {
-    if (seen.has(level.id)) throw new BookiError("approval.level-twice", { id: String(level.id) });
+    if (seen.has(level.id)) throw approvalMessages.error("approval.level-twice", { id: String(level.id) });
     seen.add(level.id);
     if (level.approvers.length === 0) {
-      throw new BookiError("approval.level-no-approvers", { id: String(level.id) });
+      throw approvalMessages.error("approval.level-no-approvers", { id: String(level.id) });
     }
   }
 }
 
 function checkAmount(amountMinor: number): void {
   if (!Number.isSafeInteger(amountMinor) || amountMinor < 0) {
-    throw new BookiError("approval.amount-format", { value: String(amountMinor) });
+    throw approvalMessages.error("approval.amount-format", { value: String(amountMinor) });
   }
 }
 
@@ -148,42 +148,45 @@ export function decide(
 ): ApprovalRequest {
   const state = approvalState(chain, request);
   if (!state.current) {
-    throw new BookiError("approval.already-decided", { id: String(request.id), status: state.status });
+    throw approvalMessages.error("approval.already-decided", { id: String(request.id), status: state.status });
   }
   const level = state.current;
   const who = String(input.approverId ?? "").trim();
-  if (who === "") throw new BookiError("approval.decider-required");
+  if (who === "") throw approvalMessages.error("approval.decider-required");
   if (who === request.requesterId || who === request.requestedFor) {
-    throw new BookiError("approval.requester-cannot-decide", { who });
+    throw approvalMessages.error("approval.requester-cannot-decide", { who });
   }
   const pool = state.escalated && level.escalateTo ? [level.escalateTo] : level.approvers;
   const self = pool.find((a) => a.id === who);
   const covered = pool.find((a) => a.substituteId === who);
   const approver = self ?? covered;
   if (!approver) {
-    throw new BookiError("approval.not-an-approver", {
+    throw approvalMessages.error("approval.not-an-approver", {
       who,
       level: String(level.name),
-      mayDecide: state.mayDecide.join(", ") || msg("approval.nobody-escalate-or-change"),
+      mayDecide: state.mayDecide.join(", ") || approvalMessages.msg("approval.nobody-escalate-or-change"),
     });
   }
   if (input.decision === "approved") {
     if (approver.limitMinor !== undefined && approver.limitMinor < request.amountMinor) {
-      throw new BookiError("approval.over-limit", {
+      throw approvalMessages.error("approval.over-limit", {
         id: approver.id,
         limit: approver.limitMinor,
         amount: request.amountMinor,
-        mayDecide: state.mayDecide.join(", ") || msg("approval.nobody-escalate"),
+        mayDecide: state.mayDecide.join(", ") || approvalMessages.msg("approval.nobody-escalate"),
       });
     }
     if (request.decisions.some((d) => d.decision === "approved" && d.approverId === who)) {
-      throw new BookiError("approval.approved-earlier-level", { who });
+      throw approvalMessages.error("approval.approved-earlier-level", { who });
     }
   }
   if (input.decision === "escalated") {
-    if (!level.escalateTo) throw new BookiError("approval.no-escalation", { level: String(level.name) });
+    if (!level.escalateTo) throw approvalMessages.error("approval.no-escalation", { level: String(level.name) });
     if (state.escalated) {
-      throw new BookiError("approval.already-escalated", { level: String(level.name), to: level.escalateTo.id });
+      throw approvalMessages.error("approval.already-escalated", {
+        level: String(level.name),
+        to: level.escalateTo.id,
+      });
     }
   }
   const decision: ApprovalDecision = {
@@ -200,12 +203,12 @@ export function decide(
 /** Throws unless every required level has approved. */
 export function assertApproved(chain: ApprovalLevel[], request: ApprovalRequest): ApprovalState {
   const state = approvalState(chain, request);
-  if (state.status === "rejected") throw new BookiError("approval.rejected", { id: String(request.id) });
+  if (state.status === "rejected") throw approvalMessages.error("approval.rejected", { id: String(request.id) });
   if (state.status === "pending") {
-    throw new BookiError("approval.waiting", {
+    throw approvalMessages.error("approval.waiting", {
       id: String(request.id),
       level: String(state.current?.name),
-      mayDecide: state.mayDecide.join(", ") || msg("approval.nobody-escalate-or-change"),
+      mayDecide: state.mayDecide.join(", ") || approvalMessages.msg("approval.nobody-escalate-or-change"),
     });
   }
   return state;

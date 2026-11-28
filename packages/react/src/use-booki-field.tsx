@@ -1,6 +1,6 @@
 "use client";
 
-import { BookiError } from "@booki-aui/core/msg";
+import { BookiMessageError } from "@booki-aui/core/msg/check";
 import { type PrimitiveHandle, usePart, usePrimitive } from "@ui-sdk/react/primitive";
 import type { ReactElement, ReactNode } from "react";
 import { bookiFieldAccount, type BookiFieldAccountEntry } from "./use-booki-field-account.js";
@@ -198,7 +198,7 @@ export function useBookiField(options: BookiFieldArgs, render: (field: never) =>
     try {
       write(next, event);
     } catch (error) {
-      if (!(error instanceof BookiError)) throw error;
+      if (!(error instanceof BookiMessageError)) throw error;
       api.showRefusal(error.message);
       return false;
     }

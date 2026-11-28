@@ -1,4 +1,5 @@
-import { BookiError, msg } from "./msg.js";
+import { vatMessages } from "./msg-vat.js";
+import { wordMessages } from "./msg-word.js";
 import { isIsoDate } from "./iso-date.js";
 import { periodBounds } from "./period.js";
 
@@ -90,23 +91,24 @@ export const DRAFT_VAT_FILING: VatReturnFiling = { status: "draft" };
 export function vatSchemaIssues(schema: VatReturnSchema): string[] {
   const issues: string[] = [];
   if (!schema || !Array.isArray(schema.boxes) || schema.boxes.length === 0) {
-    return [msg("vat.schema-no-boxes")];
+    return [vatMessages.msg("vat.schema-no-boxes")];
   }
   const ids = new Set<string>();
   for (const box of schema.boxes) {
-    if (ids.has(box.id)) issues.push(msg("vat.box-twice", { id: String(box.id) }));
+    if (ids.has(box.id)) issues.push(vatMessages.msg("vat.box-twice", { id: String(box.id) }));
     ids.add(box.id);
     if (box.kind !== "base" && box.kind !== "tax" && box.kind !== "total") {
-      issues.push(msg("vat.box-kind", { id: String(box.id), value: String(box.kind) }));
+      issues.push(vatMessages.msg("vat.box-kind", { id: String(box.id), value: String(box.kind) }));
     }
     if (box.sign !== 1 && box.sign !== -1) {
-      issues.push(msg("vat.box-sign", { id: String(box.id), value: String(box.sign) }));
+      issues.push(vatMessages.msg("vat.box-sign", { id: String(box.id), value: String(box.sign) }));
     }
     if (box.kind === "total") {
-      if (!box.formula || box.formula.length === 0) issues.push(msg("vat.total-needs-formula", { id: String(box.id) }));
-      if (box.codes.length > 0) issues.push(msg("vat.total-no-codes", { id: String(box.id) }));
+      if (!box.formula || box.formula.length === 0)
+        issues.push(vatMessages.msg("vat.total-needs-formula", { id: String(box.id) }));
+      if (box.codes.length > 0) issues.push(vatMessages.msg("vat.total-no-codes", { id: String(box.id) }));
     } else if (box.formula !== undefined) {
-      issues.push(msg("vat.formula-not-total", { id: String(box.id) }));
+      issues.push(vatMessages.msg("vat.formula-not-total", { id: String(box.id) }));
     }
   }
   const byId = new Map(schema.boxes.map((box) => [box.id, box]));
@@ -117,9 +119,12 @@ export function vatSchemaIssues(schema: VatReturnSchema): string[] {
   for (const box of schema.boxes) {
     for (const ref of box.formula ?? []) {
       if (!ids.has(ref))
-        issues.push(msg("vat.unknown-ref", { id: String(box.id), ref: String(ref), boxes: [...ids].join(", ") }));
+        issues.push(
+          vatMessages.msg("vat.unknown-ref", { id: String(box.id), ref: String(ref), boxes: [...ids].join(", ") }),
+        );
     }
-    if (box.kind === "total" && loops(box.id, [])) issues.push(msg("vat.formula-loop", { id: String(box.id) }));
+    if (box.kind === "total" && loops(box.id, []))
+      issues.push(vatMessages.msg("vat.formula-loop", { id: String(box.id) }));
   }
   return issues;
 }
@@ -128,7 +133,7 @@ export function vatSchemaIssues(schema: VatReturnSchema): string[] {
 function boundsOf(period: unknown): { code: string; from: string; to: string } {
   const bounds = typeof period === "string" ? periodBounds(period) : null;
   if (!bounds) {
-    throw new BookiError("vat.period-code", { value: String(period) });
+    throw vatMessages.error("vat.period-code", { value: String(period) });
   }
   return { code: (period as string).trim(), ...bounds };
 }
@@ -144,19 +149,19 @@ export function computeVatReturn(
   period: string,
 ): VatReturnComputation {
   const schemaIssues = vatSchemaIssues(schema);
-  if (schemaIssues.length > 0) throw new BookiError("vat.schema-unusable", { issues: schemaIssues });
+  if (schemaIssues.length > 0) throw vatMessages.error("vat.schema-unusable", { issues: schemaIssues });
   const { code, from, to } = boundsOf(period);
 
   const inPeriod: VatTransaction[] = [];
   for (const transaction of transactions) {
     if (!isIsoDate(transaction.date)) {
-      throw new BookiError("vat.transaction-date", {
+      throw vatMessages.error("vat.transaction-date", {
         voucher: String(transaction.voucherId),
         value: String(transaction.date),
       });
     }
     if (!Number.isSafeInteger(transaction.baseMinor) || !Number.isSafeInteger(transaction.taxMinor)) {
-      throw new BookiError("vat.transaction-amounts", {
+      throw vatMessages.error("vat.transaction-amounts", {
         voucher: String(transaction.voucherId),
         base: String(transaction.baseMinor),
         tax: String(transaction.taxMinor),
@@ -215,7 +220,7 @@ export function computeVatReturn(
 export function vatBoxVouchers(computation: VatReturnComputation, boxId: string): VatBoxVoucher[] {
   const box = computation.boxes.find((item) => item.id === String(boxId));
   if (!box) {
-    throw new BookiError("vat.no-box", {
+    throw vatMessages.error("vat.no-box", {
       id: String(boxId),
       boxes: computation.boxes.map((item) => item.id).join(", "),
     });
@@ -230,10 +235,10 @@ export function vatReturnIssues(computation: VatReturnComputation): string[] {
   const vouchers = [...new Set(computation.unmapped.map((transaction) => transaction.voucherId))];
   const listed =
     vouchers.length > 10
-      ? msg("word.and-more", { list: vouchers.slice(0, 10).join(", "), count: vouchers.length - 10 })
+      ? wordMessages.msg("word.and-more", { list: vouchers.slice(0, 10).join(", "), count: vouchers.length - 10 })
       : vouchers.join(", ");
   return [
-    msg("vat.unmapped", {
+    vatMessages.msg("vat.unmapped", {
       count: computation.unmapped.length,
       period: computation.period,
       codes: codes.map((vatCode) => `"${vatCode}"`).join(", "),
@@ -245,12 +250,12 @@ export function vatReturnIssues(computation: VatReturnComputation): string[] {
 /** Throws while something blocks the return. */
 export function assertVatReturnReady(computation: VatReturnComputation): void {
   const issues = vatReturnIssues(computation);
-  if (issues.length > 0) throw new BookiError("vat.not-ready", { period: computation.period, issues });
+  if (issues.length > 0) throw vatMessages.error("vat.not-ready", { period: computation.period, issues });
 }
 
 function person(actor: unknown, doing: string): string {
   const who = String(actor ?? "").trim();
-  if (who === "") throw new BookiError("vat.actor-required", { doing });
+  if (who === "") throw vatMessages.error("vat.actor-required", { doing });
   return who;
 }
 
@@ -262,9 +267,9 @@ export function markVatReturnReady(
   at: string,
 ): VatReturnFiling {
   if (filing.status !== "draft") {
-    throw new BookiError("vat.not-draft", { period: computation.period, status: filing.status });
+    throw vatMessages.error("vat.not-draft", { period: computation.period, status: filing.status });
   }
-  const who = person(actor, msg("vat.what.mark-ready"));
+  const who = person(actor, vatMessages.msg("vat.what.mark-ready"));
   assertVatReturnReady(computation);
   return { status: "ready", readyBy: who, readyAt: at };
 }
@@ -282,15 +287,15 @@ export function submitVatReturn(
   options: { requireSecondPerson?: boolean } = {},
 ): VatReturnFiling {
   if (filing.status === "submitted") {
-    throw new BookiError("vat.already-submitted", { period: computation.period });
+    throw vatMessages.error("vat.already-submitted", { period: computation.period });
   }
   if (filing.status !== "ready") {
-    throw new BookiError("vat.still-draft", { period: computation.period });
+    throw vatMessages.error("vat.still-draft", { period: computation.period });
   }
-  const who = person(actor, msg("vat.what.submit"));
+  const who = person(actor, vatMessages.msg("vat.what.submit"));
   assertVatReturnReady(computation);
   if (options.requireSecondPerson === true && who === filing.readyBy) {
-    throw new BookiError("vat.second-person", { who });
+    throw vatMessages.error("vat.second-person", { who });
   }
   return { ...filing, status: "submitted", submittedBy: who, submittedAt: at };
 }

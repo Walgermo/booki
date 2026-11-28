@@ -1,5 +1,5 @@
 import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
-import { BookiError } from "@booki-aui/core/msg";
+import { chartMessages } from "@booki-aui/core/msg/chart";
 import { waterfall, type WaterfallInput, type WaterfallStep } from "./chart-math.js";
 
 export type Details = { reason: string; source?: string; cancel?: () => void };
@@ -121,8 +121,8 @@ function cashflowWaterfallApi(context: PrimitiveContext<Options, CashflowWaterfa
     if (!steps.some((step) => step.id === id)) {
       const listed = steps.map((step) => step.id);
       throw id === "opening" || id === "closing"
-        ? new BookiError("chart.balance-not-step", { id, ids: listed.join(", ") || "none" })
-        : new BookiError("chart.no-step", {
+        ? chartMessages.error("chart.balance-not-step", { id, ids: listed.join(", ") || "none" })
+        : chartMessages.error("chart.no-step", {
             id,
             ids: `${listed.slice(0, 20).join(", ") || "none"}${listed.length > 20 ? `, … (${listed.length})` : ""}`,
           });

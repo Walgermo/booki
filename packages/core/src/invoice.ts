@@ -1,6 +1,7 @@
 import { taxBasisPoints, taxMinorAtBasisPoints, validateTaxBasisPoints } from "./tax-rate.js";
 export { taxBasisPoints } from "./tax-rate.js";
-import { BookiError, msg } from "./msg.js";
+import { invoiceMessages } from "./msg-invoice.js";
+import { BookiMessageError } from "./message-render.js";
 
 /**
  * VAT category, using the EN 16931 / Peppol codes:
@@ -71,26 +72,26 @@ function divRound(numerator: bigint, denominator: bigint): bigint {
 function safeMinor(value: bigint): number {
   const minor = Number(value);
   if (!Number.isSafeInteger(minor)) {
-    throw new BookiError("invoice.amount-out-of-range", { value: String(value) });
+    throw invoiceMessages.error("invoice.amount-out-of-range", { value: String(value) });
   }
   return minor;
 }
 
 function whole(value: unknown, what: string, lineId: string, min = 0): number {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < min) {
-    throw new BookiError("invoice.line-whole", { id: String(lineId), what, min, value: String(value) });
+    throw invoiceMessages.error("invoice.line-whole", { id: String(lineId), what, min, value: String(value) });
   }
   return value;
 }
 
 /** Check one line and return it. Throws with a sentence that says what to fix. */
 export function validateInvoiceLine(line: InvoiceLine): InvoiceLine {
-  whole(line.quantityMilli, msg("invoice.what.quantity"), line.id, 1);
-  whole(line.unitPriceMinor, msg("invoice.what.unit-price"), line.id);
-  const discount = whole(line.discountBp ?? 0, msg("invoice.what.discount"), line.id);
-  if (discount > 10_000) throw new BookiError("invoice.discount-too-high", { id: String(line.id) });
+  whole(line.quantityMilli, invoiceMessages.msg("invoice.what.quantity"), line.id, 1);
+  whole(line.unitPriceMinor, invoiceMessages.msg("invoice.what.unit-price"), line.id);
+  const discount = whole(line.discountBp ?? 0, invoiceMessages.msg("invoice.what.discount"), line.id);
+  if (discount > 10_000) throw invoiceMessages.error("invoice.discount-too-high", { id: String(line.id) });
   if (!TAX_CATEGORIES.includes(line.taxCategory)) {
-    throw new BookiError("invoice.unknown-tax-category", {
+    throw invoiceMessages.error("invoice.unknown-tax-category", {
       id: String(line.id),
       category: String(line.taxCategory),
       categories: TAX_CATEGORIES.join(", "),
@@ -98,10 +99,10 @@ export function validateInvoiceLine(line: InvoiceLine): InvoiceLine {
   }
   validateTaxBasisPoints(line.taxRateBp);
   if (line.taxCategory !== "S" && line.taxRateBp !== 0) {
-    throw new BookiError("invoice.category-no-tax", { id: String(line.id), category: line.taxCategory });
+    throw invoiceMessages.error("invoice.category-no-tax", { id: String(line.id), category: line.taxCategory });
   }
   if (line.taxCategory === "S" && line.taxRateBp === 0) {
-    throw new BookiError("invoice.standard-needs-rate", { id: String(line.id) });
+    throw invoiceMessages.error("invoice.standard-needs-rate", { id: String(line.id) });
   }
   return line;
 }
@@ -144,14 +145,14 @@ export function invoiceTotals(lines: InvoiceLine[]): InvoiceTotals {
 export function assertEditable(invoice: Invoice): void {
   if (invoice.status !== "draft") {
     const params = { number: String(invoice.number ?? invoice.id), status: invoice.status };
-    if (invoice.kind === "credit-note") throw new BookiError("invoice.credit-note-locked", params);
-    throw new BookiError("invoice.locked", params);
+    if (invoice.kind === "credit-note") throw invoiceMessages.error("invoice.credit-note-locked", params);
+    throw invoiceMessages.error("invoice.locked", params);
   }
 }
 
 function assertCreditCurrency(original: Invoice, note: Invoice): void {
   if (note.currency.toUpperCase() !== original.currency.toUpperCase()) {
-    throw new BookiError("invoice.credit-currency-mismatch", {
+    throw invoiceMessages.error("invoice.credit-currency-mismatch", {
       note: String(note.number ?? note.id),
       currency: note.currency,
       original: String(original.number ?? original.id),
@@ -179,7 +180,7 @@ export function creditableMinor(original: Invoice, creditNotes: Invoice[]): numb
  */
 export function invoiceIssues(invoice: Invoice, others: Invoice[] = []): string[] {
   const issues: string[] = [];
-  if (invoice.lines.length === 0) issues.push(msg("invoice.no-lines"));
+  if (invoice.lines.length === 0) issues.push(invoiceMessages.msg("invoice.no-lines"));
   for (const line of invoice.lines) {
     try {
       validateInvoiceLine(line);
@@ -192,22 +193,24 @@ export function invoiceIssues(invoice: Invoice, others: Invoice[] = []): string[
   try {
     gross = invoiceTotals(invoice.lines).grossMinor;
   } catch (error) {
-    if (!(error instanceof BookiError)) throw error;
+    if (!(error instanceof BookiMessageError)) throw error;
     return [error.message];
   }
   if (invoice.lines.some((line) => line.taxCategory === "AE" || line.taxCategory === "K")) {
     if (!invoice.customerTaxId?.trim()) {
-      issues.push(msg("invoice.customer-vat-number"));
+      issues.push(invoiceMessages.msg("invoice.customer-vat-number"));
     }
   }
   if (invoice.kind === "credit-note") {
     const original = others.find((item) => item.id === invoice.creditOf);
     if (!invoice.creditOf) {
-      issues.push(msg("invoice.credit-note-needs-original"));
+      issues.push(invoiceMessages.msg("invoice.credit-note-needs-original"));
     } else if (!original) {
-      issues.push(msg("invoice.credit-note-original-missing", { id: invoice.creditOf }));
+      issues.push(invoiceMessages.msg("invoice.credit-note-original-missing", { id: invoice.creditOf }));
     } else if (original.kind !== "invoice" || (original.status !== "finalized" && original.status !== "paid")) {
-      issues.push(msg("invoice.original-not-creditable", { id: invoice.creditOf, status: original.status }));
+      issues.push(
+        invoiceMessages.msg("invoice.original-not-creditable", { id: invoice.creditOf, status: original.status }),
+      );
     } else {
       try {
         assertCreditCurrency(original, invoice);
@@ -216,15 +219,21 @@ export function invoiceIssues(invoice: Invoice, others: Invoice[] = []): string[
           others.filter((item) => item.id !== invoice.id),
         );
         if (gross > open) {
-          issues.push(msg("invoice.credit-too-large", { gross, open, number: String(original.number ?? original.id) }));
+          issues.push(
+            invoiceMessages.msg("invoice.credit-too-large", {
+              gross,
+              open,
+              number: String(original.number ?? original.id),
+            }),
+          );
         }
       } catch (error) {
-        if (!(error instanceof BookiError)) throw error;
+        if (!(error instanceof BookiMessageError)) throw error;
         issues.push(error.message);
       }
     }
   } else if (invoice.creditOf) {
-    issues.push(msg("invoice.only-credit-note-points"));
+    issues.push(invoiceMessages.msg("invoice.only-credit-note-points"));
   }
   return issues;
 }
@@ -233,20 +242,20 @@ export function invoiceIssues(invoice: Invoice, others: Invoice[] = []): string[
 export function finalizeInvoice(invoice: Invoice, number: string, others: Invoice[] = []): Invoice {
   assertEditable(invoice);
   const issues = invoiceIssues(invoice, others);
-  if (issues.length > 0) throw new BookiError("invoice.not-ready", { issues });
+  if (issues.length > 0) throw invoiceMessages.error("invoice.not-ready", { issues });
   const value = String(number ?? "").trim();
-  if (value === "") throw new BookiError("invoice.number-required");
+  if (value === "") throw invoiceMessages.error("invoice.number-required");
   if (others.some((item) => item.id !== invoice.id && item.number === value)) {
-    throw new BookiError("invoice.number-used", { number: value });
+    throw invoiceMessages.error("invoice.number-used", { number: value });
   }
   return { ...invoice, status: "finalized", number: value };
 }
 
 /** A draft credit note for a finalized or paid invoice. Defaults to crediting every line. */
 export function draftCreditNote(original: Invoice, id: string, lines: InvoiceLine[] = original.lines): Invoice {
-  if (original.kind !== "invoice") throw new BookiError("invoice.only-invoice-creditable");
+  if (original.kind !== "invoice") throw invoiceMessages.error("invoice.only-invoice-creditable");
   if (original.status !== "finalized" && original.status !== "paid") {
-    throw new BookiError("invoice.nothing-to-credit", {
+    throw invoiceMessages.error("invoice.nothing-to-credit", {
       number: String(original.number ?? original.id),
       status: original.status,
     });
@@ -301,20 +310,20 @@ const number = (value: unknown) =>
  */
 export function invoiceLineFields(input: unknown, id = "new"): Partial<InvoiceLine> {
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
-    throw new BookiError("invoice.line-shape", { id });
+    throw invoiceMessages.error("invoice.line-shape", { id });
   }
   const out: Partial<Record<keyof InvoiceLine, unknown>> = {};
   for (const [key, value] of Object.entries(input as Record<string, unknown>)) {
     if (key === "id" || value === undefined) continue;
     const spec = LINE_FIELDS[key];
-    if (!spec) throw new BookiError("invoice.line-unknown-field", { id, field: key });
+    if (!spec) throw invoiceMessages.error("invoice.line-unknown-field", { id, field: key });
     if (spec.field === "description" || spec.field === "taxCategory") {
       out[spec.field] = String(value).trim();
       continue;
     }
     const n = number(value);
     if (!Number.isFinite(n))
-      throw new BookiError("invoice.line-not-a-number", { id, field: key, value: String(value) });
+      throw invoiceMessages.error("invoice.line-not-a-number", { id, field: key, value: String(value) });
     if (spec.field === "taxRateBp" && spec.scale) {
       out.taxRateBp = taxBasisPoints(n);
       continue;

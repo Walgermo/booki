@@ -8,7 +8,8 @@ import {
   type SignoffLevel,
   type SignoffMark,
 } from "@booki-aui/core/document-signoff";
-import { BookiError, msg } from "@booki-aui/core/msg";
+import { permissionsMessages } from "@booki-aui/core/msg/permissions";
+import { signoffMessages } from "@booki-aui/core/msg/signoff";
 import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { refuseDenied } from "./access.js";
 import { recordOf } from "./fields.js";
@@ -46,7 +47,7 @@ export type LevelView = {
 
 export function derive(document: SignableDocument, options: { blockOpenPoints?: boolean } = {}) {
   const obstacles = signObstacles(document, { blockOpenPoints: options.blockOpenPoints }).map((code) =>
-    msg(code, { id: document.id, count: document.openPoints.length }),
+    signoffMessages.msg(code, { id: document.id, count: document.openPoints.length }),
   );
   return {
     version: document.version,
@@ -89,7 +90,7 @@ function documentSignoffApi(context: PrimitiveContext<Options, DocumentSignoffSt
   const level = (raw: unknown): SignoffLevel => {
     const value = String(raw) as SignoffLevel;
     if (!SIGNOFF_LEVELS.includes(value)) {
-      throw new BookiError("signoff.unknown-level", { level: String(raw), levels: SIGNOFF_LEVELS.join(", ") });
+      throw signoffMessages.error("signoff.unknown-level", { level: String(raw), levels: SIGNOFF_LEVELS.join(", ") });
     }
     return value;
   };
@@ -103,7 +104,7 @@ function documentSignoffApi(context: PrimitiveContext<Options, DocumentSignoffSt
   };
   const person = () => {
     const actor = String(context.options().actor ?? "").trim();
-    if (actor === "") throw new BookiError("permissions.signed-out", { permission: "audit.sign-off" });
+    if (actor === "") throw permissionsMessages.error("permissions.signed-out", { permission: "audit.sign-off" });
     return actor;
   };
   return {
@@ -111,7 +112,7 @@ function documentSignoffApi(context: PrimitiveContext<Options, DocumentSignoffSt
     assertSignable: () => {
       const document = context.store.get().document;
       const [first] = signObstacles(document, { blockOpenPoints: context.options().blockOpenPoints });
-      if (first) throw new BookiError(first, { id: document.id, count: document.openPoints.length });
+      if (first) throw signoffMessages.error(first, { id: document.id, count: document.openPoints.length });
       return { signable: true, openPoints: context.store.get().document.openPoints.length };
     },
     // Everything below is for a person. It is not in `agent.actions`, so the

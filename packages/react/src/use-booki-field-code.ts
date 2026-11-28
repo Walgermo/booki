@@ -1,5 +1,5 @@
 import { closest, LISTED_WHOLE } from "@booki-aui/core/closest";
-import { BookiError } from "@booki-aui/core/msg";
+import { fieldMessages } from "@booki-aui/core/msg/field";
 import { lockOptions, lockState } from "@booki-aui/primitives/lock";
 import { createChange, definePrimitive, dispatch } from "@ui-sdk/core";
 
@@ -81,13 +81,13 @@ function optionFor(items: BookiFieldCodeItem[], raw: unknown): BookiFieldCodeIte
 function refuseUnknown(items: BookiFieldCodeItem[], raw: unknown): never {
   const value = String(raw).slice(0, 80);
   if (items.length <= LISTED_WHOLE) {
-    throw new BookiError("field.unknown-code", {
+    throw fieldMessages.error("field.unknown-code", {
       value,
       items: items.map(named).join(", ") || "(none)",
     });
   }
   const near = closest(items, raw, (item) => item.label, 8);
-  throw new BookiError("field.unknown-code-more", {
+  throw fieldMessages.error("field.unknown-code-more", {
     value,
     items: near.map(named).join(", "),
     count: items.length,
@@ -186,7 +186,7 @@ export const bookiFieldCode = definePrimitive({
         const fromPerson =
           typeof Event !== "undefined" && event instanceof Event && sourceOf("set-code", event) !== "agent";
         if (!fromPerson && context.store.get().personOnly.includes(option.value)) {
-          throw new BookiError("field.person-only-code", { item: named(option) });
+          throw fieldMessages.error("field.person-only-code", { item: named(option) });
         }
         return commit(option.value, "set-code", event);
       },

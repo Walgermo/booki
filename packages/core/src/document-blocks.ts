@@ -1,4 +1,4 @@
-import { BookiError } from "./msg.js";
+import { docMessages } from "./msg-doc.js";
 
 /**
  * A working paper as blocks: the model behind `DocumentEditor`. Pure and
@@ -129,13 +129,13 @@ const ids = (list: { id: string }[]) => list.map((item) => item.id).join(", ") |
 
 export function findBlock(document: EditorDocument, id: string): DocBlock {
   const block = document.blocks.find((item) => item.id === String(id));
-  if (!block) throw new BookiError("doc.no-block", { id: String(id), ids: ids(document.blocks) });
+  if (!block) throw docMessages.error("doc.no-block", { id: String(id), ids: ids(document.blocks) });
   return block;
 }
 
 export function findProposal(document: EditorDocument, id: string): DocProposal {
   const proposal = document.proposals.find((item) => item.id === String(id));
-  if (!proposal) throw new BookiError("doc.no-proposal", { id: String(id), ids: ids(document.proposals) });
+  if (!proposal) throw docMessages.error("doc.no-proposal", { id: String(id), ids: ids(document.proposals) });
   return proposal;
 }
 
@@ -158,7 +158,7 @@ export function newBlockId(document: EditorDocument): string {
 
 function assertType(type: unknown): BlockType {
   if (!BLOCK_TYPES.includes(type as BlockType)) {
-    throw new BookiError("doc.unknown-type", { type: String(type), types: EDITABLE_TYPES.join(", ") });
+    throw docMessages.error("doc.unknown-type", { type: String(type), types: EDITABLE_TYPES.join(", ") });
   }
   return type as BlockType;
 }
@@ -173,7 +173,7 @@ export function cleanBlock(block: DocBlock): DocBlock {
   if (block.attrs && Object.keys(block.attrs).length) out.attrs = { ...block.attrs };
   if (type === "heading") {
     const level = Number(block.level ?? 2);
-    if (![1, 2, 3].includes(level)) throw new BookiError("doc.heading-level", { level: String(block.level) });
+    if (![1, 2, 3].includes(level)) throw docMessages.error("doc.heading-level", { level: String(block.level) });
     out.level = level as 1 | 2 | 3;
   }
   if (type === "todo") out.checked = Boolean(block.checked);
@@ -187,22 +187,22 @@ export function cleanBlock(block: DocBlock): DocBlock {
 
 /** Apply a patch, reading mention labels from the app's list. */
 export function patchBlock(block: DocBlock, patch: BlockPatch, mentions: Mention[] = []): DocBlock {
-  if (block.type === "embed") throw new BookiError("doc.embed-fixed", { id: block.id });
+  if (block.type === "embed") throw docMessages.error("doc.embed-fixed", { id: block.id });
   const next: DocBlock = { ...block };
   if (patch.type !== undefined) {
     next.type = assertType(patch.type);
-    if (next.type === "embed") throw new BookiError("doc.embed-new", { types: EDITABLE_TYPES.join(", ") });
+    if (next.type === "embed") throw docMessages.error("doc.embed-new", { types: EDITABLE_TYPES.join(", ") });
   }
   if (patch.text !== undefined) next.text = String(patch.text);
   if (patch.level !== undefined) next.level = patch.level;
   if (patch.checked !== undefined) next.checked = Boolean(patch.checked);
   if (patch.mentions !== undefined) {
     if (!Array.isArray(patch.mentions)) {
-      throw new BookiError("doc.mentions-list", { got: typeof patch.mentions });
+      throw docMessages.error("doc.mentions-list", { got: typeof patch.mentions });
     }
     const refs = patch.mentions.map((id) => {
       const item = mentions.find((mention) => mention.id === String(id));
-      if (!item) throw new BookiError("doc.no-mention", { id: String(id), ids: ids(mentions) });
+      if (!item) throw docMessages.error("doc.no-mention", { id: String(id), ids: ids(mentions) });
       return { kind: item.kind, id: item.id, label: item.label };
     });
     // A mention the text does not name yet is added at the end, so the reader sees it.
@@ -232,11 +232,11 @@ type ProposeOptions = { by: string; at: string; reason?: string; onePending?: bo
 
 function propose(document: EditorDocument, proposal: Omit<DocProposal, "id" | "by" | "at">, options: ProposeOptions) {
   if (options.onePending && document.proposals.length > 0) {
-    throw new BookiError("doc.proposal-waiting", { id: document.proposals[0]!.id });
+    throw docMessages.error("doc.proposal-waiting", { id: document.proposals[0]!.id });
   }
   const pending = document.proposals.find((item) => item.blockId === proposal.blockId && item.op !== "insert");
   if (pending && proposal.op !== "insert") {
-    throw new BookiError("doc.block-has-proposal", { id: proposal.blockId, proposal: pending.id });
+    throw docMessages.error("doc.block-has-proposal", { id: proposal.blockId, proposal: pending.id });
   }
   const reason = options.reason?.trim();
   const next: DocProposal = {
@@ -261,10 +261,10 @@ export function proposeInsert(
 ) {
   const after = assertAfter(document, input.after);
   const wanted = input.blocks ?? (input.block ? [input.block] : []);
-  if (wanted.length === 0) throw new BookiError("doc.nothing-to-insert", {});
+  if (wanted.length === 0) throw docMessages.error("doc.nothing-to-insert", {});
   const blocks: DocBlock[] = [];
   for (const block of wanted) {
-    if (block.type === "embed") throw new BookiError("doc.embed-new", { types: EDITABLE_TYPES.join(", ") });
+    if (block.type === "embed") throw docMessages.error("doc.embed-new", { types: EDITABLE_TYPES.join(", ") });
     const taken = { ...document, blocks: [...document.blocks, ...blocks] };
     blocks.push(cleanBlock({ ...block, id: block.id ?? newBlockId(taken) } as DocBlock));
   }
@@ -273,19 +273,19 @@ export function proposeInsert(
 
 export function proposeEdit(document: EditorDocument, id: string, block: DocBlock, options: ProposeOptions) {
   const before = findBlock(document, id);
-  if (before.type === "embed") throw new BookiError("doc.embed-fixed", { id: before.id });
+  if (before.type === "embed") throw docMessages.error("doc.embed-fixed", { id: before.id });
   const next = cleanBlock({ ...block, id: before.id });
-  if (sameBlock(before, next)) throw new BookiError("doc.no-change", { id: before.id });
+  if (sameBlock(before, next)) throw docMessages.error("doc.no-change", { id: before.id });
   return propose(document, { op: "edit", blockId: before.id, block: next, before }, options);
 }
 
 export function proposeMove(document: EditorDocument, id: string, after: string | null, options: ProposeOptions) {
   const before = findBlock(document, id);
   const target = assertAfter(document, after);
-  if (target === before.id) throw new BookiError("doc.move-self", { id: before.id });
+  if (target === before.id) throw docMessages.error("doc.move-self", { id: before.id });
   const index = document.blocks.findIndex((item) => item.id === before.id);
   const current = index === 0 ? null : document.blocks[index - 1]!.id;
-  if (current === target) throw new BookiError("doc.no-change", { id: before.id });
+  if (current === target) throw docMessages.error("doc.no-change", { id: before.id });
   return propose(document, { op: "move", blockId: before.id, after: target, before }, options);
 }
 
@@ -315,9 +315,9 @@ export function acceptProposal(document: EditorDocument, id: string): EditorDocu
     return bump(document, insertAfter(document.blocks, added, proposal.after ?? null), rest);
   }
   const current = document.blocks.find((item) => item.id === proposal.blockId);
-  if (!current) throw new BookiError("doc.proposal-gone", { id: proposal.id, block: proposal.blockId });
+  if (!current) throw docMessages.error("doc.proposal-gone", { id: proposal.id, block: proposal.blockId });
   if (!sameBlock(current, proposal.before)) {
-    throw new BookiError("doc.proposal-stale", { id: proposal.id, block: proposal.blockId });
+    throw docMessages.error("doc.proposal-stale", { id: proposal.id, block: proposal.blockId });
   }
   if (proposal.op === "edit") {
     return bump(
@@ -606,7 +606,7 @@ export function fromHtml(html: string, options: HtmlOptions = {}): DocBlock[] {
     (typeof DOMParser !== "undefined"
       ? (text: string) => new DOMParser().parseFromString(text, "text/html")
       : undefined);
-  if (!parse) throw new BookiError("doc.no-parser", {});
+  if (!parse) throw docMessages.error("doc.no-parser", {});
   const body = parse(`<body>${html ?? ""}</body>`).body;
   const blocks: DocBlock[] = [];
   const taken: { id: string }[] = [];

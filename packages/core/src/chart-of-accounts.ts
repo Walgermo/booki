@@ -1,4 +1,6 @@
-import { BookiError, msg } from "./msg.js";
+import { chartMessages } from "./msg-chart.js";
+import { fieldMessages } from "./msg-field.js";
+import { wordMessages } from "./msg-word.js";
 
 /**
  * A chart of accounts and the country rules it is checked against: the
@@ -183,7 +185,7 @@ export function classOf(scheme: ChartScheme, account: Pick<ChartAccount, "number
 export function checkClass(scheme: ChartScheme, value: unknown): AccountClass {
   const id = String(value ?? "").trim();
   const found = scheme.classes.find((cls) => cls.id === id);
-  if (!found) throw new BookiError("chart.no-class", { class: id, classes: classList(scheme) });
+  if (!found) throw chartMessages.error("chart.no-class", { class: id, classes: classList(scheme) });
   return found;
 }
 
@@ -194,7 +196,7 @@ export function isAccountType(value: unknown): value is AccountType {
 /** An account type, or the refusal that lists them. */
 export function checkAccountType(value: unknown): AccountType {
   if (!isAccountType(value))
-    throw new BookiError("chart.unknown-type", { type: String(value), types: ACCOUNT_TYPES.join(", ") });
+    throw chartMessages.error("chart.unknown-type", { type: String(value), types: ACCOUNT_TYPES.join(", ") });
   return value;
 }
 
@@ -279,37 +281,38 @@ function issuesOf(scheme: ChartScheme, account: ChartAccount, count: number, rep
 
   if (count > 1 && !reported.has(number)) {
     reported.add(number);
-    add("duplicate", "error", msg("chart.duplicate", { number, count }));
+    add("duplicate", "error", chartMessages.msg("chart.duplicate", { number, count }));
   }
   const { min, max } = scheme.digits;
   const digits = new RegExp(`^\\d{${min},${max}}$`);
   if (!digits.test(number)) {
-    add("number-format", "error", msg("field.account-length", { value: number, min, max }));
+    add("number-format", "error", fieldMessages.msg("field.account-length", { value: number, min, max }));
   }
-  if (String(account.name ?? "").trim() === "") add("name-empty", "error", msg("chart.name-empty", { number }));
+  if (String(account.name ?? "").trim() === "")
+    add("name-empty", "error", chartMessages.msg("chart.name-empty", { number }));
 
   const named = account.class === undefined || account.class === "" ? undefined : account.class;
   const namedClass = named === undefined ? undefined : scheme.classes.find((cls) => cls.id === named);
   if (named !== undefined && !namedClass) {
-    add("unknown-class", "error", msg("chart.no-class", { class: named, classes: classList(scheme) }));
+    add("unknown-class", "error", chartMessages.msg("chart.no-class", { class: named, classes: classList(scheme) }));
   }
   if (hasRanges(scheme) && digits.test(number)) {
     const cls = classForNumber(scheme, number);
     if (!cls) {
-      add("no-class", "error", msg("chart.no-class-for-number", { number, classes: classList(scheme) }));
+      add("no-class", "error", chartMessages.msg("chart.no-class-for-number", { number, classes: classList(scheme) }));
     } else {
       if (namedClass && namedClass !== cls) {
         add(
           "class-mismatch",
           "error",
-          msg("chart.class-mismatch", { number, class: namedClass.id, range: classRange(namedClass) }),
+          chartMessages.msg("chart.class-mismatch", { number, class: namedClass.id, range: classRange(namedClass) }),
         );
       }
       if (isAccountType(account.type) && !cls.types.includes(account.type)) {
         add(
           "type-mismatch",
           "error",
-          msg("chart.type-mismatch", {
+          chartMessages.msg("chart.type-mismatch", {
             number,
             // Quoted: the codes an agent sends, never translated as words.
             type: `"${account.type}"`,
@@ -325,7 +328,7 @@ function issuesOf(scheme: ChartScheme, account: ChartAccount, count: number, rep
     add(
       "type-mismatch",
       "error",
-      msg("chart.type-not-in-class", {
+      chartMessages.msg("chart.type-not-in-class", {
         number,
         type: `"${account.type}"`,
         class: namedClass.id,
@@ -337,15 +340,15 @@ function issuesOf(scheme: ChartScheme, account: ChartAccount, count: number, rep
     add(
       "type-mismatch",
       "error",
-      msg("chart.unknown-type", { type: String(account.type), types: ACCOUNT_TYPES.join(", ") }),
+      chartMessages.msg("chart.unknown-type", { type: String(account.type), types: ACCOUNT_TYPES.join(", ") }),
     );
   }
   const standard = account.standardAccount ?? "";
   if (standard !== "" && !STANDARD_ACCOUNT.test(standard)) {
-    add("standard-format", "error", msg("chart.standard-format", { value: standard }));
+    add("standard-format", "error", chartMessages.msg("chart.standard-format", { value: standard }));
   }
   if (scheme.requiresStandard && account.active && standard === "") {
-    add("missing-standard", "warning", msg("chart.missing-standard", { number }));
+    add("missing-standard", "warning", chartMessages.msg("chart.missing-standard", { number }));
   }
   return out;
 }
@@ -378,7 +381,7 @@ export type ProposedChange = AccountChange & { kind: "add" | "edit" };
 /** An account number from an agent: digits as text, never a number that lost its leading zero. */
 export function accountNumberOf(raw: unknown): string {
   if (typeof raw !== "string" || !/^\d+$/.test(raw.trim())) {
-    throw new BookiError("chart.number-text", { got: raw === undefined ? "nothing" : JSON.stringify(raw) });
+    throw chartMessages.error("chart.number-text", { got: raw === undefined ? "nothing" : JSON.stringify(raw) });
   }
   return raw.trim();
 }
@@ -389,9 +392,9 @@ export function findAccount<A extends ChartAccount>(accounts: readonly A[], numb
   const found = accounts.find((account) => account.number === wanted);
   if (found) return found;
   if (accounts.length <= 30) {
-    throw new BookiError("chart.no-account", {
+    throw chartMessages.error("chart.no-account", {
       number: wanted,
-      numbers: accounts.map((account) => account.number).join(", ") || msg("word.none"),
+      numbers: accounts.map((account) => account.number).join(", ") || wordMessages.msg("word.none"),
     });
   }
   // A large chart: the numbers that share the most leading digits with the one asked for.
@@ -405,7 +408,7 @@ export function findAccount<A extends ChartAccount>(accounts: readonly A[], numb
     .slice(0, 10)
     .map((account) => account.number)
     .sort(compareNumbers);
-  throw new BookiError("chart.no-account-more", {
+  throw chartMessages.error("chart.no-account-more", {
     number: wanted,
     count: accounts.length,
     numbers: closest.join(", "),
@@ -432,11 +435,11 @@ export function checkChange(
   const adding = pending.some((item) => item.kind === "add" && item.number === number);
   const original = accounts.some((account) => account.number === number);
   // Taken by a renumbering earlier in the proposal: a new account there would collide with it.
-  if (existing && !original && !adding) throw new BookiError("chart.exists", { number });
+  if (existing && !original && !adding) throw chartMessages.error("chart.exists", { number });
   const out: ProposedChange = { kind: existing && original ? "edit" : "add", number };
   if (change.name !== undefined) {
     const name = String(change.name).trim();
-    if (name === "") throw new BookiError("chart.name-empty", { number });
+    if (name === "") throw chartMessages.error("chart.name-empty", { number });
     out.name = name;
   }
   if (change.type !== undefined) out.type = checkAccountType(change.type);
@@ -445,7 +448,7 @@ export function checkChange(
   if (change.standardAccount !== undefined) {
     const standard = String(change.standardAccount).trim();
     if (standard !== "" && !STANDARD_ACCOUNT.test(standard)) {
-      throw new BookiError("chart.standard-format", { value: standard });
+      throw chartMessages.error("chart.standard-format", { value: standard });
     }
     out.standardAccount = standard;
   }
@@ -453,21 +456,21 @@ export function checkChange(
     const next = accountNumberOf(change.newNumber);
     if (next !== number) {
       if (!existing)
-        throw new BookiError("chart.no-account", {
+        throw chartMessages.error("chart.no-account", {
           number,
-          numbers: chart.map((a) => a.number).join(", ") || msg("word.none"),
+          numbers: chart.map((a) => a.number).join(", ") || wordMessages.msg("word.none"),
         });
-      if (chart.some((account) => account.number === next)) throw new BookiError("chart.exists", { number: next });
+      if (chart.some((account) => account.number === next)) throw chartMessages.error("chart.exists", { number: next });
       out.newNumber = next;
     }
   }
   if (existing?.locked) {
-    if (out.newNumber !== undefined) throw new BookiError("chart.locked", { number, field: "number" });
+    if (out.newNumber !== undefined) throw chartMessages.error("chart.locked", { number, field: "number" });
     if (out.type !== undefined && out.type !== existing.type)
-      throw new BookiError("chart.locked", { number, field: "type" });
+      throw chartMessages.error("chart.locked", { number, field: "type" });
   }
   if (!existing && (out.name === undefined || out.type === undefined)) {
-    throw new BookiError("chart.new-needs", { number, types: ACCOUNT_TYPES.join(", ") });
+    throw chartMessages.error("chart.new-needs", { number, types: ACCOUNT_TYPES.join(", ") });
   }
   return out;
 }
@@ -527,7 +530,7 @@ export function editAccount(
   patch: Partial<Pick<ChartAccount, "name" | "vatCode" | "standardAccount" | "active">>,
 ): ChartAccount[] {
   if (!Number.isInteger(at) || at < 0 || at >= accounts.length) {
-    throw new BookiError("chart.no-row", { row: String(at), rows: accounts.length });
+    throw chartMessages.error("chart.no-row", { row: String(at), rows: accounts.length });
   }
   return accounts.map((account, index) => (index === at ? clean({ ...account, ...patch }) : account));
 }
@@ -539,7 +542,7 @@ export function editAccount(
 export function rowOfNumber(accounts: readonly ChartAccount[], number: unknown): number {
   const found = findAccount(accounts, number);
   const count = accounts.filter((account) => account.number === found.number).length;
-  if (count > 1) throw new BookiError("chart.ambiguous", { number: found.number, count });
+  if (count > 1) throw chartMessages.error("chart.ambiguous", { number: found.number, count });
   return accounts.indexOf(found);
 }
 

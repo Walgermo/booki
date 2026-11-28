@@ -6,7 +6,7 @@ import {
   type FinancialDateKind,
   localToday,
 } from "@booki-aui/core/financial-date";
-import { BookiError } from "@booki-aui/core/msg";
+import { dateMessages } from "@booki-aui/core/msg/date";
 import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { asEvent } from "./fields.js";
 import { inputLockAttrs, isLocked, lockOptions, lockState } from "./lock.js";
@@ -76,7 +76,7 @@ function financialDateApi(context: PrimitiveContext<FinancialDateOptions, Financ
     const { kind, locale } = context.store.get();
     const value = normalizeIsoDate(String(raw), locale);
     if (String(raw).trim() !== "" && value === "") {
-      throw new BookiError("date.invalid", { value: String(raw) });
+      throw dateMessages.error("date.invalid", { value: String(raw) });
     }
     const formatted = value ? formatFinancialDate(value, locale) : "";
     // change() calls onValueChange itself, with details
@@ -97,12 +97,12 @@ function financialDateApi(context: PrimitiveContext<FinancialDateOptions, Financ
     setDaysFromToday: (days: number) => {
       const { kind } = context.store.get();
       if (kind !== "due") {
-        throw new BookiError("date.days-only-due", { kind });
+        throw dateMessages.error("date.days-only-due", { kind });
       }
       const base = localToday();
-      if (!Number.isInteger(Number(days))) throw new BookiError("date.days-not-a-number", { value: String(days) });
+      if (!Number.isInteger(Number(days))) throw dateMessages.error("date.days-not-a-number", { value: String(days) });
       const next = addCalendarDays(base, Number(days));
-      if (!next) throw new BookiError("date.days-not-a-number", { value: String(days) });
+      if (!next) throw dateMessages.error("date.days-not-a-number", { value: String(days) });
       return commit(next, "set-days-from-today");
     },
     clear: () => commit("", "clear"),

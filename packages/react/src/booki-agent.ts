@@ -11,7 +11,10 @@ import {
   type AgentPolicyOptions,
 } from "@booki-aui/primitives/agent-policy";
 import { isPersonOnly } from "@booki-aui/primitives/person-only";
-import { BookiError, msg, type MessageLanguage } from "@booki-aui/core/msg";
+import type { MessageLanguage } from "@booki-aui/core/msg";
+import { agentMessages } from "@booki-aui/core/msg/agent";
+import { historyMessages } from "@booki-aui/core/msg/history";
+import { wordMessages } from "@booki-aui/core/msg/word";
 import type { AuditEvent } from "./audit-trail.js";
 import { emitCall, markReporting, nextCallId, type AgentCallResult, type AgentCallStep } from "./agent-calls.js";
 
@@ -165,7 +168,7 @@ function createBookiAgent(options: CreateBookiAgentOptions = {}): AgentBridge {
       }
       result = {
         ...result,
-        error: { ...failed, message: new BookiError("agent.person-only", { confirm: person.confirm }).message },
+        error: { ...failed, message: agentMessages.error("agent.person-only", { confirm: person.confirm }).message },
       };
     }
     if (language) {
@@ -627,12 +630,12 @@ function createHistory(agent: AgentBridge, options: BookiHistoryOptions = {}) {
         const entries = history.entries();
         const index = entries.findIndex((item) => item.id === id);
         if (index < 0) {
-          throw new BookiError("history.no-entry", {
+          throw historyMessages.error("history.no-entry", {
             id,
-            entries: entries.map((item) => item.id).join(", ") || msg("word.none"),
+            entries: entries.map((item) => item.id).join(", ") || wordMessages.msg("word.none"),
           });
         }
-        if (index !== history.position() - 1) throw new BookiError("history.later-changes", { id });
+        if (index !== history.position() - 1) throw historyMessages.error("history.later-changes", { id });
         return history.seek(index);
       }),
   };

@@ -1,4 +1,4 @@
-import { BookiError } from "@booki-aui/core/msg";
+import { agentMessages } from "@booki-aui/core/msg/agent";
 import { isPersonOnly } from "./person-only.js";
 
 /** A step as the bridge's `allow` sees it. */
@@ -131,12 +131,12 @@ export function bookiAllow(
   return async (step, context) => {
     if (isPersonOnly(step.confirm)) {
       record(step, "agent.person-only");
-      throw new BookiError("agent.person-only", { confirm: String(step.confirm) });
+      throw agentMessages.error("agent.person-only", { confirm: String(step.confirm) });
     }
     if (!allow) {
       if (!step.confirm) return true;
       record(step, "agent.refused");
-      throw new BookiError("agent.needs-person", { confirm: step.confirm });
+      throw agentMessages.error("agent.needs-person", { confirm: step.confirm });
     }
     // The bridge stops waiting on abort; an answer after that changes nothing, so it is not recorded.
     let over = false;

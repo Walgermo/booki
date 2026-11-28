@@ -1,5 +1,5 @@
 import { localToday } from "@booki-aui/core/financial-date";
-import { BookiError } from "@booki-aui/core/msg";
+import { pipelineMessages } from "@booki-aui/core/msg/pipeline";
 import {
   FORECAST_GROUPINGS,
   forecastByPeriod,
@@ -98,12 +98,15 @@ function forecastChartApi(context: PrimitiveContext<Options, ForecastChartState,
   const drill = createDrill(
     context as never,
     () => context.store.get().periods.map((row) => row.period),
-    "pipeline.no-period",
+    (params) => pipelineMessages.error("pipeline.no-period", params),
     refresh,
   );
   const setGrouping = (value: unknown, event?: Event) => {
     if (!FORECAST_GROUPINGS.includes(value as ForecastGrouping)) {
-      throw new BookiError("pipeline.grouping", { value: String(value), groupings: FORECAST_GROUPINGS.join(", ") });
+      throw pipelineMessages.error("pipeline.grouping", {
+        value: String(value),
+        groupings: FORECAST_GROUPINGS.join(", "),
+      });
     }
     const ok = change("grouping", value as ForecastGrouping, { reason: "set-grouping", event });
     if (ok) {

@@ -7,7 +7,7 @@ import {
   type OpenPost,
   type ReconciliationMatch,
 } from "@booki-aui/core/reconciliation";
-import { BookiError } from "@booki-aui/core/msg";
+import { reconciliationMessages } from "@booki-aui/core/msg/reconciliation";
 import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 
 export type BankReconciliationOptions = {
@@ -132,7 +132,7 @@ function bankReconciliationApi(context: PrimitiveContext<BankReconciliationOptio
     const match = matches.find((item) => item.id === String(matchId));
     if (!match) {
       const known = matches.map((item) => item.id).join(", ");
-      throw new BookiError("reconciliation.no-match", { id: String(matchId), ids: known || "none" });
+      throw reconciliationMessages.error("reconciliation.no-match", { id: String(matchId), ids: known || "none" });
     }
     return { match, matches };
   }
@@ -140,7 +140,7 @@ function bankReconciliationApi(context: PrimitiveContext<BankReconciliationOptio
   function decide(matchId: unknown, status: "approved" | "rejected", event?: Event) {
     const { match, matches } = find(matchId);
     if (match.status !== "suggested") {
-      throw new BookiError("reconciliation.match-decided", { id: match.id, status: match.status });
+      throw reconciliationMessages.error("reconciliation.match-decided", { id: match.id, status: match.status });
     }
     return commit(
       matches.map((item) => (item.id === match.id ? { ...item, status } : item)),
@@ -157,7 +157,10 @@ function bankReconciliationApi(context: PrimitiveContext<BankReconciliationOptio
     withdrawMatch: (matchId: string) => {
       const { match, matches } = find(matchId);
       if (match.status !== "suggested") {
-        throw new BookiError("reconciliation.match-not-suggested", { id: match.id, status: match.status });
+        throw reconciliationMessages.error("reconciliation.match-not-suggested", {
+          id: match.id,
+          status: match.status,
+        });
       }
       return commit(
         matches.filter((item) => item.id !== match.id),
@@ -180,7 +183,7 @@ function bankReconciliationApi(context: PrimitiveContext<BankReconciliationOptio
      */
     setMatches: (next: ReconciliationMatch[]) => {
       if (!Array.isArray(next)) {
-        throw new BookiError("reconciliation.set-matches-shape");
+        throw reconciliationMessages.error("reconciliation.set-matches-shape");
       }
       const { bankLines, openPosts } = lists();
       const current = context.store.get().matches;
@@ -189,7 +192,10 @@ function bankReconciliationApi(context: PrimitiveContext<BankReconciliationOptio
       for (const decided of current.filter((match) => match.status !== "suggested")) {
         const kept = next.find((match) => match.id === decided.id);
         if (!kept || !same(kept, decided)) {
-          throw new BookiError("reconciliation.decided-stays", { id: decided.id, status: decided.status });
+          throw reconciliationMessages.error("reconciliation.decided-stays", {
+            id: decided.id,
+            status: decided.status,
+          });
         }
       }
       let checked: ReconciliationMatch[] = [];
@@ -199,7 +205,7 @@ function bankReconciliationApi(context: PrimitiveContext<BankReconciliationOptio
         let match: ReconciliationMatch = before && same(given, before) ? before : given;
         if (!before || !same(given, before)) {
           if (given.status && given.status !== "suggested") {
-            throw new BookiError("reconciliation.only-a-person-decides", {
+            throw reconciliationMessages.error("reconciliation.only-a-person-decides", {
               id: String(given.id ?? "new"),
               status: String(given.status),
             });

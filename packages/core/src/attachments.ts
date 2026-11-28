@@ -1,4 +1,5 @@
-import { BookiError, msg } from "./msg.js";
+import { attachmentMessages } from "./msg-attachment.js";
+import { wordMessages } from "./msg-word.js";
 
 /** What a piece of evidence is. */
 export const ATTACHMENT_KINDS = ["invoice", "receipt", "contract", "bank-statement", "other"] as const;
@@ -45,7 +46,7 @@ const KIND_LIST = ATTACHMENT_KINDS.join(", ");
 /** Throws unless `kind` is one of the attachment kinds. */
 export function checkAttachmentKind(kind: unknown): AttachmentKind {
   if (!(ATTACHMENT_KINDS as readonly string[]).includes(String(kind))) {
-    throw new BookiError("attachment.unknown-kind", { kind: String(kind), kinds: KIND_LIST });
+    throw attachmentMessages.error("attachment.unknown-kind", { kind: String(kind), kinds: KIND_LIST });
   }
   return kind as AttachmentKind;
 }
@@ -58,25 +59,26 @@ const hashOf = (file: { sha256: string }) =>
 /** Throws unless the file's metadata is complete and well formed. */
 export function validateAttachmentFile<T extends AttachmentFile>(file: T): T {
   const id = String(file?.id ?? "").trim();
-  if (id === "") throw new BookiError("attachment.id-required");
-  if (String(file.fileName ?? "").trim() === "") throw new BookiError("attachment.file-name-required", { id });
+  if (id === "") throw attachmentMessages.error("attachment.id-required");
+  if (String(file.fileName ?? "").trim() === "")
+    throw attachmentMessages.error("attachment.file-name-required", { id });
   if (!/^[\w.+-]+\/[\w.+-]+$/.test(String(file.mediaType ?? ""))) {
-    throw new BookiError("attachment.media-type", { id, value: String(file.mediaType) });
+    throw attachmentMessages.error("attachment.media-type", { id, value: String(file.mediaType) });
   }
   if (!Number.isSafeInteger(file.sizeBytes) || file.sizeBytes < 0) {
-    throw new BookiError("attachment.size", { id, value: String(file.sizeBytes) });
+    throw attachmentMessages.error("attachment.size", { id, value: String(file.sizeBytes) });
   }
   if (!/^[0-9a-f]{64}$/.test(hashOf(file))) {
-    throw new BookiError("attachment.sha256", { id, value: String(file.sha256) });
+    throw attachmentMessages.error("attachment.sha256", { id, value: String(file.sha256) });
   }
   if (file.kind !== undefined) checkAttachmentKind(file.kind);
   const page = file.region?.page;
   if (page !== undefined && (!Number.isSafeInteger(page) || page < 1)) {
-    throw new BookiError("attachment.page", { id, value: String(page) });
+    throw attachmentMessages.error("attachment.page", { id, value: String(page) });
   }
   const box = file.region?.box;
   if (box !== undefined && (box.length !== 4 || box.some((n) => !Number.isSafeInteger(n) || n < 0 || n > 1000))) {
-    throw new BookiError("attachment.box", { id });
+    throw attachmentMessages.error("attachment.box", { id });
   }
   return file;
 }
@@ -104,13 +106,13 @@ export function linkAttachment(
 ): Attachment[] {
   validateAttachmentFile(file);
   const by = String(addedBy ?? "").trim();
-  if (by === "") throw new BookiError("attachment.linker-required", { id: String(file.id) });
+  if (by === "") throw attachmentMessages.error("attachment.linker-required", { id: String(file.id) });
   if (attachments.some((item) => item.id === file.id)) {
-    throw new BookiError("attachment.already-linked", { id: String(file.id) });
+    throw attachmentMessages.error("attachment.already-linked", { id: String(file.id) });
   }
   const same = attachments.find((item) => hashOf(item) === hashOf(file));
   if (same) {
-    throw new BookiError("attachment.same-file", {
+    throw attachmentMessages.error("attachment.same-file", {
       id: String(file.id),
       fileName: String(file.fileName),
       otherId: String(same.id),
@@ -127,9 +129,9 @@ export function linkAttachment(
 function find(attachments: Attachment[], id: string): Attachment {
   const found = attachments.find((item) => item.id === String(id));
   if (!found) {
-    throw new BookiError("attachment.not-found", {
+    throw attachmentMessages.error("attachment.not-found", {
       id: String(id),
-      linked: attachments.map((item) => item.id).join(", ") || msg("word.none"),
+      linked: attachments.map((item) => item.id).join(", ") || wordMessages.msg("word.none"),
     });
   }
   return found;
@@ -145,7 +147,7 @@ export function setAttachmentKind(
   const current = find(attachments, id);
   const next = checkAttachmentKind(kind);
   if (locked) {
-    throw new BookiError("attachment.locked-kind", { id: String(current.id) });
+    throw attachmentMessages.error("attachment.locked-kind", { id: String(current.id) });
   }
   return attachments.map((item) => (item.id === current.id ? { ...item, kind: next } : item));
 }
@@ -154,7 +156,10 @@ export function setAttachmentKind(
 export function removeAttachment(attachments: Attachment[], id: string, locked = false): Attachment[] {
   const current = find(attachments, id);
   if (locked) {
-    throw new BookiError("attachment.locked-remove", { id: String(current.id), fileName: String(current.fileName) });
+    throw attachmentMessages.error("attachment.locked-remove", {
+      id: String(current.id),
+      fileName: String(current.fileName),
+    });
   }
   return attachments.filter((item) => item.id !== current.id);
 }
@@ -174,6 +179,6 @@ export function isEvidenced(attachments: Attachment[], requires: readonly Attach
 export function assertEvidenced(attachments: Attachment[], requires: readonly AttachmentKind[] = []): void {
   const missing = missingKinds(attachments, requires);
   if (missing.length > 0) {
-    throw new BookiError("attachment.not-evidenced", { missing: missing.join(", ") });
+    throw attachmentMessages.error("attachment.not-evidenced", { missing: missing.join(", ") });
   }
 }

@@ -8,7 +8,7 @@ import {
   type TrialBalanceRow,
   type Variance,
 } from "@booki-aui/core/ledger";
-import { BookiError } from "@booki-aui/core/msg";
+import { ledgerMessages } from "@booki-aui/core/msg/ledger";
 import { matchingRows, normalizeQuery, tableView, type TableColumn, type TableQuery } from "@booki-aui/core/table";
 import {
   createChange,
@@ -318,7 +318,7 @@ function ledgerTableApi(context: PrimitiveContext<Options, LedgerTableState, str
       entries().find((item) => item.voucherId === key) ?? entries().find((item) => item.voucherNumber === key);
     if (!entry) {
       const numbers = [...new Set(entries().map((item) => item.voucherNumber))].slice(0, 12).join(", ");
-      throw new BookiError("ledger.no-voucher", { key, numbers: numbers || "none" });
+      throw ledgerMessages.error("ledger.no-voucher", { key, numbers: numbers || "none" });
     }
     return entry;
   };

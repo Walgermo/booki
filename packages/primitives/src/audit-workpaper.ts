@@ -28,7 +28,7 @@ import {
 } from "@booki-aui/core/audit";
 import { parseToMinor } from "@booki-aui/core/money";
 import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
-import { BookiError } from "@booki-aui/core/msg";
+import { auditMessages } from "@booki-aui/core/msg/audit";
 import { refuseDenied } from "./access.js";
 import { checkFields, minorInputText } from "./fields.js";
 
@@ -176,7 +176,7 @@ function auditWorkpaperApi(context: PrimitiveContext<Options, AuditWorkpaperStat
         );
       }
       if (!SAMPLE_METHODS.includes(method) || typeof options !== "object" || options === null) {
-        throw new BookiError("audit.sample-shape", { methods: SAMPLE_METHODS.join(", ") });
+        throw auditMessages.error("audit.sample-shape", { methods: SAMPLE_METHODS.join(", ") });
       }
       checkFields("drawSample", options, ["seed", "size", "tolerableMinor"], SAMPLE_FORMAT);
       const fallback = context.store.get().summary.tolerableMinor;

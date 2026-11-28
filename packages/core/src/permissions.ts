@@ -1,4 +1,4 @@
-import { BookiError, msg } from "./msg.js";
+import { permissionsMessages } from "./msg-permissions.js";
 
 /** The things Booki asks "may this person do it?" about. Add your own strings freely. */
 export const PERMISSIONS = [
@@ -102,13 +102,29 @@ function wasTheirs(deed: Deed, actor: Actor): boolean {
 
 /** Preparing and approving, approving and releasing: the usual separations. */
 export const STANDARD_DUTY_RULES: DutyRule[] = [
-  { first: "payment.approve", second: "payment.release", reason: msg("permissions.duty.approve-release") },
-  { first: "voucher.post", second: "close.sign-off", reason: msg("permissions.duty.post-sign-off") },
-  { first: "supplier-invoice.approve", second: "payment.approve", reason: msg("permissions.duty.invoice-payment") },
-  { first: "audit.prepare", second: "audit.review", reason: msg("permissions.duty.prepare-review") },
-  { first: "audit.prepare", second: "audit.eqcr", reason: msg("permissions.duty.eqcr") },
-  { first: "audit.review", second: "audit.eqcr", reason: msg("permissions.duty.eqcr") },
-  { first: "audit.conclude", second: "audit.eqcr", reason: msg("permissions.duty.eqcr") },
+  {
+    first: "payment.approve",
+    second: "payment.release",
+    reason: permissionsMessages.msg("permissions.duty.approve-release"),
+  },
+  {
+    first: "voucher.post",
+    second: "close.sign-off",
+    reason: permissionsMessages.msg("permissions.duty.post-sign-off"),
+  },
+  {
+    first: "supplier-invoice.approve",
+    second: "payment.approve",
+    reason: permissionsMessages.msg("permissions.duty.invoice-payment"),
+  },
+  {
+    first: "audit.prepare",
+    second: "audit.review",
+    reason: permissionsMessages.msg("permissions.duty.prepare-review"),
+  },
+  { first: "audit.prepare", second: "audit.eqcr", reason: permissionsMessages.msg("permissions.duty.eqcr") },
+  { first: "audit.review", second: "audit.eqcr", reason: permissionsMessages.msg("permissions.duty.eqcr") },
+  { first: "audit.conclude", second: "audit.eqcr", reason: permissionsMessages.msg("permissions.duty.eqcr") },
 ];
 
 /** A starting set of roles. Replace it with your own. */
@@ -217,16 +233,19 @@ export function assertCan(
   permission: Permission,
   options: { entity?: string; scope?: string; deeds?: Deed[]; dutyRules?: DutyRule[] } = {},
 ): void {
-  if (!actor) throw new BookiError("permissions.signed-out", { permission: String(permission) });
+  if (!actor) throw permissionsMessages.error("permissions.signed-out", { permission: String(permission) });
   if (options.entity !== undefined && actor.entities && !actor.entities.includes(options.entity)) {
-    throw new BookiError("permissions.wrong-entity", { id: String(actor.id), entity: String(options.entity) });
+    throw permissionsMessages.error("permissions.wrong-entity", {
+      id: String(actor.id),
+      entity: String(options.entity),
+    });
   }
   if (!can(actor, roles, permission, { scope: options.scope })) {
     const able = roles.filter((role) => role.permissions.includes(permission)).map((role) => role.name);
-    throw new BookiError("permissions.denied", {
+    throw permissionsMessages.error("permissions.denied", {
       id: String(actor.id),
       permission: String(permission),
-      roles: able.join(", ") || msg("permissions.none-defined"),
+      roles: able.join(", ") || permissionsMessages.msg("permissions.none-defined"),
     });
   }
   for (const rule of options.dutyRules ?? []) {
