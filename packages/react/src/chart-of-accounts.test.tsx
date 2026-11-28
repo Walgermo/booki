@@ -2,7 +2,7 @@ import type { ChartAccount, ProposedChange } from "@booki-aui/core/chart-of-acco
 import { mount } from "@ui-sdk/core/testing";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { useState, type ReactElement } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { BookiAccessProvider } from "./access.js";
 import {
   BOOKI_HISTORY_KEYS,
@@ -197,8 +197,11 @@ describe("ChartOfAccounts for an agent", () => {
       'Account 3900 is "expense", but class 3 (3000–3999) holds "income".',
     );
     expect(button("Ta i bruk endringen").disabled).toBe(true);
-    expect(document.querySelector('[data-slot="chart-of-accounts-proposal-issues"]')?.textContent).toBe(
-      'Konto 3900 er "expense", men klasse 3 (3000–3999) har "income".',
+    // The Norwegian catalogue loads lazily: the sentence shows in Norwegian once it is in.
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-slot="chart-of-accounts-proposal-issues"]')?.textContent).toBe(
+        'Konto 3900 er "expense", men klasse 3 (3000–3999) har "income".',
+      ),
     );
   });
 
