@@ -20,7 +20,7 @@ import {
   type SupplierInvoiceField,
 } from "@booki-aui/core/supplier-invoice";
 import { matchingRows, normalizeQuery, tableView, type TableColumn, type TableQuery } from "@booki-aui/core/table";
-import { createChange, definePrimitive } from "@ui-sdk/core";
+import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { refuseDenied } from "./access.js";
 import { freshQuery, queryMethods, queryOptionKinds, type QueryOptions, type TablePaging } from "./table-query.js";
 import { QUERY_FORMAT, commitSecret } from "./fields.js";
@@ -157,6 +157,261 @@ export function splitCell(cell: string): [string, string] {
   return at < 0 ? [cell, ""] : [cell.slice(0, at), cell.slice(at + 1)];
 }
 
+function supplierInvoiceInboxState(options: Options) {
+  const invoices = options.invoices ?? options.defaultInvoices ?? [];
+  const query =
+    options.query ?? freshQuery(invoiceColumns, wholeAbove(options.pageSize, DEFAULT_PAGE_SIZE), options.defaultQuery);
+  return {
+    invoices,
+    selected: invoices[0]?.id ?? "",
+    locale: options.locale ?? "en-US",
+    refusal: "",
+    queryFormat: QUERY_FORMAT,
+    codingFormat: CODING_FORMAT,
+    drafts: {} as Record<string, string>,
+    query,
+    ...derive(invoices, options),
+    ...deriveList(invoices, query),
+  };
+}
+
+/** What `supplierInvoiceInbox` keeps in its state: what its parts render and an agent reads. */
+export interface SupplierInvoiceInboxState extends ReturnType<typeof supplierInvoiceInboxState> {}
+
+function supplierInvoiceInboxApi(context: PrimitiveContext<Options, SupplierInvoiceInboxState, string>) {
+  const change = createChange(context);
+  const pick = ({ booked, chart, threshold }: Options) => ({ booked, chart, threshold });
+  let seen = pick(context.options());
+  context.onOptions(() => {
+    const options = context.options();
+    if (options.locale && options.locale !== context.store.get().locale) context.store.set({ locale: options.locale });
+    // New booked invoices, chart or threshold change the issues of what is in the inbox.
+    if (options.booked !== seen.booked || options.chart !== seen.chart || options.threshold !== seen.threshold) {
+      context.store.set(derive(context.store.get().invoices, options));
+    }
+    seen = pick(options);
+    const state = context.store.get();
+    const invoices = options.invoices ?? state.invoices;
+    const query = options.query ?? state.query;
+    context.store.set({ query, ...deriveList(invoices, query) });
+  });
+  const commit = (next: SupplierInvoice[], reason: string, event?: Event) => {
+    // The bridge hears the invoices without bank account or payment reference; the owner hears all of it.
+    const ok = commitSecret(context as never, change as never, "invoices", next, next.map(redactSupplierInvoice), {
+      reason,
+      event,
+    });
+    if (ok && context.options().invoices === undefined) {
+      context.store.set({
+        refusal: "",
+        ...derive(next, context.options()),
+        ...deriveList(next, context.store.get().query),
+      });
+    } else if (ok) context.store.set({ refusal: "" });
+    return ok;
+  };
+  const table = queryMethods({
+    columns: () => invoiceColumns as TableColumn<never>[],
+    query: () => context.store.get().query,
+    pageCount: () => context.store.get().view.pageCount,
+    apply: (next, reason, event) => {
+      // Throws on a bad query, before anything changes.
+      normalizeQuery(invoiceColumns, next);
+      const ok = change("query", next, { reason, event });
+      if (ok) context.store.set(deriveList(context.store.get().invoices, context.store.get().query));
+      return ok;
+    },
+    refuse: (message) => {
+      if (context.store.get().refusal !== message) context.store.set({ refusal: message });
+    },
+  });
+  const shown = <T>(run: () => T): T => {
+    try {
+      return run();
+    } catch (error) {
+      context.store.set({ refusal: (error as Error).message });
+      throw error;
+    }
+  };
+  /** A person's button their role does not allow is refused before it runs. */
+  const gated = <T>(method: string, run: () => T): T =>
+    shown(() => {
+      refuseDenied(context.options(), method);
+      return run();
+    });
+  const find = (id: string) => {
+    const invoices = context.store.get().invoices;
+    const invoice = invoices.find((item) => item.id === String(id));
+    if (!invoice) {
+      throw new BookiError("supplier-invoice.no-invoice", {
+        id: String(id),
+        ids: invoices.map((item) => item.id).join(", ") || "none",
+      });
+    }
+    return invoice;
+  };
+  const put = (next: SupplierInvoice, reason: string, event?: Event) =>
+    commit(
+      context.store.get().invoices.map((item) => (item.id === next.id ? next : item)),
+      reason,
+      event,
+    );
+  const person = () => {
+    const actor = String(context.options().actor ?? "").trim();
+    if (actor === "") throw new Error("Nobody is signed in. Pass `actor` with the person's id.");
+    return actor;
+  };
+  const agent = () => context.options().agentActor ?? "agent";
+  const notSecret = (field: string) => {
+    if (field === SECRET_FIELD) {
+      throw new Error(
+        "The payment reference is hidden from agents, so an agent cannot confirm or correct it. A person must.",
+      );
+    }
+  };
+  const code = (id: string, coding: SupplierInvoiceCoding, event?: Event) =>
+    put(proposeCoding(find(id), coding, context.options().chart), "propose-coding", event);
+
+  return {
+    ...table,
+    /** Agent: replace a value read from the document. Not the payment reference. */
+    correctField: (invoiceId: string, field: SupplierInvoiceField, value: string | number) => {
+      notSecret(field);
+      return put(correctField(find(invoiceId), field, value, agent()), "correct-field");
+    },
+    /** Agent: say a value read with low confidence is right. Not the payment reference. */
+    confirmField: (invoiceId: string, field: SupplierInvoiceField) => {
+      notSecret(field);
+      return put(confirmField(find(invoiceId), field, agent()), "confirm-field");
+    },
+    /** Agent: set the account, VAT code and dimensions. A new invoice becomes coded. */
+    proposeCoding: (invoiceId: string, account: string, vatCode?: string, dimensions?: Record<string, string>) =>
+      code(invoiceId, { account, vatCode, dimensions }),
+    /**
+     * Agent: approve under the company's rule. The rule (the `rule` option,
+     * the ERP's code) decides, not the agent; the record names the rule as
+     * the approver. Without a rule, or when it says no, it is refused.
+     */
+    approveUnderRule: (invoiceId: string) => {
+      const options = context.options();
+      const rule = options.rule;
+      if (typeof rule !== "function") throw new BookiError("supplier-invoice.no-rule", { id: String(invoiceId) });
+      const invoice = find(invoiceId);
+      const ctx = contextOf(options, context.store.get().invoices);
+      assertApprovable(invoice, ctx);
+      const verdict = rule(invoice);
+      if (verdict !== true) {
+        throw new BookiError("supplier-invoice.rule-says-no", {
+          id: invoice.id,
+          reason: typeof verdict === "string" ? verdict : "",
+        });
+      }
+      const by = `rule:${String(options.ruleName ?? "company")}`;
+      return put(approveSupplierInvoice(invoice, by, new Date().toISOString(), ctx), "approve-under-rule");
+    },
+    /**
+     * Agent: propose rejecting an invoice, with the reason a person will read.
+     * Nothing is rejected: the reason waits in the invoice for the person.
+     */
+    proposeRejection: (invoiceId: string, reason: string) => {
+      const invoice = find(invoiceId);
+      if (invoice.status !== "new" && invoice.status !== "coded") {
+        throw new BookiError("supplier-invoice.not-open", { id: invoice.id, status: invoice.status });
+      }
+      const text = String(reason ?? "").trim();
+      if (!text) throw new BookiError("supplier-invoice.reason-needed", { id: invoice.id });
+      return put(
+        { ...invoice, proposedRejection: { reason: text, by: agent(), at: new Date().toISOString() } },
+        "propose-rejection",
+      );
+    },
+    /** Agent: throws with everything that still stops the invoice from being approved. */
+    assertApprovable: (invoiceId: string) => {
+      const invoice = find(invoiceId);
+      assertApprovable(invoice, contextOf(context.options(), context.store.get().invoices));
+      return { approvable: true };
+    },
+    // Everything below is for a person using the composed inbox. It is not
+    // in `agent.actions`, so the bridge refuses a step that names it.
+    select: (invoiceId: string) => {
+      context.store.set({ selected: String(invoiceId), refusal: "" });
+    },
+    confirmByPerson: (cell: string, event?: Event) =>
+      shown(() => {
+        const [id, field] = splitCell(cell);
+        return put(confirmField(find(id), field as SupplierInvoiceField, person()), "confirm-field", event);
+      }),
+    pickAccount: (invoiceId: string, account: string, event?: Event) =>
+      shown(() => code(invoiceId, { ...find(invoiceId).coding, account }, event)),
+    /** Hold what is being typed in a cell until blur or Enter. */
+    setDraft: (cell: string, text: string) => {
+      const status = context.store.get().invoices.find((item) => item.id === splitCell(cell)[0])?.status;
+      if (status !== "new" && status !== "coded") return;
+      context.store.set({ drafts: { ...context.store.get().drafts, [cell]: text } });
+    },
+    /** Commit a typed cell. Refused text is dropped and the cell shows the invoice again. */
+    commitDraft: (cell: string, event?: Event) => {
+      const { drafts } = context.store.get();
+      const [id, field] = splitCell(cell);
+      // The reason for a rejection stays a draft until Reject is pressed.
+      if (!(cell in drafts) || field === "reason") return false;
+      const { [cell]: text = "", ...rest } = drafts;
+      context.store.set({ drafts: rest });
+      return shown(() => {
+        const invoice = find(id);
+        if (field === "account") {
+          if (text.trim() === (invoice.coding?.account ?? "")) return false;
+          return code(id, { ...invoice.coding, account: text }, event);
+        }
+        if (field === "vatCode") {
+          if (text.trim() === (invoice.coding?.vatCode ?? "")) return false;
+          if (!invoice.coding) throw new Error(`Invoice "${id}": set the account before the VAT code.`);
+          return code(id, { ...invoice.coding, vatCode: text }, event);
+        }
+        const key = field as SupplierInvoiceField;
+        let value: string | number = text.trim();
+        if (AMOUNTS.includes(field)) {
+          const minor = parseToMinor(text, invoice.fields.currency.value, { locale: context.store.get().locale });
+          if (minor === null) throw new Error(`"${text}" is not an amount.`);
+          value = minor;
+        }
+        if (invoice.fields[key]?.value === value) return false;
+        return put(correctField(invoice, key, value, person()), "correct-field", event);
+      });
+    },
+    /** Person only. Approves the invoice for posting; after this it refuses edits. */
+    approve: (invoiceId: string, event?: Event) =>
+      gated("approve", () =>
+        put(
+          approveSupplierInvoice(
+            find(invoiceId),
+            person(),
+            new Date().toISOString(),
+            contextOf(context.options(), context.store.get().invoices),
+          ),
+          "approve-invoice",
+          event,
+        ),
+      ),
+    /** Person only. The reason is what the reason cell shows: typed, or the agent's proposal left as it was. */
+    reject: (invoiceId: string, event?: Event) =>
+      gated("reject", () => {
+        const cell = `${String(invoiceId)}|reason`;
+        const { [cell]: typed, ...rest } = context.store.get().drafts;
+        const invoice = find(invoiceId);
+        // What the field shows: the person's text, or the agent's proposed reason they left as it was.
+        const reason = typed ?? invoice.proposedRejection?.reason ?? "";
+        const next = rejectSupplierInvoice(invoice, person(), reason, new Date().toISOString());
+        const ok = put(next, "reject-invoice", event);
+        if (ok) context.store.set({ drafts: rest });
+        return ok;
+      }),
+  };
+}
+
+/** What `supplierInvoiceInbox`'s api offers: its parts, a controller and, through `agent.actions`, an agent. */
+export interface SupplierInvoiceInboxApi extends ReturnType<typeof supplierInvoiceInboxApi> {}
+
 /**
  * The inbox of supplier invoices read from documents. An agent sees every
  * field but the payment reference and the bank account, may correct or confirm
@@ -193,259 +448,12 @@ export const supplierInvoiceInbox = definePrimitive({
   },
   // `invoices` itself is left out: it carries payment references and bank accounts.
   controlled: ["inbox", "approvable", "query", "view", "rows", "totals", "queryFormat", "codingFormat"],
-  state: (options: Options) => {
-    const invoices = options.invoices ?? options.defaultInvoices ?? [];
-    const query =
-      options.query ??
-      freshQuery(invoiceColumns, wholeAbove(options.pageSize, DEFAULT_PAGE_SIZE), options.defaultQuery);
-    return {
-      invoices,
-      selected: invoices[0]?.id ?? "",
-      locale: options.locale ?? "en-US",
-      refusal: "",
-      queryFormat: QUERY_FORMAT,
-      codingFormat: CODING_FORMAT,
-      drafts: {} as Record<string, string>,
-      query,
-      ...derive(invoices, options),
-      ...deriveList(invoices, query),
-    };
-  },
+  state: (options: Options): SupplierInvoiceInboxState => supplierInvoiceInboxState(options),
   sync: (options: Options) => ({
     ...(options.invoices === undefined ? {} : { invoices: options.invoices, ...derive(options.invoices, options) }),
     ...(options.query === undefined ? {} : { query: options.query }),
   }),
-  api: (context) => {
-    const change = createChange(context);
-    const pick = ({ booked, chart, threshold }: Options) => ({ booked, chart, threshold });
-    let seen = pick(context.options());
-    context.onOptions(() => {
-      const options = context.options();
-      if (options.locale && options.locale !== context.store.get().locale)
-        context.store.set({ locale: options.locale });
-      // New booked invoices, chart or threshold change the issues of what is in the inbox.
-      if (options.booked !== seen.booked || options.chart !== seen.chart || options.threshold !== seen.threshold) {
-        context.store.set(derive(context.store.get().invoices, options));
-      }
-      seen = pick(options);
-      const state = context.store.get();
-      const invoices = options.invoices ?? state.invoices;
-      const query = options.query ?? state.query;
-      context.store.set({ query, ...deriveList(invoices, query) });
-    });
-    const commit = (next: SupplierInvoice[], reason: string, event?: Event) => {
-      // The bridge hears the invoices without bank account or payment reference; the owner hears all of it.
-      const ok = commitSecret(context as never, change as never, "invoices", next, next.map(redactSupplierInvoice), {
-        reason,
-        event,
-      });
-      if (ok && context.options().invoices === undefined) {
-        context.store.set({
-          refusal: "",
-          ...derive(next, context.options()),
-          ...deriveList(next, context.store.get().query),
-        });
-      } else if (ok) context.store.set({ refusal: "" });
-      return ok;
-    };
-    const table = queryMethods({
-      columns: () => invoiceColumns as TableColumn<never>[],
-      query: () => context.store.get().query,
-      pageCount: () => context.store.get().view.pageCount,
-      apply: (next, reason, event) => {
-        // Throws on a bad query, before anything changes.
-        normalizeQuery(invoiceColumns, next);
-        const ok = change("query", next, { reason, event });
-        if (ok) context.store.set(deriveList(context.store.get().invoices, context.store.get().query));
-        return ok;
-      },
-      refuse: (message) => {
-        if (context.store.get().refusal !== message) context.store.set({ refusal: message });
-      },
-    });
-    const shown = <T>(run: () => T): T => {
-      try {
-        return run();
-      } catch (error) {
-        context.store.set({ refusal: (error as Error).message });
-        throw error;
-      }
-    };
-    /** A person's button their role does not allow is refused before it runs. */
-    const gated = <T>(method: string, run: () => T): T =>
-      shown(() => {
-        refuseDenied(context.options(), method);
-        return run();
-      });
-    const find = (id: string) => {
-      const invoices = context.store.get().invoices;
-      const invoice = invoices.find((item) => item.id === String(id));
-      if (!invoice) {
-        throw new BookiError("supplier-invoice.no-invoice", {
-          id: String(id),
-          ids: invoices.map((item) => item.id).join(", ") || "none",
-        });
-      }
-      return invoice;
-    };
-    const put = (next: SupplierInvoice, reason: string, event?: Event) =>
-      commit(
-        context.store.get().invoices.map((item) => (item.id === next.id ? next : item)),
-        reason,
-        event,
-      );
-    const person = () => {
-      const actor = String(context.options().actor ?? "").trim();
-      if (actor === "") throw new Error("Nobody is signed in. Pass `actor` with the person's id.");
-      return actor;
-    };
-    const agent = () => context.options().agentActor ?? "agent";
-    const notSecret = (field: string) => {
-      if (field === SECRET_FIELD) {
-        throw new Error(
-          "The payment reference is hidden from agents, so an agent cannot confirm or correct it. A person must.",
-        );
-      }
-    };
-    const code = (id: string, coding: SupplierInvoiceCoding, event?: Event) =>
-      put(proposeCoding(find(id), coding, context.options().chart), "propose-coding", event);
-
-    return {
-      ...table,
-      /** Agent: replace a value read from the document. Not the payment reference. */
-      correctField: (invoiceId: string, field: SupplierInvoiceField, value: string | number) => {
-        notSecret(field);
-        return put(correctField(find(invoiceId), field, value, agent()), "correct-field");
-      },
-      /** Agent: say a value read with low confidence is right. Not the payment reference. */
-      confirmField: (invoiceId: string, field: SupplierInvoiceField) => {
-        notSecret(field);
-        return put(confirmField(find(invoiceId), field, agent()), "confirm-field");
-      },
-      /** Agent: set the account, VAT code and dimensions. A new invoice becomes coded. */
-      proposeCoding: (invoiceId: string, account: string, vatCode?: string, dimensions?: Record<string, string>) =>
-        code(invoiceId, { account, vatCode, dimensions }),
-      /**
-       * Agent: approve under the company's rule. The rule (the `rule` option,
-       * the ERP's code) decides, not the agent; the record names the rule as
-       * the approver. Without a rule, or when it says no, it is refused.
-       */
-      approveUnderRule: (invoiceId: string) => {
-        const options = context.options();
-        const rule = options.rule;
-        if (typeof rule !== "function") throw new BookiError("supplier-invoice.no-rule", { id: String(invoiceId) });
-        const invoice = find(invoiceId);
-        const ctx = contextOf(options, context.store.get().invoices);
-        assertApprovable(invoice, ctx);
-        const verdict = rule(invoice);
-        if (verdict !== true) {
-          throw new BookiError("supplier-invoice.rule-says-no", {
-            id: invoice.id,
-            reason: typeof verdict === "string" ? verdict : "",
-          });
-        }
-        const by = `rule:${String(options.ruleName ?? "company")}`;
-        return put(approveSupplierInvoice(invoice, by, new Date().toISOString(), ctx), "approve-under-rule");
-      },
-      /**
-       * Agent: propose rejecting an invoice, with the reason a person will read.
-       * Nothing is rejected: the reason waits in the invoice for the person.
-       */
-      proposeRejection: (invoiceId: string, reason: string) => {
-        const invoice = find(invoiceId);
-        if (invoice.status !== "new" && invoice.status !== "coded") {
-          throw new BookiError("supplier-invoice.not-open", { id: invoice.id, status: invoice.status });
-        }
-        const text = String(reason ?? "").trim();
-        if (!text) throw new BookiError("supplier-invoice.reason-needed", { id: invoice.id });
-        return put(
-          { ...invoice, proposedRejection: { reason: text, by: agent(), at: new Date().toISOString() } },
-          "propose-rejection",
-        );
-      },
-      /** Agent: throws with everything that still stops the invoice from being approved. */
-      assertApprovable: (invoiceId: string) => {
-        const invoice = find(invoiceId);
-        assertApprovable(invoice, contextOf(context.options(), context.store.get().invoices));
-        return { approvable: true };
-      },
-      // Everything below is for a person using the composed inbox. It is not
-      // in `agent.actions`, so the bridge refuses a step that names it.
-      select: (invoiceId: string) => {
-        context.store.set({ selected: String(invoiceId), refusal: "" });
-      },
-      confirmByPerson: (cell: string, event?: Event) =>
-        shown(() => {
-          const [id, field] = splitCell(cell);
-          return put(confirmField(find(id), field as SupplierInvoiceField, person()), "confirm-field", event);
-        }),
-      pickAccount: (invoiceId: string, account: string, event?: Event) =>
-        shown(() => code(invoiceId, { ...find(invoiceId).coding, account }, event)),
-      /** Hold what is being typed in a cell until blur or Enter. */
-      setDraft: (cell: string, text: string) => {
-        const status = context.store.get().invoices.find((item) => item.id === splitCell(cell)[0])?.status;
-        if (status !== "new" && status !== "coded") return;
-        context.store.set({ drafts: { ...context.store.get().drafts, [cell]: text } });
-      },
-      /** Commit a typed cell. Refused text is dropped and the cell shows the invoice again. */
-      commitDraft: (cell: string, event?: Event) => {
-        const { drafts } = context.store.get();
-        const [id, field] = splitCell(cell);
-        // The reason for a rejection stays a draft until Reject is pressed.
-        if (!(cell in drafts) || field === "reason") return false;
-        const { [cell]: text = "", ...rest } = drafts;
-        context.store.set({ drafts: rest });
-        return shown(() => {
-          const invoice = find(id);
-          if (field === "account") {
-            if (text.trim() === (invoice.coding?.account ?? "")) return false;
-            return code(id, { ...invoice.coding, account: text }, event);
-          }
-          if (field === "vatCode") {
-            if (text.trim() === (invoice.coding?.vatCode ?? "")) return false;
-            if (!invoice.coding) throw new Error(`Invoice "${id}": set the account before the VAT code.`);
-            return code(id, { ...invoice.coding, vatCode: text }, event);
-          }
-          const key = field as SupplierInvoiceField;
-          let value: string | number = text.trim();
-          if (AMOUNTS.includes(field)) {
-            const minor = parseToMinor(text, invoice.fields.currency.value, { locale: context.store.get().locale });
-            if (minor === null) throw new Error(`"${text}" is not an amount.`);
-            value = minor;
-          }
-          if (invoice.fields[key]?.value === value) return false;
-          return put(correctField(invoice, key, value, person()), "correct-field", event);
-        });
-      },
-      /** Person only. Approves the invoice for posting; after this it refuses edits. */
-      approve: (invoiceId: string, event?: Event) =>
-        gated("approve", () =>
-          put(
-            approveSupplierInvoice(
-              find(invoiceId),
-              person(),
-              new Date().toISOString(),
-              contextOf(context.options(), context.store.get().invoices),
-            ),
-            "approve-invoice",
-            event,
-          ),
-        ),
-      /** Person only. The reason is what the reason cell shows: typed, or the agent's proposal left as it was. */
-      reject: (invoiceId: string, event?: Event) =>
-        gated("reject", () => {
-          const cell = `${String(invoiceId)}|reason`;
-          const { [cell]: typed, ...rest } = context.store.get().drafts;
-          const invoice = find(invoiceId);
-          // What the field shows: the person's text, or the agent's proposed reason they left as it was.
-          const reason = typed ?? invoice.proposedRejection?.reason ?? "";
-          const next = rejectSupplierInvoice(invoice, person(), reason, new Date().toISOString());
-          const ok = put(next, "reject-invoice", event);
-          if (ok) context.store.set({ drafts: rest });
-          return ok;
-        }),
-    };
-  },
+  api: (context): SupplierInvoiceInboxApi => supplierInvoiceInboxApi(context),
   slots: (slot) => {
     type CellState = { invoices: SupplierInvoice[]; locale: string; drafts: Record<string, string> };
     const read = (state: CellState, cell: string) => {

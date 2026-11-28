@@ -1,4 +1,4 @@
-import { definePrimitive } from "@ui-sdk/core";
+import { definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { directionOf, isPeriod, monthIndex, percentChange, type Direction, type PeriodValue } from "./chart-math.js";
 
 /** Which way is good news: up for revenue, down for costs. */
@@ -60,6 +60,21 @@ export function derive(options: Options) {
   };
 }
 
+function kpiStatState(options: Options) {
+  return derive(options);
+}
+
+/** What `kpiStat` keeps in its state: what its parts render and an agent reads. */
+export interface KpiStatState extends ReturnType<typeof kpiStatState> {}
+
+function kpiStatApi(context: PrimitiveContext<Options, KpiStatState, string>) {
+  context.onOptions((options) => context.store.set(derive(options)));
+  return {};
+}
+
+/** What `kpiStat`'s api offers: its parts, a controller and, through `agent.actions`, an agent. */
+export interface KpiStatApi extends ReturnType<typeof kpiStatApi> {}
+
 /**
  * One figure against a previous period. The snapshot holds the `valueMinor`,
  * `previousMinor`, `deltaMinor`, `deltaPct`, `direction`, whether that is
@@ -92,11 +107,8 @@ export const kpiStat = definePrimitive({
     "sparkline",
     "issues",
   ],
-  state: (options: Options) => derive(options),
-  api: (context) => {
-    context.onOptions((options) => context.store.set(derive(options)));
-    return {};
-  },
+  state: (options: Options): KpiStatState => kpiStatState(options),
+  api: (context): KpiStatApi => kpiStatApi(context),
   slots: (slot) => ({
     root: slot({
       role: "group",

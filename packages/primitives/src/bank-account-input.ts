@@ -5,7 +5,7 @@ import {
   isValidRoutingNumber,
   isValidUsAccountNumber,
 } from "@booki-aui/core/routing-number";
-import { createChange, definePrimitive, dispatch } from "@ui-sdk/core";
+import { createChange, definePrimitive, dispatch, type PrimitiveContext } from "@ui-sdk/core";
 import { bindInputValidity, asEvent, textOf } from "./fields.js";
 import { inputLockAttrs, isLocked, lockOptions, lockState } from "./lock.js";
 
@@ -99,6 +99,76 @@ export function toValue(state: BankAccountState): BankAccountValue {
   };
 }
 
+function bankAccountApi(context: PrimitiveContext<BankAccountOptions, BankAccountState, string>) {
+  const change = createChange(context);
+
+  function commit(partial: Partial<BankAccountState>, reason: string, event?: Event) {
+    const current = context.store.get();
+    const merged: BankAccountState = { ...current, ...partial };
+    let next: BankAccountState;
+    if (merged.kind === "routing-account") {
+      next = {
+        ...merged,
+        digits: "",
+        formatted: [formatRoutingNumber(merged.routingNumber), formatUsAccountNumber(merged.accountNumber)]
+          .filter(Boolean)
+          .join(" / "),
+        isValid: isValidRoutingNumber(merged.routingNumber) && isValidUsAccountNumber(merged.accountNumber),
+      };
+    } else {
+      next = {
+        ...merged,
+        kind: "kontonummer",
+        routingNumber: "",
+        accountNumber: "",
+        formatted: formatKontonummer(merged.digits),
+        isValid: merged.digits.length === 0 || isValidKontonummer(merged.digits),
+      };
+    }
+    // Report the first input field that actually changed. Gating on a
+    // derived key (isValid) dropped every edit that kept validity the same,
+    // because `change` returns false for an unchanged value.
+    const changed = (["digits", "routingNumber", "accountNumber", "kind"] as const).find(
+      (key) => next[key] !== current[key],
+    );
+    if (changed === undefined) return false;
+    // The change is reported on the field that moved; the app's
+    // onValueChange hears the whole value first, with details, and may cancel.
+    if (dispatch(context, "onValueChange", toValue(next), { reason, event })) return false;
+    const ok = change(changed, next[changed], { reason, event });
+    if (!ok) return false;
+    context.store.set(next);
+    return true;
+  }
+
+  return {
+    setKontonummer: (raw: string, event?: unknown) => {
+      const digits = digitsOnly(textOf(raw, "setKontonummer")).slice(0, 11);
+      return commit({ kind: "kontonummer", digits }, "set-kontonummer", asEvent(event));
+    },
+    setRouting: (raw: string, event?: unknown) => {
+      const routingNumber = digitsOnly(textOf(raw, "setRouting")).slice(0, 9);
+      return commit({ kind: "routing-account", routingNumber }, "set-routing", asEvent(event));
+    },
+    setAccount: (raw: string, event?: unknown) => {
+      const accountNumber = digitsOnly(String(raw)).slice(0, 17);
+      return commit({ kind: "routing-account", accountNumber }, "set-account", asEvent(event));
+    },
+    clear: () =>
+      commit(
+        {
+          digits: "",
+          routingNumber: "",
+          accountNumber: "",
+        },
+        "clear",
+      ),
+  };
+}
+
+/** What `bankAccount`'s api offers: its parts, a controller and, through `agent.actions`, an agent. */
+export interface BankAccountApi extends ReturnType<typeof bankAccountApi> {}
+
 /**
  * Agent-ready bank account: actions setKontonummer / setRouting / setAccount /
  * clear. Marked data-agent-secret.
@@ -151,72 +221,7 @@ export const bankAccount = definePrimitive({
     }
     return partial;
   },
-  api: (context) => {
-    const change = createChange(context);
-
-    function commit(partial: Partial<BankAccountState>, reason: string, event?: Event) {
-      const current = context.store.get();
-      const merged: BankAccountState = { ...current, ...partial };
-      let next: BankAccountState;
-      if (merged.kind === "routing-account") {
-        next = {
-          ...merged,
-          digits: "",
-          formatted: [formatRoutingNumber(merged.routingNumber), formatUsAccountNumber(merged.accountNumber)]
-            .filter(Boolean)
-            .join(" / "),
-          isValid: isValidRoutingNumber(merged.routingNumber) && isValidUsAccountNumber(merged.accountNumber),
-        };
-      } else {
-        next = {
-          ...merged,
-          kind: "kontonummer",
-          routingNumber: "",
-          accountNumber: "",
-          formatted: formatKontonummer(merged.digits),
-          isValid: merged.digits.length === 0 || isValidKontonummer(merged.digits),
-        };
-      }
-      // Report the first input field that actually changed. Gating on a
-      // derived key (isValid) dropped every edit that kept validity the same,
-      // because `change` returns false for an unchanged value.
-      const changed = (["digits", "routingNumber", "accountNumber", "kind"] as const).find(
-        (key) => next[key] !== current[key],
-      );
-      if (changed === undefined) return false;
-      // The change is reported on the field that moved; the app's
-      // onValueChange hears the whole value first, with details, and may cancel.
-      if (dispatch(context, "onValueChange", toValue(next), { reason, event })) return false;
-      const ok = change(changed, next[changed], { reason, event });
-      if (!ok) return false;
-      context.store.set(next);
-      return true;
-    }
-
-    return {
-      setKontonummer: (raw: string, event?: unknown) => {
-        const digits = digitsOnly(textOf(raw, "setKontonummer")).slice(0, 11);
-        return commit({ kind: "kontonummer", digits }, "set-kontonummer", asEvent(event));
-      },
-      setRouting: (raw: string, event?: unknown) => {
-        const routingNumber = digitsOnly(textOf(raw, "setRouting")).slice(0, 9);
-        return commit({ kind: "routing-account", routingNumber }, "set-routing", asEvent(event));
-      },
-      setAccount: (raw: string, event?: unknown) => {
-        const accountNumber = digitsOnly(String(raw)).slice(0, 17);
-        return commit({ kind: "routing-account", accountNumber }, "set-account", asEvent(event));
-      },
-      clear: () =>
-        commit(
-          {
-            digits: "",
-            routingNumber: "",
-            accountNumber: "",
-          },
-          "clear",
-        ),
-    };
-  },
+  api: (context): BankAccountApi => bankAccountApi(context),
   slots: (slot) => ({
     root: slot({
       attrs: (state) => ({

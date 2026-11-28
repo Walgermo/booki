@@ -30,7 +30,7 @@ import {
   type PostingContext,
 } from "@booki-aui/core/voucher";
 import type { PeriodState } from "@booki-aui/core/period-lock";
-import { createChange, definePrimitive } from "@ui-sdk/core";
+import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { BookiError } from "@booki-aui/core/msg";
 import { checkFields } from "./fields.js";
 import { restoreSelect } from "./lock.js";
@@ -204,6 +204,374 @@ const RESTORE_FIELDS = [
 ] as const;
 const LINE_EXAMPLE = '{ "id": "l1", "account": "7140", "debitMinor": 250000, "creditMinor": 0, "vatCode": "11" }';
 
+function voucherComposerState(options: VoucherComposerOptions) {
+  const edit: EditState = {
+    rowError: null,
+    drafts: {},
+    newAccount: "",
+    currency: options.currency ?? "NOK",
+    locale: options.locale ?? "en-US",
+  };
+  return {
+    ...withBalance(options.lines ?? options.defaultLines ?? [], rulesOf(options)),
+    ...edit,
+    // Read before the first try, so an agent writes a line right the first time.
+    lineFormat: LINE_FORMAT,
+    foreignFormat: FOREIGN_FORMAT,
+  };
+}
+
+/** What `voucherComposer` keeps in its state: what its parts render and an agent reads. */
+export interface VoucherComposerState extends ReturnType<typeof voucherComposerState> {}
+
+function voucherComposerApi(context: PrimitiveContext<VoucherComposerOptions, VoucherComposerState, string>) {
+  const change = createChange(context);
+
+  const rules = () => rulesOf(context.options());
+
+  // The DOM event behind a person's edit, so the change reports how the
+  // person made it (mouse, keyboard, …) instead of "programmatic".
+  let personEvent: Event | undefined;
+
+  function commit(next: VoucherLine[], reason: string) {
+    const ok = change("lines", next, { reason, event: personEvent });
+    if (ok) {
+      const { lines: _lines, ...derived } = withBalance(next, rules(), postingOf(context.options()));
+      context.store.set(derived);
+    }
+    return ok;
+  }
+
+  /** Validate optional VAT code and dimensions for a line on `account`. */
+  function resolveExtras(account: string, extras: unknown): LineExtras {
+    if (extras === undefined || extras === null) return {};
+    if (typeof extras !== "object") {
+      throw new BookiError("voucher.extras-not-object", { got: JSON.stringify(extras) });
+    }
+    const given = checkFields("addLine", extras, ["vatCode", "department", "project"], LINE_FORMAT) as LineExtras;
+    return {
+      vatCode: resolveVatCode(rules(), account, given.vatCode),
+      department: resolveDimension(rules(), "department", given.department),
+      project: resolveDimension(rules(), "project", given.project),
+    };
+  }
+
+  function setDimension(lineId: string, kind: VoucherDimension, code: string) {
+    const { lines } = context.store.get();
+    assertLine(lines, String(lineId));
+    return commit(setLineDimension(lines, String(lineId), kind, resolveDimension(rules(), kind, code)), `set-${kind}`);
+  }
+
+  /**
+   * Account number + name to post. With a closed chart, the account must be
+   * in it and the chart's name wins over an omitted or mismatched one.
+   */
+  function resolveAccount(
+    account: unknown,
+    accountName: unknown,
+  ): { account: string; accountName: string | undefined } {
+    const number = String(account ?? "").trim();
+    const chart = context.options().accounts;
+    if (chart) {
+      const found = resolveChartAccount(chart, number);
+      return { account: found.number, accountName: found.name };
+    }
+    return {
+      account: number,
+      accountName: accountName === undefined || accountName === null ? undefined : String(accountName),
+    };
+  }
+
+  function assertLine(lines: VoucherLine[], lineId: string) {
+    if (!lines.some((line) => line.id === lineId)) {
+      const ids = lines.map((line) => line.id).join(", ");
+      throw new BookiError("voucher.no-line", { id: lineId, ids: ids || "none" });
+    }
+  }
+
+  const actions = {
+    /**
+     * Add a line: positional (account, accountName, debitMinor, creditMinor,
+     * { vatCode, department, project }), or one object with the same names.
+     */
+    addLine: (
+      account: string | Record<string, unknown>,
+      accountName?: string,
+      debitMinor?: number,
+      creditMinor?: number,
+      extras?: LineExtras,
+    ) => {
+      if (typeof account === "object" && account !== null) {
+        const given = checkFields("addLine", account, LINE_FIELDS, LINE_FORMAT);
+        const { vatCode, department, project } = given as LineExtras;
+        account = String(given.account ?? "");
+        accountName = given.accountName as string | undefined;
+        debitMinor = given.debitMinor as number | undefined;
+        creditMinor = given.creditMinor as number | undefined;
+        extras = {
+          ...(vatCode === undefined ? {} : { vatCode }),
+          ...(department === undefined ? {} : { department }),
+          ...(project === undefined ? {} : { project }),
+        };
+      }
+      const { lines } = context.store.get();
+      const resolved = resolveAccount(account, accountName);
+      // createVoucherLine validates amounts (non-negative safe integers in
+      // minor units, not both sides) and throws a repairable message.
+      const line = createVoucherLine({
+        account: resolved.account,
+        accountName: resolved.accountName ?? "",
+        debitMinor,
+        creditMinor,
+        ...resolveExtras(resolved.account, extras),
+      });
+      // A line without a VAT code takes its account's default.
+      return commit([...lines, applyAccountRules(line, rules())], "add-line");
+    },
+    setDebit: (lineId: string, debitMinor: number) => {
+      const { lines } = context.store.get();
+      assertLine(lines, String(lineId));
+      return commit(setLineDebit(lines, String(lineId), debitMinor), "set-debit");
+    },
+    setCredit: (lineId: string, creditMinor: number) => {
+      const { lines } = context.store.get();
+      assertLine(lines, String(lineId));
+      return commit(setLineCredit(lines, String(lineId), creditMinor), "set-credit");
+    },
+    setAccount: (lineId: string, account: string, accountName?: string) => {
+      const { lines } = context.store.get();
+      assertLine(lines, String(lineId));
+      const resolved = resolveAccount(account, accountName);
+      // Moving a line to another account drops a VAT code the new account
+      // does not allow and applies that account's default instead.
+      return commit(
+        setLineAccount(lines, String(lineId), resolved.account, resolved.accountName).map((line) =>
+          line.id === String(lineId) ? applyAccountRules(line, rules()) : line,
+        ),
+        "set-account",
+      );
+    },
+    setVatCode: (lineId: string, vatCode: string) => {
+      const { lines } = context.store.get();
+      assertLine(lines, String(lineId));
+      const line = lines.find((item) => item.id === String(lineId))!;
+      return commit(
+        setLineVatCode(lines, String(lineId), resolveVatCode(rules(), line.account, vatCode)),
+        "set-vat-code",
+      );
+    },
+    setDepartment: (lineId: string, department: string) => setDimension(lineId, "department", department),
+    setProject: (lineId: string, project: string) => setDimension(lineId, "project", project),
+    /**
+     * Replace every line at once (history / staging restore key `lines`).
+     * Each line is validated like addLine, and against the chart when set.
+     */
+    setLines: (next: VoucherLine[]) => {
+      if (!Array.isArray(next)) {
+        throw new BookiError("voucher.lines-not-list", { got: JSON.stringify(next) ?? String(next) });
+      }
+      const ids = new Set<string>();
+      const checked = next.map((line, index) => {
+        if (!line || typeof line !== "object" || typeof line.id !== "string") {
+          throw new BookiError("voucher.line-no-id", { index });
+        }
+        if (ids.has(line.id)) {
+          throw new BookiError("voucher.line-twice", { id: line.id });
+        }
+        ids.add(line.id);
+        // A restored line has a line's fields and nothing else: an unknown one
+        // (approvedBy, postedBy) is refused, never stored or passed to the owner.
+        checkFields("setLines", line, RESTORE_FIELDS, LINE_EXAMPLE);
+        validateVoucherLine(line);
+        const resolved = resolveAccount(line.account, line.accountName);
+        resolveVatCode(rules(), resolved.account, line.vatCode);
+        resolveDimension(rules(), "department", line.department);
+        resolveDimension(rules(), "project", line.project);
+        const known = Object.fromEntries(
+          RESTORE_FIELDS.filter((key) => key in line).map((key) => [key, (line as Record<string, unknown>)[key]]),
+        );
+        return {
+          ...(known as typeof line),
+          account: resolved.account,
+          accountName: resolved.accountName ?? line.accountName ?? "",
+        };
+      });
+      return commit(checked, "set-lines");
+    },
+    removeLine: (lineId: string) => {
+      const { lines } = context.store.get();
+      assertLine(lines, String(lineId));
+      return commit(removeLine(lines, String(lineId)), "remove-line");
+    },
+    clear: () => commit([], "clear"),
+    assertBalance: () => {
+      const { lines } = context.store.get();
+      return assertBalanced(lines);
+    },
+    /** Balanced, and every line satisfies its account's rules. */
+    assertPostable: () => {
+      const { lines } = context.store.get();
+      return assertPostable(lines, rules(), postingOf(context.options()));
+    },
+    /**
+     * Set any dimension on a line: "department", "project", or a key from
+     * `dimensions`. An empty code clears it.
+     */
+    /**
+     * Book a line in another currency. `rateScaled` is the rate in
+     * millionths (11.5 is 11500000); the base amount is worked out from it.
+     * The three values may come as arguments or as one object. Pass no
+     * currency to clear it. Each refusal says which value is wrong, its
+     * unit, and the whole call written out.
+     */
+    setForeign: (
+      lineId: string,
+      currency?: string | { currency?: unknown; amountMinor?: unknown; rateScaled?: unknown },
+      amountMinor?: number,
+      rateScaled?: number,
+    ) => {
+      const { lines } = context.store.get();
+      assertLine(lines, String(lineId));
+      const base = context.options().currency;
+      if (!base) throw new BookiError("voucher.no-base-currency");
+      const given =
+        typeof currency === "object" && currency !== null
+          ? checkFields("setForeign", currency, FOREIGN_FIELDS, FOREIGN_FORMAT)
+          : currency === undefined || currency === null || currency === ""
+            ? undefined
+            : { currency, amountMinor, rateScaled };
+      if (!given) return commit(setLineForeign(lines, String(lineId), undefined, base), "set-foreign");
+      const code = given.currency;
+      const amount = wholeOf(given.amountMinor);
+      const rate = wholeOf(given.rateScaled);
+      if (typeof code !== "string" || !/^[A-Za-z]{3}$/.test(code)) {
+        throw new BookiError("voucher.foreign-currency", { got: shownArg(code), format: FOREIGN_FORMAT });
+      }
+      if (typeof amount !== "number" || !Number.isSafeInteger(amount)) {
+        throw new BookiError("voucher.foreign-amount", { got: shownArg(given.amountMinor), format: FOREIGN_FORMAT });
+      }
+      if (typeof rate !== "number" || !Number.isSafeInteger(rate) || rate <= 0) {
+        throw new BookiError("voucher.foreign-rate", { got: shownArg(given.rateScaled), format: FOREIGN_FORMAT });
+      }
+      return commit(
+        setLineForeign(lines, String(lineId), { currency: code, amountMinor: amount, rateScaled: rate }, base),
+        "set-foreign",
+      );
+    },
+    setDimension: (lineId: string, key: string, code: string) => {
+      if (key === "department" || key === "project") return setDimension(lineId, key, code);
+      const { lines } = context.store.get();
+      assertLine(lines, String(lineId));
+      return commit(
+        setLineCustomDimension(lines, String(lineId), String(key), resolveCustomDimension(rules(), String(key), code)),
+        "set-dimension",
+      );
+    },
+  };
+
+  /**
+   * Run a person's edit through the same action an agent calls. A refusal
+   * is caught and kept as `rowError` for that row; it never reaches React.
+   */
+  function byPerson(lineId: string | null, event: Event | undefined, run: () => unknown): boolean {
+    personEvent = event;
+    try {
+      run();
+      context.store.set({ rowError: null });
+      return true;
+    } catch (error) {
+      context.store.set({
+        rowError: {
+          lineId,
+          message: error instanceof Error ? error.message : String(error),
+          ...(error instanceof InvalidAmountError ? { code: "invalid-amount" as const } : {}),
+        },
+      });
+      return false;
+    } finally {
+      personEvent = undefined;
+    }
+  }
+
+  /** Typed major-unit text to minor units. Empty means zero. */
+  function typedAmount(raw: string): number {
+    const text = raw.trim();
+    if (text === "") return 0;
+    const { currency, locale } = context.store.get();
+    const minor = parseToMinor(text, currency, { locale });
+    if (minor === null || minor < 0) {
+      throw new InvalidAmountError(`Invalid amount ${JSON.stringify(raw)}`);
+    }
+    return minor;
+  }
+
+  function editLine(lineId: string, field: LineField, raw: string, event?: Event): boolean {
+    return byPerson(lineId, event, () => {
+      switch (field) {
+        case "account":
+          return actions.setAccount(lineId, raw);
+        case "accountName": {
+          const line = lineOf(context.store.get(), lineId);
+          return actions.setAccount(lineId, line?.account ?? "", raw);
+        }
+        case "vatCode":
+          return actions.setVatCode(lineId, raw);
+        case "department":
+          return actions.setDepartment(lineId, raw);
+        case "project":
+          return actions.setProject(lineId, raw);
+        case "debit":
+          return actions.setDebit(lineId, typedAmount(raw));
+        case "credit":
+          return actions.setCredit(lineId, typedAmount(raw));
+      }
+    });
+  }
+
+  return {
+    ...actions,
+    // Everything below is for a person using the editable table. It is not
+    // in `agent.actions`, so the bridge refuses a step that names it.
+    /** Change one field of a line. Never throws. */
+    editLine,
+    /** A person picks a value for a further dimension. Never throws. */
+    editDimension: (lineId: string, key: string, code: string, event?: Event) =>
+      byPerson(lineId, event, () => actions.setDimension(lineId, key, code)),
+    /** Hold what is being typed in a cell until blur or Enter. */
+    setDraft: (lineId: string, field: LineField, text: string) => {
+      const { drafts } = context.store.get();
+      context.store.set({
+        drafts: { ...drafts, [draftKey(lineId, field)]: text },
+      });
+    },
+    /** Commit a typed cell. Refused text is dropped and the cell shows the line again. */
+    commitDraft: (lineId: string, field: LineField, event?: Event) => {
+      const key = draftKey(lineId, field);
+      const { drafts } = context.store.get();
+      if (!(key in drafts)) return false;
+      const { [key]: text = "", ...rest } = drafts;
+      context.store.set({ drafts: rest });
+      return editLine(lineId, field, text, event);
+    },
+    setNewAccount: (account: string) => {
+      context.store.set({ newAccount: account });
+    },
+    /** Add a line on the account chosen in the add-line row. Never throws. */
+    addLineByPerson: (event?: Event) => {
+      const account = context.store.get().newAccount.trim();
+      if (account === "") return false;
+      const ok = byPerson(null, event, () => actions.addLine(account));
+      if (ok) context.store.set({ newAccount: "" });
+      return ok;
+    },
+    /** Remove a line. Never throws. */
+    removeLineByPerson: (lineId: string, event?: Event) => byPerson(lineId, event, () => actions.removeLine(lineId)),
+  };
+}
+
+/** What `voucherComposer`'s api offers: its parts, a controller and, through `agent.actions`, an agent. */
+export interface VoucherComposerApi extends ReturnType<typeof voucherComposerApi> {}
+
 export const voucherComposer = definePrimitive({
   name: "voucher-composer",
   options: {
@@ -226,379 +594,13 @@ export const voucherComposer = definePrimitive({
   // added: the full list of issues comes back from `assertPostable`, so
   // ordinary edits stay cheap for an agent to read.
   controlled: ["lines", "postable", "postings", "lineFormat", "foreignFormat"],
-  state: (options: VoucherComposerOptions) => {
-    const edit: EditState = {
-      rowError: null,
-      drafts: {},
-      newAccount: "",
-      currency: options.currency ?? "NOK",
-      locale: options.locale ?? "en-US",
-    };
-    return {
-      ...withBalance(options.lines ?? options.defaultLines ?? [], rulesOf(options)),
-      ...edit,
-      // Read before the first try, so an agent writes a line right the first time.
-      lineFormat: LINE_FORMAT,
-      foreignFormat: FOREIGN_FORMAT,
-    };
-  },
+  state: (options: VoucherComposerOptions): VoucherComposerState => voucherComposerState(options),
   sync: (options: VoucherComposerOptions) => ({
     ...(options.lines === undefined ? {} : withBalance(options.lines, rulesOf(options), postingOf(options))),
     ...(options.currency === undefined ? {} : { currency: options.currency }),
     ...(options.locale === undefined ? {} : { locale: options.locale }),
   }),
-  api: (context) => {
-    const change = createChange(context);
-
-    const rules = () => rulesOf(context.options());
-
-    // The DOM event behind a person's edit, so the change reports how the
-    // person made it (mouse, keyboard, …) instead of "programmatic".
-    let personEvent: Event | undefined;
-
-    function commit(next: VoucherLine[], reason: string) {
-      const ok = change("lines", next, { reason, event: personEvent });
-      if (ok) {
-        const { lines: _lines, ...derived } = withBalance(next, rules(), postingOf(context.options()));
-        context.store.set(derived);
-      }
-      return ok;
-    }
-
-    /** Validate optional VAT code and dimensions for a line on `account`. */
-    function resolveExtras(account: string, extras: unknown): LineExtras {
-      if (extras === undefined || extras === null) return {};
-      if (typeof extras !== "object") {
-        throw new BookiError("voucher.extras-not-object", { got: JSON.stringify(extras) });
-      }
-      const given = checkFields("addLine", extras, ["vatCode", "department", "project"], LINE_FORMAT) as LineExtras;
-      return {
-        vatCode: resolveVatCode(rules(), account, given.vatCode),
-        department: resolveDimension(rules(), "department", given.department),
-        project: resolveDimension(rules(), "project", given.project),
-      };
-    }
-
-    function setDimension(lineId: string, kind: VoucherDimension, code: string) {
-      const { lines } = context.store.get();
-      assertLine(lines, String(lineId));
-      return commit(
-        setLineDimension(lines, String(lineId), kind, resolveDimension(rules(), kind, code)),
-        `set-${kind}`,
-      );
-    }
-
-    /**
-     * Account number + name to post. With a closed chart, the account must be
-     * in it and the chart's name wins over an omitted or mismatched one.
-     */
-    function resolveAccount(
-      account: unknown,
-      accountName: unknown,
-    ): { account: string; accountName: string | undefined } {
-      const number = String(account ?? "").trim();
-      const chart = context.options().accounts;
-      if (chart) {
-        const found = resolveChartAccount(chart, number);
-        return { account: found.number, accountName: found.name };
-      }
-      return {
-        account: number,
-        accountName: accountName === undefined || accountName === null ? undefined : String(accountName),
-      };
-    }
-
-    function assertLine(lines: VoucherLine[], lineId: string) {
-      if (!lines.some((line) => line.id === lineId)) {
-        const ids = lines.map((line) => line.id).join(", ");
-        throw new BookiError("voucher.no-line", { id: lineId, ids: ids || "none" });
-      }
-    }
-
-    const actions = {
-      /**
-       * Add a line: positional (account, accountName, debitMinor, creditMinor,
-       * { vatCode, department, project }), or one object with the same names.
-       */
-      addLine: (
-        account: string | Record<string, unknown>,
-        accountName?: string,
-        debitMinor?: number,
-        creditMinor?: number,
-        extras?: LineExtras,
-      ) => {
-        if (typeof account === "object" && account !== null) {
-          const given = checkFields("addLine", account, LINE_FIELDS, LINE_FORMAT);
-          const { vatCode, department, project } = given as LineExtras;
-          account = String(given.account ?? "");
-          accountName = given.accountName as string | undefined;
-          debitMinor = given.debitMinor as number | undefined;
-          creditMinor = given.creditMinor as number | undefined;
-          extras = {
-            ...(vatCode === undefined ? {} : { vatCode }),
-            ...(department === undefined ? {} : { department }),
-            ...(project === undefined ? {} : { project }),
-          };
-        }
-        const { lines } = context.store.get();
-        const resolved = resolveAccount(account, accountName);
-        // createVoucherLine validates amounts (non-negative safe integers in
-        // minor units, not both sides) and throws a repairable message.
-        const line = createVoucherLine({
-          account: resolved.account,
-          accountName: resolved.accountName ?? "",
-          debitMinor,
-          creditMinor,
-          ...resolveExtras(resolved.account, extras),
-        });
-        // A line without a VAT code takes its account's default.
-        return commit([...lines, applyAccountRules(line, rules())], "add-line");
-      },
-      setDebit: (lineId: string, debitMinor: number) => {
-        const { lines } = context.store.get();
-        assertLine(lines, String(lineId));
-        return commit(setLineDebit(lines, String(lineId), debitMinor), "set-debit");
-      },
-      setCredit: (lineId: string, creditMinor: number) => {
-        const { lines } = context.store.get();
-        assertLine(lines, String(lineId));
-        return commit(setLineCredit(lines, String(lineId), creditMinor), "set-credit");
-      },
-      setAccount: (lineId: string, account: string, accountName?: string) => {
-        const { lines } = context.store.get();
-        assertLine(lines, String(lineId));
-        const resolved = resolveAccount(account, accountName);
-        // Moving a line to another account drops a VAT code the new account
-        // does not allow and applies that account's default instead.
-        return commit(
-          setLineAccount(lines, String(lineId), resolved.account, resolved.accountName).map((line) =>
-            line.id === String(lineId) ? applyAccountRules(line, rules()) : line,
-          ),
-          "set-account",
-        );
-      },
-      setVatCode: (lineId: string, vatCode: string) => {
-        const { lines } = context.store.get();
-        assertLine(lines, String(lineId));
-        const line = lines.find((item) => item.id === String(lineId))!;
-        return commit(
-          setLineVatCode(lines, String(lineId), resolveVatCode(rules(), line.account, vatCode)),
-          "set-vat-code",
-        );
-      },
-      setDepartment: (lineId: string, department: string) => setDimension(lineId, "department", department),
-      setProject: (lineId: string, project: string) => setDimension(lineId, "project", project),
-      /**
-       * Replace every line at once (history / staging restore key `lines`).
-       * Each line is validated like addLine, and against the chart when set.
-       */
-      setLines: (next: VoucherLine[]) => {
-        if (!Array.isArray(next)) {
-          throw new BookiError("voucher.lines-not-list", { got: JSON.stringify(next) ?? String(next) });
-        }
-        const ids = new Set<string>();
-        const checked = next.map((line, index) => {
-          if (!line || typeof line !== "object" || typeof line.id !== "string") {
-            throw new BookiError("voucher.line-no-id", { index });
-          }
-          if (ids.has(line.id)) {
-            throw new BookiError("voucher.line-twice", { id: line.id });
-          }
-          ids.add(line.id);
-          // A restored line has a line's fields and nothing else: an unknown one
-          // (approvedBy, postedBy) is refused, never stored or passed to the owner.
-          checkFields("setLines", line, RESTORE_FIELDS, LINE_EXAMPLE);
-          validateVoucherLine(line);
-          const resolved = resolveAccount(line.account, line.accountName);
-          resolveVatCode(rules(), resolved.account, line.vatCode);
-          resolveDimension(rules(), "department", line.department);
-          resolveDimension(rules(), "project", line.project);
-          const known = Object.fromEntries(
-            RESTORE_FIELDS.filter((key) => key in line).map((key) => [key, (line as Record<string, unknown>)[key]]),
-          );
-          return {
-            ...(known as typeof line),
-            account: resolved.account,
-            accountName: resolved.accountName ?? line.accountName ?? "",
-          };
-        });
-        return commit(checked, "set-lines");
-      },
-      removeLine: (lineId: string) => {
-        const { lines } = context.store.get();
-        assertLine(lines, String(lineId));
-        return commit(removeLine(lines, String(lineId)), "remove-line");
-      },
-      clear: () => commit([], "clear"),
-      assertBalance: () => {
-        const { lines } = context.store.get();
-        return assertBalanced(lines);
-      },
-      /** Balanced, and every line satisfies its account's rules. */
-      assertPostable: () => {
-        const { lines } = context.store.get();
-        return assertPostable(lines, rules(), postingOf(context.options()));
-      },
-      /**
-       * Set any dimension on a line: "department", "project", or a key from
-       * `dimensions`. An empty code clears it.
-       */
-      /**
-       * Book a line in another currency. `rateScaled` is the rate in
-       * millionths (11.5 is 11500000); the base amount is worked out from it.
-       * The three values may come as arguments or as one object. Pass no
-       * currency to clear it. Each refusal says which value is wrong, its
-       * unit, and the whole call written out.
-       */
-      setForeign: (
-        lineId: string,
-        currency?: string | { currency?: unknown; amountMinor?: unknown; rateScaled?: unknown },
-        amountMinor?: number,
-        rateScaled?: number,
-      ) => {
-        const { lines } = context.store.get();
-        assertLine(lines, String(lineId));
-        const base = context.options().currency;
-        if (!base) throw new BookiError("voucher.no-base-currency");
-        const given =
-          typeof currency === "object" && currency !== null
-            ? checkFields("setForeign", currency, FOREIGN_FIELDS, FOREIGN_FORMAT)
-            : currency === undefined || currency === null || currency === ""
-              ? undefined
-              : { currency, amountMinor, rateScaled };
-        if (!given) return commit(setLineForeign(lines, String(lineId), undefined, base), "set-foreign");
-        const code = given.currency;
-        const amount = wholeOf(given.amountMinor);
-        const rate = wholeOf(given.rateScaled);
-        if (typeof code !== "string" || !/^[A-Za-z]{3}$/.test(code)) {
-          throw new BookiError("voucher.foreign-currency", { got: shownArg(code), format: FOREIGN_FORMAT });
-        }
-        if (typeof amount !== "number" || !Number.isSafeInteger(amount)) {
-          throw new BookiError("voucher.foreign-amount", { got: shownArg(given.amountMinor), format: FOREIGN_FORMAT });
-        }
-        if (typeof rate !== "number" || !Number.isSafeInteger(rate) || rate <= 0) {
-          throw new BookiError("voucher.foreign-rate", { got: shownArg(given.rateScaled), format: FOREIGN_FORMAT });
-        }
-        return commit(
-          setLineForeign(lines, String(lineId), { currency: code, amountMinor: amount, rateScaled: rate }, base),
-          "set-foreign",
-        );
-      },
-      setDimension: (lineId: string, key: string, code: string) => {
-        if (key === "department" || key === "project") return setDimension(lineId, key, code);
-        const { lines } = context.store.get();
-        assertLine(lines, String(lineId));
-        return commit(
-          setLineCustomDimension(
-            lines,
-            String(lineId),
-            String(key),
-            resolveCustomDimension(rules(), String(key), code),
-          ),
-          "set-dimension",
-        );
-      },
-    };
-
-    /**
-     * Run a person's edit through the same action an agent calls. A refusal
-     * is caught and kept as `rowError` for that row; it never reaches React.
-     */
-    function byPerson(lineId: string | null, event: Event | undefined, run: () => unknown): boolean {
-      personEvent = event;
-      try {
-        run();
-        context.store.set({ rowError: null });
-        return true;
-      } catch (error) {
-        context.store.set({
-          rowError: {
-            lineId,
-            message: error instanceof Error ? error.message : String(error),
-            ...(error instanceof InvalidAmountError ? { code: "invalid-amount" as const } : {}),
-          },
-        });
-        return false;
-      } finally {
-        personEvent = undefined;
-      }
-    }
-
-    /** Typed major-unit text to minor units. Empty means zero. */
-    function typedAmount(raw: string): number {
-      const text = raw.trim();
-      if (text === "") return 0;
-      const { currency, locale } = context.store.get();
-      const minor = parseToMinor(text, currency, { locale });
-      if (minor === null || minor < 0) {
-        throw new InvalidAmountError(`Invalid amount ${JSON.stringify(raw)}`);
-      }
-      return minor;
-    }
-
-    function editLine(lineId: string, field: LineField, raw: string, event?: Event): boolean {
-      return byPerson(lineId, event, () => {
-        switch (field) {
-          case "account":
-            return actions.setAccount(lineId, raw);
-          case "accountName": {
-            const line = lineOf(context.store.get(), lineId);
-            return actions.setAccount(lineId, line?.account ?? "", raw);
-          }
-          case "vatCode":
-            return actions.setVatCode(lineId, raw);
-          case "department":
-            return actions.setDepartment(lineId, raw);
-          case "project":
-            return actions.setProject(lineId, raw);
-          case "debit":
-            return actions.setDebit(lineId, typedAmount(raw));
-          case "credit":
-            return actions.setCredit(lineId, typedAmount(raw));
-        }
-      });
-    }
-
-    return {
-      ...actions,
-      // Everything below is for a person using the editable table. It is not
-      // in `agent.actions`, so the bridge refuses a step that names it.
-      /** Change one field of a line. Never throws. */
-      editLine,
-      /** A person picks a value for a further dimension. Never throws. */
-      editDimension: (lineId: string, key: string, code: string, event?: Event) =>
-        byPerson(lineId, event, () => actions.setDimension(lineId, key, code)),
-      /** Hold what is being typed in a cell until blur or Enter. */
-      setDraft: (lineId: string, field: LineField, text: string) => {
-        const { drafts } = context.store.get();
-        context.store.set({
-          drafts: { ...drafts, [draftKey(lineId, field)]: text },
-        });
-      },
-      /** Commit a typed cell. Refused text is dropped and the cell shows the line again. */
-      commitDraft: (lineId: string, field: LineField, event?: Event) => {
-        const key = draftKey(lineId, field);
-        const { drafts } = context.store.get();
-        if (!(key in drafts)) return false;
-        const { [key]: text = "", ...rest } = drafts;
-        context.store.set({ drafts: rest });
-        return editLine(lineId, field, text, event);
-      },
-      setNewAccount: (account: string) => {
-        context.store.set({ newAccount: account });
-      },
-      /** Add a line on the account chosen in the add-line row. Never throws. */
-      addLineByPerson: (event?: Event) => {
-        const account = context.store.get().newAccount.trim();
-        if (account === "") return false;
-        const ok = byPerson(null, event, () => actions.addLine(account));
-        if (ok) context.store.set({ newAccount: "" });
-        return ok;
-      },
-      /** Remove a line. Never throws. */
-      removeLineByPerson: (lineId: string, event?: Event) => byPerson(lineId, event, () => actions.removeLine(lineId)),
-    };
-  },
+  api: (context): VoucherComposerApi => voucherComposerApi(context),
   slots: (slot) => {
     // One part per line and field. `value` is the line id and becomes the
     // part's key, so each control edits its own line (ui-sdk's list pattern).

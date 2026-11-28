@@ -5,7 +5,7 @@ import {
   type PeriodState,
   type PeriodStatus,
 } from "@booki-aui/core/period-lock";
-import { createChange, definePrimitive } from "@ui-sdk/core";
+import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { refuseDenied } from "./access.js";
 
 export type Options = {
@@ -15,6 +15,44 @@ export type Options = {
   denied?: Record<string, string>;
   onPeriodsChange?: (periods: PeriodState[], details: { reason: string; source?: string; cancel?: () => void }) => void;
 };
+
+function periodLockState(options: Options) {
+  return {
+    periods: options.periods ?? options.defaultPeriods ?? [],
+    refusal: "",
+  };
+}
+
+/** What `periodLock` keeps in its state: what its parts render and an agent reads. */
+export interface PeriodLockState extends ReturnType<typeof periodLockState> {}
+
+function periodLockApi(context: PrimitiveContext<Options, PeriodLockState, string>) {
+  const change = createChange(context);
+  return {
+    /** Person only. `status` is open, soft-closed or hard-closed. */
+    setStatus: (code: string, status: PeriodStatus, event?: Event) => {
+      try {
+        refuseDenied(context.options(), "setStatus");
+        const next = setPeriodStatus(context.store.get().periods, code, status);
+        const ok = change("periods", next, { reason: `period-${status}`, event });
+        if (ok) context.store.set({ refusal: "" });
+        return ok;
+      } catch (error) {
+        context.store.set({ refusal: (error as Error).message });
+        throw error;
+      }
+    },
+    /** Agent: throws when nothing can be posted on this date. */
+    assertPostingAllowed: (date: string, mayAdjustClosed?: boolean) => {
+      const periods = context.store.get().periods;
+      assertPostingAllowed(periods, date, { mayAdjustClosed: mayAdjustClosed === true });
+      return periodStatusOn(periods, date);
+    },
+  };
+}
+
+/** What `periodLock`'s api offers: its parts, a controller and, through `agent.actions`, an agent. */
+export interface PeriodLockApi extends ReturnType<typeof periodLockApi> {}
 
 /**
  * Which periods are open, closed for posting, or locked. An agent can ask
@@ -26,35 +64,9 @@ export const periodLock = definePrimitive({
   name: "period-lock",
   options: { periods: "value", defaultPeriods: "value", denied: "value", onPeriodsChange: "callback" },
   controlled: ["periods"],
-  state: (options: Options) => ({
-    periods: options.periods ?? options.defaultPeriods ?? [],
-    refusal: "",
-  }),
+  state: (options: Options): PeriodLockState => periodLockState(options),
   sync: (options: Options) => (options.periods === undefined ? {} : { periods: options.periods }),
-  api: (context) => {
-    const change = createChange(context);
-    return {
-      /** Person only. `status` is open, soft-closed or hard-closed. */
-      setStatus: (code: string, status: PeriodStatus, event?: Event) => {
-        try {
-          refuseDenied(context.options(), "setStatus");
-          const next = setPeriodStatus(context.store.get().periods, code, status);
-          const ok = change("periods", next, { reason: `period-${status}`, event });
-          if (ok) context.store.set({ refusal: "" });
-          return ok;
-        } catch (error) {
-          context.store.set({ refusal: (error as Error).message });
-          throw error;
-        }
-      },
-      /** Agent: throws when nothing can be posted on this date. */
-      assertPostingAllowed: (date: string, mayAdjustClosed?: boolean) => {
-        const periods = context.store.get().periods;
-        assertPostingAllowed(periods, date, { mayAdjustClosed: mayAdjustClosed === true });
-        return periodStatusOn(periods, date);
-      },
-    };
-  },
+  api: (context): PeriodLockApi => periodLockApi(context),
   slots: (slot) => ({
     root: slot({
       role: "group",

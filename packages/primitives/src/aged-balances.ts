@@ -14,7 +14,7 @@ import {
 } from "@booki-aui/core/aging";
 import { BookiError, isBookiError } from "@booki-aui/core/msg";
 import { matchingRows, normalizeQuery, tableView, type TableColumn, type TableQuery } from "@booki-aui/core/table";
-import { createChange, definePrimitive } from "@ui-sdk/core";
+import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { freshQuery, queryMethods, queryOptionKinds, type QueryOptions, type TablePaging } from "./table-query.js";
 import { QUERY_FORMAT } from "./fields.js";
 
@@ -261,6 +261,192 @@ function display(
   }
 }
 
+function agedBalancesState(options: Options) {
+  const asOf = options.asOf ?? options.defaultAsOf ?? "";
+  const partyId = options.partyId ?? options.defaultPartyId ?? null;
+  const size = wholeAbove(options.pageSize, DEFAULT_PAGE_SIZE);
+  const query =
+    options.query ??
+    freshQuery<never>(
+      (partyId === null
+        ? partyColumns(agingBuckets(options.limits ?? DEFAULT_AGING_LIMITS))
+        : itemColumns) as TableColumn<never>[],
+      size,
+      options.defaultQuery,
+    );
+  return {
+    asOf,
+    partyId,
+    query,
+    tableQuery: null as TableQuery | null,
+    refusal: "",
+    queryFormat: QUERY_FORMAT,
+    ...display(options, asOf, partyId, query, null),
+  };
+}
+
+/** What `agedBalances` keeps in its state: what its parts render and an agent reads. */
+export interface AgedBalancesState extends ReturnType<typeof agedBalancesState> {}
+
+function agedBalancesApi(context: PrimitiveContext<Options, AgedBalancesState, string>) {
+  const change = createChange(context);
+  /**
+   * A drill-down moves to another list, so its query starts again (or
+   * returns as it was left). That follows from the move and is no change of
+   * its own, unless the app owns the query: then it hears of it.
+   */
+  const reset = (query: TableQuery, reason: string, event?: Event) => {
+    if (context.options().query === undefined) context.store.set({ query });
+    else change("query", query, { reason, event });
+  };
+
+  // New items, another side or a controlled key: keep the derived keys current.
+  context.onOptions((options) => {
+    const state = context.store.get();
+    const asOf = options.asOf === undefined ? state.asOf : options.asOf;
+    const partyId = options.partyId === undefined ? state.partyId : options.partyId;
+    const query = options.query ?? state.query;
+    context.store.set({ query, ...display(options, asOf, partyId, query, state.tableQuery) });
+  });
+
+  const refresh = () => {
+    const { asOf, partyId, query, tableQuery } = context.store.get();
+    context.store.set({ refusal: "", ...display(context.options(), asOf, partyId, query, tableQuery) });
+  };
+  const shown = <T>(run: () => T): T => {
+    try {
+      return run();
+    } catch (error) {
+      context.store.set({ refusal: (error as Error).message });
+      throw error;
+    }
+  };
+  // Focus follows a person in and out of a party: to Back, then to the party's button.
+  let focusNext: string | null = null;
+  const size = () => context.store.get().query.pageSize;
+  const columns = () =>
+    context.store.get().partyId === null
+      ? (partyColumns(context.store.get().buckets) as TableColumn<never>[])
+      : (itemColumns as TableColumn<never>[]);
+
+  function setAsOf(date: unknown, event?: Event) {
+    const asOf = String(date ?? "").trim();
+    // Throws for anything but a real YYYY-MM-DD date.
+    const { partyId, query, tableQuery } = context.store.get();
+    derive(context.options(), asOf === "" ? "not a date" : asOf, partyId, query, tableQuery);
+    const ok = change("asOf", asOf, { reason: "set-as-of", event });
+    if (ok) refresh();
+    return ok;
+  }
+  function openParty(partyId: unknown, event?: Event) {
+    const id = String(partyId ?? "");
+    const { asOf } = context.store.get();
+    if (asOf === "") throw new Error("Set the as-of date first: setAsOf with a date written YYYY-MM-DD.");
+    // Throws with the list of parties when there is no such party.
+    derive(context.options(), asOf, id);
+    const before = context.store.get();
+    const ok = change("partyId", id, { reason: "open-party", event });
+    if (ok) {
+      // The aging table's query waits for Back; the party's items start unsorted and unfiltered.
+      if (before.partyId === null) context.store.set({ tableQuery: before.query });
+      reset(freshQuery(itemColumns, size()), "open-party", event);
+      refresh();
+    }
+    return ok;
+  }
+  function back(event?: Event) {
+    const { tableQuery, buckets } = context.store.get();
+    const ok = change("partyId", null, { reason: "back", event });
+    if (ok) {
+      reset(tableQuery ?? freshQuery(partyColumns(buckets), size()), "back", event);
+      context.store.set({ tableQuery: null });
+      refresh();
+    }
+    return ok;
+  }
+  const table = queryMethods({
+    columns,
+    extraFilters: { [BUCKET_FILTER]: (text) => checkBucket(context.store.get().buckets, text) },
+    query: () => context.store.get().query,
+    pageCount: () => context.store.get().view.pageCount,
+    apply: (next, reason, event) => {
+      // Throws on a bad query, before anything changes.
+      normalizeQuery(columns(), withoutBucket(next));
+      const { asOf, partyId, tableQuery } = context.store.get();
+      const derived = derive(context.options(), asOf, partyId, next, tableQuery);
+      const ok = change("query", next, { reason, event });
+      if (ok && context.options().query === undefined) context.store.set({ ...derived, refusal: "", issues: [] });
+      return ok;
+    },
+    refuse: (message) => {
+      if (context.store.get().refusal !== message) context.store.set({ refusal: message });
+    },
+  });
+
+  return {
+    ...table,
+    /** Agent: age the items as of this date, YYYY-MM-DD. */
+    setAsOf: (date: string) => setAsOf(date),
+    setAsOfByPerson: (date: string, event?: Event) => shown(() => setAsOf(date, event)),
+    /** Agent: drill into one party's open items. */
+    openParty: (partyId: string) => openParty(partyId),
+    openPartyByPerson: (partyId: string, event?: Event) =>
+      shown(() => {
+        const ok = openParty(partyId, event);
+        if (ok) focusNext = "back";
+        return ok;
+      }),
+    /** Agent: return to the table. */
+    back: () => back(),
+    backByPerson: (event?: Event) =>
+      shown(() => {
+        const left = context.store.get().partyId;
+        const ok = back(event);
+        if (ok && left !== null) focusNext = `party|${left}`;
+        return ok;
+      }),
+    claimFocus: (el: HTMLElement, name: string) => {
+      if (focusNext !== name) return;
+      focusNext = null;
+      el.focus();
+    },
+    /**
+     * Agent: the parties with something overdue by at least `minDays` days
+     * on the as-of date, largest first, capped like the snapshot. Changes nothing.
+     */
+    overdue: (
+      minDays = 1,
+    ): {
+      kind: OpenItemKind;
+      asOf: string;
+      minDays: number;
+      overdueMinor: number;
+      parties: OverdueParty[];
+      total: number;
+      truncated: boolean;
+    } => {
+      const { asOf } = context.store.get();
+      if (asOf === "") throw new Error("Set the as-of date first: setAsOf with a date written YYYY-MM-DD.");
+      const options = context.options();
+      const kind = options.kind ?? "receivable";
+      const cap = wholeAbove(options.snapshotRows, DEFAULT_SNAPSHOT_ROWS);
+      const parties = overdueParties(options.items ?? [], asOf, Number(minDays), kind);
+      return {
+        kind,
+        asOf,
+        minDays: Number(minDays),
+        overdueMinor: sumMinorUnits(parties, (party) => party.overdueMinor),
+        parties: parties.slice(0, cap),
+        total: parties.length,
+        truncated: parties.length > cap,
+      };
+    },
+  };
+}
+
+/** What `agedBalances`'s api offers: its parts, a controller and, through `agent.actions`, an agent. */
+export interface AgedBalancesApi extends ReturnType<typeof agedBalancesApi> {}
+
 /**
  * Receivables or payables by age. The snapshot holds `kind`, `asOf`, the
  * `buckets`, the page of `rows` (one per party, capped, with `total` and
@@ -303,189 +489,13 @@ export const agedBalances = definePrimitive({
     "view",
     "queryFormat",
   ],
-  state: (options: Options) => {
-    const asOf = options.asOf ?? options.defaultAsOf ?? "";
-    const partyId = options.partyId ?? options.defaultPartyId ?? null;
-    const size = wholeAbove(options.pageSize, DEFAULT_PAGE_SIZE);
-    const query =
-      options.query ??
-      freshQuery<never>(
-        (partyId === null
-          ? partyColumns(agingBuckets(options.limits ?? DEFAULT_AGING_LIMITS))
-          : itemColumns) as TableColumn<never>[],
-        size,
-        options.defaultQuery,
-      );
-    return {
-      asOf,
-      partyId,
-      query,
-      tableQuery: null as TableQuery | null,
-      refusal: "",
-      queryFormat: QUERY_FORMAT,
-      ...display(options, asOf, partyId, query, null),
-    };
-  },
+  state: (options: Options): AgedBalancesState => agedBalancesState(options),
   sync: (options: Options) => ({
     ...(options.asOf === undefined ? {} : { asOf: options.asOf }),
     ...(options.partyId === undefined ? {} : { partyId: options.partyId }),
     ...(options.query === undefined ? {} : { query: options.query }),
   }),
-  api: (context) => {
-    const change = createChange(context);
-    /**
-     * A drill-down moves to another list, so its query starts again (or
-     * returns as it was left). That follows from the move and is no change of
-     * its own, unless the app owns the query: then it hears of it.
-     */
-    const reset = (query: TableQuery, reason: string, event?: Event) => {
-      if (context.options().query === undefined) context.store.set({ query });
-      else change("query", query, { reason, event });
-    };
-
-    // New items, another side or a controlled key: keep the derived keys current.
-    context.onOptions((options) => {
-      const state = context.store.get();
-      const asOf = options.asOf === undefined ? state.asOf : options.asOf;
-      const partyId = options.partyId === undefined ? state.partyId : options.partyId;
-      const query = options.query ?? state.query;
-      context.store.set({ query, ...display(options, asOf, partyId, query, state.tableQuery) });
-    });
-
-    const refresh = () => {
-      const { asOf, partyId, query, tableQuery } = context.store.get();
-      context.store.set({ refusal: "", ...display(context.options(), asOf, partyId, query, tableQuery) });
-    };
-    const shown = <T>(run: () => T): T => {
-      try {
-        return run();
-      } catch (error) {
-        context.store.set({ refusal: (error as Error).message });
-        throw error;
-      }
-    };
-    // Focus follows a person in and out of a party: to Back, then to the party's button.
-    let focusNext: string | null = null;
-    const size = () => context.store.get().query.pageSize;
-    const columns = () =>
-      context.store.get().partyId === null
-        ? (partyColumns(context.store.get().buckets) as TableColumn<never>[])
-        : (itemColumns as TableColumn<never>[]);
-
-    function setAsOf(date: unknown, event?: Event) {
-      const asOf = String(date ?? "").trim();
-      // Throws for anything but a real YYYY-MM-DD date.
-      const { partyId, query, tableQuery } = context.store.get();
-      derive(context.options(), asOf === "" ? "not a date" : asOf, partyId, query, tableQuery);
-      const ok = change("asOf", asOf, { reason: "set-as-of", event });
-      if (ok) refresh();
-      return ok;
-    }
-    function openParty(partyId: unknown, event?: Event) {
-      const id = String(partyId ?? "");
-      const { asOf } = context.store.get();
-      if (asOf === "") throw new Error("Set the as-of date first: setAsOf with a date written YYYY-MM-DD.");
-      // Throws with the list of parties when there is no such party.
-      derive(context.options(), asOf, id);
-      const before = context.store.get();
-      const ok = change("partyId", id, { reason: "open-party", event });
-      if (ok) {
-        // The aging table's query waits for Back; the party's items start unsorted and unfiltered.
-        if (before.partyId === null) context.store.set({ tableQuery: before.query });
-        reset(freshQuery(itemColumns, size()), "open-party", event);
-        refresh();
-      }
-      return ok;
-    }
-    function back(event?: Event) {
-      const { tableQuery, buckets } = context.store.get();
-      const ok = change("partyId", null, { reason: "back", event });
-      if (ok) {
-        reset(tableQuery ?? freshQuery(partyColumns(buckets), size()), "back", event);
-        context.store.set({ tableQuery: null });
-        refresh();
-      }
-      return ok;
-    }
-    const table = queryMethods({
-      columns,
-      extraFilters: { [BUCKET_FILTER]: (text) => checkBucket(context.store.get().buckets, text) },
-      query: () => context.store.get().query,
-      pageCount: () => context.store.get().view.pageCount,
-      apply: (next, reason, event) => {
-        // Throws on a bad query, before anything changes.
-        normalizeQuery(columns(), withoutBucket(next));
-        const { asOf, partyId, tableQuery } = context.store.get();
-        const derived = derive(context.options(), asOf, partyId, next, tableQuery);
-        const ok = change("query", next, { reason, event });
-        if (ok && context.options().query === undefined) context.store.set({ ...derived, refusal: "", issues: [] });
-        return ok;
-      },
-      refuse: (message) => {
-        if (context.store.get().refusal !== message) context.store.set({ refusal: message });
-      },
-    });
-
-    return {
-      ...table,
-      /** Agent: age the items as of this date, YYYY-MM-DD. */
-      setAsOf: (date: string) => setAsOf(date),
-      setAsOfByPerson: (date: string, event?: Event) => shown(() => setAsOf(date, event)),
-      /** Agent: drill into one party's open items. */
-      openParty: (partyId: string) => openParty(partyId),
-      openPartyByPerson: (partyId: string, event?: Event) =>
-        shown(() => {
-          const ok = openParty(partyId, event);
-          if (ok) focusNext = "back";
-          return ok;
-        }),
-      /** Agent: return to the table. */
-      back: () => back(),
-      backByPerson: (event?: Event) =>
-        shown(() => {
-          const left = context.store.get().partyId;
-          const ok = back(event);
-          if (ok && left !== null) focusNext = `party|${left}`;
-          return ok;
-        }),
-      claimFocus: (el: HTMLElement, name: string) => {
-        if (focusNext !== name) return;
-        focusNext = null;
-        el.focus();
-      },
-      /**
-       * Agent: the parties with something overdue by at least `minDays` days
-       * on the as-of date, largest first, capped like the snapshot. Changes nothing.
-       */
-      overdue: (
-        minDays = 1,
-      ): {
-        kind: OpenItemKind;
-        asOf: string;
-        minDays: number;
-        overdueMinor: number;
-        parties: OverdueParty[];
-        total: number;
-        truncated: boolean;
-      } => {
-        const { asOf } = context.store.get();
-        if (asOf === "") throw new Error("Set the as-of date first: setAsOf with a date written YYYY-MM-DD.");
-        const options = context.options();
-        const kind = options.kind ?? "receivable";
-        const cap = wholeAbove(options.snapshotRows, DEFAULT_SNAPSHOT_ROWS);
-        const parties = overdueParties(options.items ?? [], asOf, Number(minDays), kind);
-        return {
-          kind,
-          asOf,
-          minDays: Number(minDays),
-          overdueMinor: sumMinorUnits(parties, (party) => party.overdueMinor),
-          parties: parties.slice(0, cap),
-          total: parties.length,
-          truncated: parties.length > cap,
-        };
-      },
-    };
-  },
+  api: (context): AgedBalancesApi => agedBalancesApi(context),
   slots: (slot) => ({
     root: slot({
       role: "group",

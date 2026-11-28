@@ -9,7 +9,7 @@ import {
   type AttachmentKind,
 } from "@booki-aui/core/attachments";
 import { BookiError } from "@booki-aui/core/msg";
-import { createChange, definePrimitive } from "@ui-sdk/core";
+import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { refuseDenied } from "./access.js";
 
 export type Options = {
@@ -43,6 +43,100 @@ export function derive(attachments: Attachment[], options: Options) {
   };
 }
 
+function evidenceListState(options: Options) {
+  const attachments = options.attachments ?? options.defaultAttachments ?? [];
+  return { attachments, locked: Boolean(options.locked), refusal: "", ...derive(attachments, options) };
+}
+
+/** What `evidenceList` keeps in its state: what its parts render and an agent reads. */
+export interface EvidenceListState extends ReturnType<typeof evidenceListState> {}
+
+function evidenceListApi(context: PrimitiveContext<Options, EvidenceListState, string>) {
+  const change = createChange(context);
+  // A new pool or new requirements change what is available and missing.
+  context.onOptions(() => {
+    const state = context.store.get();
+    const options = context.options();
+    const next = derive(state.attachments, options);
+    const sign = (d: { available: AttachmentFile[]; missing: string[] }) =>
+      `${d.available.map((file) => file.id).join("\n")}\n\n${d.missing.join("\n")}`;
+    if (sign(next) !== sign(state)) context.store.set(next);
+    if (Boolean(options.locked) !== state.locked) context.store.set({ locked: Boolean(options.locked) });
+  });
+  const commit = (next: Attachment[], reason: string, event?: Event) => {
+    const ok = change("attachments", next, { reason, event });
+    if (ok) context.store.set({ refusal: "", ...derive(next, context.options()) });
+    return ok;
+  };
+  const shown = <T>(run: () => T): T => {
+    try {
+      return run();
+    } catch (error) {
+      context.store.set({ refusal: (error as Error).message });
+      throw error;
+    }
+  };
+  /** A person's button their role does not allow is refused before it runs. */
+  const gated = <T>(method: string, run: () => T): T =>
+    shown(() => {
+      refuseDenied(context.options(), method);
+      return run();
+    });
+  const person = () => {
+    const actor = String(context.options().actor ?? "").trim();
+    if (actor === "") throw new Error("Nobody is signed in. Pass `actor` with the person's id.");
+    return actor;
+  };
+  function link(id: string, kind: AttachmentKind | undefined, by: string, event?: Event) {
+    const { attachments, available } = context.store.get();
+    const file = available.find((item) => item.id === String(id));
+    if (!file) {
+      throw attachments.some((item) => item.id === String(id))
+        ? new BookiError("attachment.already-linked", { id: String(id) })
+        : new BookiError("attachment.no-file", {
+            id: String(id),
+            ids: available.map((item) => item.id).join(", ") || "none",
+          });
+    }
+    return commit(linkAttachment(attachments, file, kind, by, new Date().toISOString()), "link-attachment", event);
+  }
+  const kind = (id: string, next: AttachmentKind, event?: Event) =>
+    commit(
+      setAttachmentKind(context.store.get().attachments, id, next, Boolean(context.options().locked)),
+      "set-kind",
+      event,
+    );
+  return {
+    /** Agent: link a file from the pool. Without a kind, the file's own or "other". */
+    linkAttachment: (attachmentId: string, as?: AttachmentKind) =>
+      link(attachmentId, as, context.options().agentActor ?? "agent"),
+    /** Agent: say what a linked attachment is. */
+    setKind: (attachmentId: string, next: AttachmentKind) => kind(attachmentId, next),
+    /** Agent: throws naming the required kinds that are missing. */
+    assertEvidenced: () => {
+      assertEvidenced(context.store.get().attachments, context.options().requires ?? []);
+      return { evidenced: true };
+    },
+    // Everything below is for a person. It is not in `agent.actions`, so the
+    // bridge refuses a step that names it.
+    linkByPerson: (attachmentId: string, event?: Event) => shown(() => link(attachmentId, undefined, person(), event)),
+    pickKind: (attachmentId: string, next: string, event?: Event) =>
+      shown(() => kind(attachmentId, next as AttachmentKind, event)),
+    /** Person only. Refused on a locked entry. */
+    remove: (attachmentId: string, event?: Event) =>
+      gated("remove", () =>
+        commit(
+          removeAttachment(context.store.get().attachments, attachmentId, Boolean(context.options().locked)),
+          "remove-attachment",
+          event,
+        ),
+      ),
+  };
+}
+
+/** What `evidenceList`'s api offers: its parts, a controller and, through `agent.actions`, an agent. */
+export interface EvidenceListApi extends ReturnType<typeof evidenceListApi> {}
+
 /**
  * The evidence on one entry (voucher, invoice, claim). An agent sees what is
  * linked, which files could be, and which required kinds are missing; it may
@@ -64,97 +158,12 @@ export const evidenceList = definePrimitive({
     onAttachmentsChange: "callback",
   },
   controlled: ["attachments", "available", "missing", "evidenced"],
-  state: (options: Options) => {
-    const attachments = options.attachments ?? options.defaultAttachments ?? [];
-    return { attachments, locked: Boolean(options.locked), refusal: "", ...derive(attachments, options) };
-  },
+  state: (options: Options): EvidenceListState => evidenceListState(options),
   sync: (options: Options) =>
     options.attachments === undefined
       ? {}
       : { attachments: options.attachments, ...derive(options.attachments, options) },
-  api: (context) => {
-    const change = createChange(context);
-    // A new pool or new requirements change what is available and missing.
-    context.onOptions(() => {
-      const state = context.store.get();
-      const options = context.options();
-      const next = derive(state.attachments, options);
-      const sign = (d: { available: AttachmentFile[]; missing: string[] }) =>
-        `${d.available.map((file) => file.id).join("\n")}\n\n${d.missing.join("\n")}`;
-      if (sign(next) !== sign(state)) context.store.set(next);
-      if (Boolean(options.locked) !== state.locked) context.store.set({ locked: Boolean(options.locked) });
-    });
-    const commit = (next: Attachment[], reason: string, event?: Event) => {
-      const ok = change("attachments", next, { reason, event });
-      if (ok) context.store.set({ refusal: "", ...derive(next, context.options()) });
-      return ok;
-    };
-    const shown = <T>(run: () => T): T => {
-      try {
-        return run();
-      } catch (error) {
-        context.store.set({ refusal: (error as Error).message });
-        throw error;
-      }
-    };
-    /** A person's button their role does not allow is refused before it runs. */
-    const gated = <T>(method: string, run: () => T): T =>
-      shown(() => {
-        refuseDenied(context.options(), method);
-        return run();
-      });
-    const person = () => {
-      const actor = String(context.options().actor ?? "").trim();
-      if (actor === "") throw new Error("Nobody is signed in. Pass `actor` with the person's id.");
-      return actor;
-    };
-    function link(id: string, kind: AttachmentKind | undefined, by: string, event?: Event) {
-      const { attachments, available } = context.store.get();
-      const file = available.find((item) => item.id === String(id));
-      if (!file) {
-        throw attachments.some((item) => item.id === String(id))
-          ? new BookiError("attachment.already-linked", { id: String(id) })
-          : new BookiError("attachment.no-file", {
-              id: String(id),
-              ids: available.map((item) => item.id).join(", ") || "none",
-            });
-      }
-      return commit(linkAttachment(attachments, file, kind, by, new Date().toISOString()), "link-attachment", event);
-    }
-    const kind = (id: string, next: AttachmentKind, event?: Event) =>
-      commit(
-        setAttachmentKind(context.store.get().attachments, id, next, Boolean(context.options().locked)),
-        "set-kind",
-        event,
-      );
-    return {
-      /** Agent: link a file from the pool. Without a kind, the file's own or "other". */
-      linkAttachment: (attachmentId: string, as?: AttachmentKind) =>
-        link(attachmentId, as, context.options().agentActor ?? "agent"),
-      /** Agent: say what a linked attachment is. */
-      setKind: (attachmentId: string, next: AttachmentKind) => kind(attachmentId, next),
-      /** Agent: throws naming the required kinds that are missing. */
-      assertEvidenced: () => {
-        assertEvidenced(context.store.get().attachments, context.options().requires ?? []);
-        return { evidenced: true };
-      },
-      // Everything below is for a person. It is not in `agent.actions`, so the
-      // bridge refuses a step that names it.
-      linkByPerson: (attachmentId: string, event?: Event) =>
-        shown(() => link(attachmentId, undefined, person(), event)),
-      pickKind: (attachmentId: string, next: string, event?: Event) =>
-        shown(() => kind(attachmentId, next as AttachmentKind, event)),
-      /** Person only. Refused on a locked entry. */
-      remove: (attachmentId: string, event?: Event) =>
-        gated("remove", () =>
-          commit(
-            removeAttachment(context.store.get().attachments, attachmentId, Boolean(context.options().locked)),
-            "remove-attachment",
-            event,
-          ),
-        ),
-    };
-  },
+  api: (context): EvidenceListApi => evidenceListApi(context),
   slots: (slot) => ({
     root: slot({
       role: "group",

@@ -1,4 +1,4 @@
-import { createChange, definePrimitive } from "@ui-sdk/core";
+import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { BookiError } from "@booki-aui/core/msg";
 import { waterfall, type WaterfallInput, type WaterfallStep } from "./chart-math.js";
 
@@ -84,6 +84,64 @@ export function derive(options: Options, drill: string | null) {
   };
 }
 
+function cashflowWaterfallState(options: Options) {
+  const drill = options.drill ?? options.defaultDrill ?? null;
+  return { drill, refusal: "", ...derive(options, drill) };
+}
+
+/** What `cashflowWaterfall` keeps in its state: what its parts render and an agent reads. */
+export interface CashflowWaterfallState extends ReturnType<typeof cashflowWaterfallState> {}
+
+function cashflowWaterfallApi(context: PrimitiveContext<Options, CashflowWaterfallState, string>) {
+  const change = createChange(context);
+
+  context.onOptions((options) => {
+    const drill = options.drill === undefined ? context.store.get().drill : options.drill;
+    context.store.set(derive(options, drill));
+  });
+
+  const refresh = () => context.store.set({ refusal: "", ...derive(context.options(), context.store.get().drill) });
+  const shown = <T>(run: () => T): T => {
+    try {
+      return run();
+    } catch (error) {
+      context.store.set({ refusal: (error as Error).message });
+      throw error;
+    }
+  };
+
+  function drill(value: unknown, event?: Event) {
+    if (value === null || value === undefined || value === "") {
+      const ok = change("drill", null, { reason: "clear-drill", event });
+      if (ok) refresh();
+      return ok;
+    }
+    const id = String(value);
+    const { steps } = context.store.get();
+    if (!steps.some((step) => step.id === id)) {
+      const listed = steps.map((step) => step.id);
+      throw id === "opening" || id === "closing"
+        ? new BookiError("chart.balance-not-step", { id, ids: listed.join(", ") || "none" })
+        : new BookiError("chart.no-step", {
+            id,
+            ids: `${listed.slice(0, 20).join(", ") || "none"}${listed.length > 20 ? `, … (${listed.length})` : ""}`,
+          });
+    }
+    const ok = change("drill", id, { reason: "drill", event });
+    if (ok) refresh();
+    return ok;
+  }
+
+  return {
+    /** Agent: drill into one step by id; null clears it. */
+    drill: (id: string | null) => drill(id),
+    drillByPerson: (id: string | null, event?: Event) => shown(() => drill(id, event)),
+  };
+}
+
+/** What `cashflowWaterfall`'s api offers: its parts, a controller and, through `agent.actions`, an agent. */
+export interface CashflowWaterfallApi extends ReturnType<typeof cashflowWaterfallApi> {}
+
 /**
  * Opening balance, cash in and out by category, closing balance. The
  * snapshot holds each step with its running `startMinor` and `endMinor`, the
@@ -118,57 +176,9 @@ export const cashflowWaterfall = definePrimitive({
     "drilled",
     "issues",
   ],
-  state: (options: Options) => {
-    const drill = options.drill ?? options.defaultDrill ?? null;
-    return { drill, refusal: "", ...derive(options, drill) };
-  },
+  state: (options: Options): CashflowWaterfallState => cashflowWaterfallState(options),
   sync: (options: Options) => (options.drill === undefined ? {} : { drill: options.drill }),
-  api: (context) => {
-    const change = createChange(context);
-
-    context.onOptions((options) => {
-      const drill = options.drill === undefined ? context.store.get().drill : options.drill;
-      context.store.set(derive(options, drill));
-    });
-
-    const refresh = () => context.store.set({ refusal: "", ...derive(context.options(), context.store.get().drill) });
-    const shown = <T>(run: () => T): T => {
-      try {
-        return run();
-      } catch (error) {
-        context.store.set({ refusal: (error as Error).message });
-        throw error;
-      }
-    };
-
-    function drill(value: unknown, event?: Event) {
-      if (value === null || value === undefined || value === "") {
-        const ok = change("drill", null, { reason: "clear-drill", event });
-        if (ok) refresh();
-        return ok;
-      }
-      const id = String(value);
-      const { steps } = context.store.get();
-      if (!steps.some((step) => step.id === id)) {
-        const listed = steps.map((step) => step.id);
-        throw id === "opening" || id === "closing"
-          ? new BookiError("chart.balance-not-step", { id, ids: listed.join(", ") || "none" })
-          : new BookiError("chart.no-step", {
-              id,
-              ids: `${listed.slice(0, 20).join(", ") || "none"}${listed.length > 20 ? `, … (${listed.length})` : ""}`,
-            });
-      }
-      const ok = change("drill", id, { reason: "drill", event });
-      if (ok) refresh();
-      return ok;
-    }
-
-    return {
-      /** Agent: drill into one step by id; null clears it. */
-      drill: (id: string | null) => drill(id),
-      drillByPerson: (id: string | null, event?: Event) => shown(() => drill(id, event)),
-    };
-  },
+  api: (context): CashflowWaterfallApi => cashflowWaterfallApi(context),
   slots: (slot) => ({
     root: slot({
       role: "group",

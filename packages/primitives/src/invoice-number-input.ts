@@ -1,4 +1,4 @@
-import { createChange, definePrimitive } from "@ui-sdk/core";
+import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { asEvent, textOf } from "./fields.js";
 import { inputLockAttrs, isLocked, lockOptions, lockState } from "./lock.js";
 
@@ -19,6 +19,29 @@ export type InvoiceNumberState = {
   disabled: boolean;
   readOnly: boolean;
 };
+
+function invoiceNumberApi(context: PrimitiveContext<InvoiceNumberOptions, InvoiceNumberState, string>) {
+  const change = createChange(context);
+
+  function commit(raw: string, reason: string, event?: Event) {
+    const value = String(raw).trim().slice(0, 64);
+    // change() calls onValueChange itself, with details
+    const ok = change("value", value, { reason, event });
+    if (!ok) return false;
+    return true;
+  }
+
+  return {
+    setInvoiceNumber: (raw: string, event?: unknown) =>
+      commit(textOf(raw, "setInvoiceNumber"), "set-invoice-number", asEvent(event)),
+    /** Same as setInvoiceNumber; lets history / staging restore key `value`. */
+    setValue: (raw: string) => commit(textOf(raw, "setValue"), "set-value"),
+    clear: () => commit("", "clear"),
+  };
+}
+
+/** What `invoiceNumber`'s api offers: its parts, a controller and, through `agent.actions`, an agent. */
+export interface InvoiceNumberApi extends ReturnType<typeof invoiceNumberApi> {}
 
 /**
  * Agent-ready invoice / document number. Actions: setInvoiceNumber / clear.
@@ -51,25 +74,7 @@ export const invoiceNumber = definePrimitive({
     }
     return partial;
   },
-  api: (context) => {
-    const change = createChange(context);
-
-    function commit(raw: string, reason: string, event?: Event) {
-      const value = String(raw).trim().slice(0, 64);
-      // change() calls onValueChange itself, with details
-      const ok = change("value", value, { reason, event });
-      if (!ok) return false;
-      return true;
-    }
-
-    return {
-      setInvoiceNumber: (raw: string, event?: unknown) =>
-        commit(textOf(raw, "setInvoiceNumber"), "set-invoice-number", asEvent(event)),
-      /** Same as setInvoiceNumber; lets history / staging restore key `value`. */
-      setValue: (raw: string) => commit(textOf(raw, "setValue"), "set-value"),
-      clear: () => commit("", "clear"),
-    };
-  },
+  api: (context): InvoiceNumberApi => invoiceNumberApi(context),
   slots: (slot) => ({
     root: slot({
       attrs: (state) => ({

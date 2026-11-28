@@ -22,7 +22,7 @@ import {
   type ProposalOutcome,
 } from "@booki-aui/core/document-blocks";
 import { BookiError } from "@booki-aui/core/msg";
-import { createChange, definePrimitive } from "@ui-sdk/core";
+import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { refuseDenied } from "./access.js";
 import { DocumentEditHistory, type HistoryAction } from "./document-editor-history.js";
 import { asEvent } from "./as-event.js";
@@ -250,6 +250,710 @@ export const menuId = (documentId: string, blockId: string) =>
 export const optionId = (documentId: string, blockId: string, itemId: string) =>
   `${menuId(documentId, blockId)}-${safe(itemId)}`;
 
+function documentEditorState(options: Options) {
+  const base = options.document ?? options.defaultDocument ?? EMPTY_DOCUMENT;
+  const queue = options.proposals ?? options.defaultProposals;
+  const document = queue ? { ...base, proposals: queue } : base;
+  return {
+    document,
+    refusal: "",
+    canUndo: false,
+    canRedo: false,
+    menu: null as Menu | null,
+    items: [] as MenuItem[],
+    insertFormat: INSERT_FORMAT,
+    editFormat: EDIT_FORMAT,
+    moveFormat: MOVE_FORMAT,
+    ...derive(document, options),
+  };
+}
+
+/** What `documentEditor` keeps in its state: what its parts render and an agent reads. */
+export interface DocumentEditorState extends ReturnType<typeof documentEditorState> {}
+
+function documentEditorApi(context: PrimitiveContext<Options, DocumentEditorState, string>) {
+  const change = createChange(context);
+  const now = () => new Date().toISOString();
+  const doc = () => context.store.get().document;
+  const agent = () => `agent:${context.options().agentId || "agent"}`;
+  const history = new DocumentEditHistory();
+  let owner = context.options().actor;
+  let controlledDocument = context.options().document;
+  const publishHistory = () => context.store.set(history.availability);
+  // Where the person was when an edit began, so the audit row says what the text was.
+  const editing = new Map<string, string>();
+
+  const audit = (row: Omit<DocumentAuditEvent, "documentId" | "version" | "at">, after: EditorDocument) => {
+    context.options().onAudit?.({ ...row, documentId: after.id, version: after.version, at: now() });
+  };
+  // Proposals the app controls without controlling the blocks: take each new list as it arrives.
+  context.onOptions((options) => {
+    if (owner !== options.actor) {
+      history.reset();
+      editing.clear();
+      owner = options.actor;
+    }
+    if (options.document !== controlledDocument) {
+      controlledDocument = options.document;
+      if (controlledDocument) history.sync(controlledDocument);
+    }
+    publishHistory();
+    if (options.proposals === undefined || options.document !== undefined) return;
+    const current = context.store.get().document;
+    if (current.proposals === options.proposals) return;
+    const next = { ...current, proposals: options.proposals };
+    context.store.set({ document: next, ...derive(next, options) });
+  });
+  const commit = (next: EditorDocument, reason: string, event?: Event) => {
+    const before = context.store.get().document.proposals;
+    const ok = change("document", next, { reason, event });
+    if (ok && before !== next.proposals) context.options().onProposalsChange?.(next.proposals, { reason });
+    if (ok && context.options().document === undefined) {
+      context.store.set({ refusal: "", ...derive(next, context.options()) });
+    } else if (ok) context.store.set({ refusal: "" });
+    return ok;
+  };
+  const shown = <T>(run: () => T): T => {
+    try {
+      return run();
+    } catch (error) {
+      context.store.set({ refusal: (error as Error).message });
+      throw error;
+    }
+  };
+  const writable = () => {
+    if (context.options().readOnly) throw new BookiError("doc.read-only", {});
+  };
+  const person = (method: string) => {
+    refuseDenied(context.options(), method);
+    const actor = String(context.options().actor ?? "").trim();
+    if (actor === "") throw new BookiError("permissions.signed-out", { permission: "audit.prepare" });
+    return actor;
+  };
+  const commands = () => context.options().commands ?? DEFAULT_COMMANDS;
+  const command = (name: unknown) => {
+    const found = commands().find((item) => item.id === String(name));
+    if (!found) {
+      throw new BookiError("doc.unknown-command", {
+        name: String(name),
+        names: commands()
+          .map((item) => item.id)
+          .join(", "),
+      });
+    }
+    return found;
+  };
+  const short = (text: string) => (text.length > 40 ? `${text.slice(0, 39)}…` : text);
+
+  // ── Proposals (the agent's only way to change the page) ──
+  const proposed = (result: { document: EditorDocument; proposal: DocProposal }) => {
+    const ok = commit(result.document, `propose-${result.proposal.op}`);
+    if (!ok) return false;
+    const text = result.proposal.blocks?.[0]?.text ?? result.proposal.block?.text;
+    audit(
+      {
+        action: `propose-${result.proposal.op}`,
+        actor: result.proposal.by,
+        blockId: result.proposal.blockId,
+        proposalId: result.proposal.id,
+        ...(text ? { detail: `${result.proposal.blockId}: "${short(text)}"` } : {}),
+      },
+      result.document,
+    );
+    return { proposal: result.proposal.id, block: result.proposal.blockId };
+  };
+  const how = (reason?: unknown) => ({
+    by: agent(),
+    at: now(),
+    reason: reason === undefined ? undefined : textOf(reason, "reason"),
+    onePending: context.options().onePending,
+  });
+  const patchOf = (fields: Record<string, unknown>): BlockPatch => {
+    const patch: BlockPatch = {};
+    if (fields.text !== undefined) patch.text = textOf(fields.text, "text");
+    if (fields.type !== undefined) patch.type = fields.type as BlockType;
+    if (fields.level !== undefined) patch.level = Number(fields.level) as 1 | 2 | 3;
+    if (fields.checked !== undefined) patch.checked = Boolean(fields.checked);
+    if (fields.mentions !== undefined) patch.mentions = fields.mentions as string[];
+    return patch;
+  };
+  const proposeCommand = (found: SlashCommand, blockId: string, reason?: unknown) => {
+    const block = findBlock(doc(), blockId);
+    if (found.type) {
+      return proposed(
+        proposeEdit(
+          doc(),
+          block.id,
+          patchBlock(block, { type: found.type, ...(found.level ? { level: found.level } : {}) }),
+          how(reason),
+        ),
+      );
+    }
+    if (found.blocks?.length) {
+      return proposed(proposeInsert(doc(), { after: block.id, blocks: found.blocks }, how(reason)));
+    }
+    throw new BookiError("doc.command-person", {
+      name: found.id,
+      names: commands()
+        .filter((item) => item.type || item.blocks)
+        .map((item) => item.id)
+        .join(", "),
+    });
+  };
+
+  // ── A person's direct edits ──
+  const setBlocks = (blocks: DocBlock[], reason: string, event?: Event, bump = true, typedBlock?: string) => {
+    const current = doc();
+    const next = { ...current, version: current.version + (bump ? 1 : 0), blocks };
+    if (!commit(next, reason, event)) return null;
+    history.record(current, next, typedBlock);
+    publishHistory();
+    return next;
+  };
+  const replace = (block: DocBlock) => doc().blocks.map((item) => (item.id === block.id ? block : item));
+  const closeMenu = () => context.store.set({ menu: null, items: [] });
+  const focusBlock = (from: Event | undefined, id: string, caret?: number) => {
+    const root = (from?.target as HTMLElement | null)?.closest?.('[data-slot="document-editor"]');
+    if (!root || typeof requestAnimationFrame === "undefined") return;
+    requestAnimationFrame(() => {
+      const el = root.querySelector<HTMLTextAreaElement>(`[data-slot="document-editor-block"][data-block="${id}"]`);
+      if (!el) return;
+      el.focus();
+      const at = caret ?? el.value.length;
+      el.setSelectionRange?.(at, at);
+    });
+  };
+  const insertNew = (after: string, block: Omit<DocBlock, "id">, event?: Event) => {
+    const actor = person("edit");
+    const id = newBlockId(doc());
+    const at = doc().blocks.findIndex((item) => item.id === after);
+    const blocks = [...doc().blocks];
+    blocks.splice(at + 1, 0, cleanBlock({ ...block, id } as DocBlock));
+    const next = setBlocks(blocks, "insert", event);
+    if (next) audit({ action: "insert", actor, blockId: id }, next);
+    return id;
+  };
+  const pickMenu = (id: string, event?: Event) => {
+    const menu = context.store.get().menu;
+    if (!menu) return false;
+    const actor = person("edit");
+    const block = findBlock(doc(), menu.blockId);
+    const end = menu.start + 1 + menu.query.length;
+    const bare = block.text.slice(0, menu.start) + block.text.slice(end);
+    const list = context.element("menu");
+    if (list && list.ownerDocument.activeElement === list) context.element("block", block.id)?.focus();
+    closeMenu();
+    if (menu.kind === "mention") {
+      const item = (context.options().mentions ?? []).find((mention) => mention.id === id);
+      if (!item) return false;
+      const inserted = `@${item.label} `;
+      const text = block.text.slice(0, menu.start) + inserted + block.text.slice(end);
+      const refs = [
+        ...(block.refs ?? []).filter((ref) => ref.id !== item.id),
+        { kind: item.kind, id: item.id, label: item.label },
+      ];
+      const next = setBlocks(replace(cleanBlock({ ...block, text, refs })), "mention", event, false);
+      if (next) audit({ action: "mention", actor, blockId: block.id, detail: `${item.kind} ${item.id}` }, next);
+      focusBlock(event, block.id, menu.start + inserted.length);
+      return Boolean(next);
+    }
+    const found = command(id);
+    if (found.type) {
+      const turned = cleanBlock({
+        ...block,
+        text: bare,
+        type: found.type,
+        ...(found.level ? { level: found.level } : {}),
+      });
+      const blocks = replace(turned);
+      const added = found.type === "divider" ? newBlockId(doc()) : undefined;
+      if (added) blocks.splice(blocks.indexOf(turned) + 1, 0, { id: added, type: "paragraph", text: "" });
+      const next = setBlocks(blocks, "turn-into", event);
+      if (next) {
+        audit({ action: "turn-into", actor, blockId: block.id, detail: `${block.type} → ${found.type}` }, next);
+        if (added) audit({ action: "insert", actor, blockId: added }, next);
+        focusBlock(event, added ?? block.id, added ? 0 : menu.start);
+      }
+      return Boolean(next);
+    }
+    if (found.blocks?.length) {
+      const current = doc();
+      // Fresh ids, in order.
+      const added: DocBlock[] = [];
+      for (const item of found.blocks) {
+        const id = newBlockId({ ...current, blocks: [...current.blocks, ...added] });
+        added.push(cleanBlock({ ...item, id } as DocBlock));
+      }
+      const at = current.blocks.findIndex((item) => item.id === block.id);
+      const blocks = [...current.blocks];
+      // An empty block the command was typed in is replaced by the template.
+      if (bare.trim() === "") blocks.splice(at, 1, ...added);
+      else blocks.splice(at, 1, { ...block, text: bare }, ...added);
+      const next = setBlocks(blocks, "command", event);
+      if (next) audit({ action: "command", actor, blockId: added[0]!.id, detail: found.id }, next);
+      focusBlock(event, added.at(-1)!.id);
+      return Boolean(next);
+    }
+    setBlocks(replace({ ...block, text: bare }), "command", event, false);
+    context.options().onCommand?.(found.id, { blockId: block.id });
+    audit({ action: "command", actor, blockId: block.id, detail: found.id }, doc());
+    return true;
+  };
+
+  let deferBlurDismissal: (() => boolean) | undefined;
+  const bindMenu = (element: HTMLElement) => {
+    const page = element.ownerDocument;
+    const listeners = new AbortController();
+    const options = { capture: true, signal: listeners.signal };
+    let pressed = false;
+    let pending = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const finish = () => {
+      pressed = false;
+      if (pending) {
+        pending = false;
+        closeMenu();
+      }
+    };
+    // A blur during mouse-down must leave the next target under the pointer until click.
+    page.addEventListener(
+      "pointerdown",
+      (event) => {
+        if (event.isPrimary) pressed = true;
+      },
+      options,
+    );
+    page.addEventListener("click", finish, options);
+    page.addEventListener("pointercancel", finish, options);
+    page.addEventListener(
+      "pointerup",
+      () => {
+        timer = setTimeout(finish, 0);
+      },
+      options,
+    );
+    page.defaultView?.addEventListener("blur", finish, { signal: listeners.signal });
+    deferBlurDismissal = () => (pending = pressed);
+    return () => {
+      listeners.abort();
+      clearTimeout(timer);
+      deferBlurDismissal = undefined;
+    };
+  };
+  const finishTextEdit = (id: string, document: EditorDocument) => {
+    const before = editing.get(id);
+    editing.delete(id);
+    const block = document.blocks.find((item) => item.id === id);
+    if (before !== undefined && block && block.text !== before) {
+      audit(
+        {
+          action: "edit-text",
+          actor: String(context.options().actor ?? ""),
+          blockId: id,
+          detail: `${id}: "${short(before)}" → "${short(block.text)}"`,
+        },
+        document,
+      );
+    }
+  };
+  const left = (id: string, nextFocus?: EventTarget | null) => {
+    if (nextFocus && nextFocus === context.element("menu")) return;
+    history.endTyping();
+    finishTextEdit(id, doc());
+    if (context.store.get().menu?.blockId === id && !deferBlurDismissal?.()) closeMenu();
+  };
+  const moveOption = (menu: Menu, index: number) => {
+    const items = context.store.get().items;
+    const active = (index + items.length) % items.length;
+    context.store.set({ menu: { ...menu, active } });
+    context.element("option", items[active]!.id)?.scrollIntoView?.({ block: "nearest" });
+  };
+
+  return {
+    restore: (action: HistoryAction, event?: Event) =>
+      shown(() => {
+        writable();
+        const actor = person("edit");
+        const current = doc();
+        history.sync(current);
+        const blocks = history.target(action);
+        if (!blocks) {
+          publishHistory();
+          return false;
+        }
+        const next = { ...current, blocks, version: current.version + 1 };
+        if (!commit(next, event?.type === "click" ? `${action}-press` : action, event)) return false;
+        history.restored(action, next);
+        publishHistory();
+        for (const id of editing.keys()) finishTextEdit(id, current);
+        closeMenu();
+        audit({ action, actor }, next);
+        const target = event?.target as HTMLElement | null;
+        if (target && (target.tagName === "BUTTON" || !blocks.some((b) => b.id === target.dataset.block))) {
+          const i = current.blocks.findIndex((block, index) => block !== blocks[index]);
+          const block = blocks[Math.min(Math.max(0, i), blocks.length - 1)];
+          if (typeof requestAnimationFrame !== "undefined") {
+            requestAnimationFrame(() =>
+              ((block && context.element("block", block.id)) || context.element("add"))?.focus(),
+            );
+          }
+        }
+        return true;
+      }),
+    // ── Agent: read ──
+    /** Agent: blocks whose text, type or mentions match the words, e.g. findBlocks("revenue cut-off"). */
+    findBlocks: (query: string) =>
+      findBlocks(doc(), textOf(query, "findBlocks")).map(({ id, type, text }) => ({ id, type, text })),
+
+    // ── Agent: propose ──
+    /** Agent: propose a new block after a block (or at the top with after: null). */
+    insertBlock: (input: Record<string, unknown>) =>
+      shown(() => {
+        writable();
+        const fields = checkFields(
+          "insertBlock",
+          input,
+          INSERT_FIELDS,
+          'insertBlock({ after: "b2", type: "paragraph", text: "…" })',
+        );
+        const block = patchBlock(
+          { id: "new", type: "paragraph", text: "" },
+          { type: "paragraph", ...patchOf(fields) },
+          context.options().mentions,
+        );
+        const { id: _id, ...rest } = block;
+        return proposed(
+          proposeInsert(doc(), { after: fields.after as string | null, block: rest }, how(fields.reason)),
+        );
+      }),
+    /** Agent: propose a change to a block's text, type, level, checked or mentions. */
+    editBlock: (id: string, patch: Record<string, unknown>) =>
+      shown(() => {
+        writable();
+        const block = findBlock(doc(), textOf(id, "editBlock"));
+        const fields = checkFields("editBlock", patch, PATCH_FIELDS, 'editBlock("b2", { text: "…" })');
+        return proposed(
+          proposeEdit(
+            doc(),
+            block.id,
+            patchBlock(block, patchOf(fields), context.options().mentions),
+            how(fields.reason),
+          ),
+        );
+      }),
+    /** Agent: propose moving a block after another (after: null is the top). */
+    moveBlock: (id: string, input: Record<string, unknown>) =>
+      shown(() => {
+        writable();
+        const fields = checkFields("moveBlock", input, MOVE_FIELDS, 'moveBlock("b3", { after: "b1" })');
+        const after = fields.after === undefined || fields.after === null ? null : String(fields.after);
+        return proposed(proposeMove(doc(), textOf(id, "moveBlock"), after, how(fields.reason)));
+      }),
+    /** Agent: propose removing a block. */
+    removeBlock: (id: string, input?: Record<string, unknown>) =>
+      shown(() => {
+        writable();
+        const fields =
+          input === undefined
+            ? {}
+            : checkFields("removeBlock", input, REASON_FIELDS, 'removeBlock("b3", { reason: "…" })');
+        return proposed(proposeRemove(doc(), textOf(id, "removeBlock"), how(fields.reason)));
+      }),
+    /** Agent: run a "/" command by name on a block (default the last), as a proposal. */
+    runCommand: (name: string, input?: Record<string, unknown>) =>
+      shown(() => {
+        writable();
+        const found = command(name);
+        const fields =
+          input === undefined
+            ? {}
+            : checkFields("runCommand", input, COMMAND_FIELDS, 'runCommand("heading2", { block: "b3" })');
+        const last = doc().blocks.at(-1);
+        const blockId = fields.block === undefined ? last?.id : String(fields.block);
+        if (!blockId) throw new BookiError("doc.no-block", { id: "(none)", ids: "none" });
+        return proposeCommand(found, blockId, fields.reason);
+      }),
+    /** Agent: withdraw its own proposal that still waits. */
+    withdrawProposal: (id: string) =>
+      shown(() => {
+        const proposal = findProposal(doc(), textOf(id, "withdrawProposal"));
+        if (!proposal.by.startsWith("agent")) {
+          throw new BookiError("doc.not-own-proposal", { id: proposal.id, by: proposal.by });
+        }
+        const next = dropProposal(doc(), proposal.id);
+        const ok = commit(next, "withdraw");
+        if (ok)
+          audit(
+            {
+              action: "withdraw",
+              actor: proposal.by,
+              proposalId: proposal.id,
+              blockId: proposal.blockId,
+              outcome: "withdrawn",
+            },
+            next,
+          );
+        return ok;
+      }),
+
+    // Everything below is for a person. It is not in `agent.actions`, so the
+    // bridge refuses a step that names it.
+    /** Person only: the proposal lands on the page. */
+    accept: (id: string, event?: Event) =>
+      shown(() => {
+        const actor = person("accept");
+        const proposal = findProposal(doc(), id);
+        const next = acceptProposal(doc(), proposal.id);
+        const ok = commit(next, "accept", event);
+        if (ok) {
+          history.reset();
+          publishHistory();
+          audit(
+            {
+              action: "accept",
+              actor,
+              proposalId: proposal.id,
+              blockId: proposal.blockId,
+              outcome: "accepted",
+              detail: `${proposal.op} by ${proposal.by}`,
+            },
+            next,
+          );
+        }
+        return ok;
+      }),
+    /** Person only: the proposal is dropped; the page stays as it is. */
+    reject: (id: string, event?: Event) =>
+      shown(() => {
+        const actor = person("reject");
+        const proposal = findProposal(doc(), id);
+        const next = dropProposal(doc(), proposal.id);
+        const ok = commit(next, "reject", event);
+        if (ok)
+          audit(
+            {
+              action: "reject",
+              actor,
+              proposalId: proposal.id,
+              blockId: proposal.blockId,
+              outcome: "rejected",
+              detail: `${proposal.op} by ${proposal.by}`,
+            },
+            next,
+          );
+        return ok;
+      }),
+    /** Person: the text typed in a block, and where the caret is. Opens "/" and "@". */
+    typed: (id: string, text: string, caret: number, event?: Event) =>
+      shown(() => {
+        writable();
+        person("edit");
+        const block = findBlock(doc(), id);
+        if (!editing.has(block.id)) editing.set(block.id, block.text);
+        // Markdown-style shortcuts at the start of an empty paragraph.
+        const shortcut: Record<string, Partial<DocBlock>> = {
+          "- ": { type: "bullet" },
+          "* ": { type: "bullet" },
+          "1. ": { type: "numbered" },
+          "[] ": { type: "todo" },
+          "> ": { type: "quote" },
+          "# ": { type: "heading", level: 1 },
+          "## ": { type: "heading", level: 2 },
+          "### ": { type: "heading", level: 3 },
+        };
+        const hit = block.type === "paragraph" ? shortcut[text] : undefined;
+        // A person's change makes the block theirs: the agent's origin goes.
+        const { origin: _origin, ...own } = block;
+        const next = hit
+          ? cleanBlock({ ...own, ...hit, text: "" } as DocBlock)
+          : cleanBlock({ ...own, text: String(text) });
+        setBlocks(replace(next), hit ? "turn-into" : "edit-text", asEvent(event), Boolean(hit), hit ? undefined : id);
+        const trigger = hit ? null : triggerAt(String(text), Number(caret));
+        if (!trigger) return closeMenu();
+        const menu: Menu = { ...trigger, blockId: block.id, active: 0 };
+        context.store.set({ menu, items: menuItems(menu, context.options()) });
+      }),
+    left,
+    bindMenu,
+    /** Person: a key in a block. Returns true when the editor handled it. */
+    key: (id: string, event: KeyboardEvent) =>
+      shown(() => {
+        const el = event.target as HTMLTextAreaElement;
+        const menu = context.store.get().menu;
+        const items = context.store.get().items;
+        if (menu && menu.blockId === id && items.length) {
+          if (event.altKey && event.key === "ArrowDown") {
+            context.element("menu")?.focus();
+            return true;
+          }
+          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            const step = event.key === "ArrowDown" ? 1 : -1;
+            moveOption(menu, menu.active + step);
+            return true;
+          }
+          if (event.key === "Enter" || (event.key === "Tab" && !event.shiftKey)) {
+            pickMenu(items[menu.active]!.id, event);
+            return true;
+          }
+        }
+        if (menu && event.key === "Escape") {
+          closeMenu();
+          return true;
+        }
+        if (context.options().readOnly) return false;
+        const blocks = doc().blocks;
+        const index = blocks.findIndex((item) => item.id === id);
+        const block = blocks[index];
+        if (!block) return false;
+        const caret = el.selectionStart ?? 0;
+        const collapsed = caret === (el.selectionEnd ?? caret);
+        if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+          const actor = person("edit");
+          if (!editing.has(id)) editing.set(id, block.text);
+          if (LIST.includes(block.type) && block.text === "") {
+            const next = setBlocks(replace(cleanBlock({ ...block, type: "paragraph" })), "turn-into", event);
+            if (next) audit({ action: "turn-into", actor, blockId: id, detail: `${block.type} → paragraph` }, next);
+            return true;
+          }
+          const head = block.text.slice(0, caret);
+          const tail = block.text.slice(el.selectionEnd ?? caret);
+          const type: BlockType = LIST.includes(block.type) ? block.type : "paragraph";
+          const added = newBlockId(doc());
+          const split = [...blocks];
+          split.splice(index, 1, cleanBlock({ ...block, text: head }), cleanBlock({ id: added, type, text: tail }));
+          const next = setBlocks(split, "insert", event);
+          if (next) {
+            audit({ action: "insert", actor, blockId: added }, next);
+            focusBlock(event, added, 0);
+          }
+          return true;
+        }
+        if (event.key === "Backspace" && collapsed && caret === 0) {
+          const actor = person("edit");
+          if (block.type !== "paragraph" && block.type !== "divider") {
+            const next = setBlocks(replace(cleanBlock({ ...block, type: "paragraph" })), "turn-into", event);
+            if (next) audit({ action: "turn-into", actor, blockId: id, detail: `${block.type} → paragraph` }, next);
+            return true;
+          }
+          const previous = blocks[index - 1];
+          if (!previous || previous.type === "embed") return false;
+          if (doc().proposals.some((item) => item.blockId === id || item.blockId === previous.id)) return false;
+          const merged =
+            previous.type === "divider"
+              ? null
+              : cleanBlock({
+                  ...previous,
+                  text: previous.text + block.text,
+                  refs: [...(previous.refs ?? []), ...(block.refs ?? [])],
+                });
+          const rest = blocks.filter((item) => item.id !== id && (merged || item.id !== previous.id));
+          const next = setBlocks(
+            merged ? rest.map((item) => (item.id === previous.id ? merged : item)) : rest,
+            "remove",
+            event,
+          );
+          if (next) audit({ action: "remove", actor, blockId: merged ? id : previous.id }, next);
+          const target = merged ? previous : blocks[index - 2];
+          if (target) focusBlock(event, target.id, merged ? previous.text.length : undefined);
+          return true;
+        }
+        if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+          const actor = person("edit");
+          const to = index + (event.key === "ArrowUp" ? -1 : 1);
+          if (to < 0 || to >= blocks.length) return true;
+          const moved = [...blocks];
+          moved.splice(index, 1);
+          moved.splice(to, 0, block);
+          const next = setBlocks(moved, "move", event);
+          if (next) audit({ action: "move", actor, blockId: id }, next);
+          focusBlock(event, id, caret);
+          return true;
+        }
+        if (event.key === "ArrowUp" && collapsed && caret === 0 && index > 0) {
+          focusBlock(event, blocks[index - 1]!.id);
+          return true;
+        }
+        if (event.key === "ArrowDown" && collapsed && caret === block.text.length && index < blocks.length - 1) {
+          focusBlock(event, blocks[index + 1]!.id, 0);
+          return true;
+        }
+        return false;
+      }),
+    menuKey: (event: KeyboardEvent) =>
+      shown(() => {
+        const { menu, items } = context.store.get();
+        if (!menu || !items.length) return;
+        switch (event.key) {
+          case "ArrowDown":
+            moveOption(menu, menu.active + 1);
+            break;
+          case "ArrowUp":
+            moveOption(menu, menu.active - 1);
+            break;
+          case "Home":
+            moveOption(menu, 0);
+            break;
+          case "End":
+            moveOption(menu, items.length - 1);
+            break;
+          case "Enter":
+          case " ":
+            pickMenu(items[menu.active]!.id, event);
+            break;
+          case "Escape":
+            context.element("block", menu.blockId)?.focus();
+            closeMenu();
+            break;
+          default:
+            return;
+        }
+        event.preventDefault();
+      }),
+    menuLeft: (nextFocus: EventTarget | null) => {
+      const menu = context.store.get().menu;
+      if (menu && nextFocus !== context.element("block", menu.blockId)) {
+        // End the same edit session whether focus leaves the text area or its popup.
+        left(menu.blockId);
+      }
+    },
+    /** Person: pick an item from the open menu. */
+    pick: (id: string, event?: Event) => shown(() => pickMenu(String(id), event)),
+    /** Person: tick or untick a to-do. */
+    check: (id: string, event?: Event) =>
+      shown(() => {
+        writable();
+        const actor = person("edit");
+        const block = findBlock(doc(), id);
+        const next = setBlocks(replace({ ...block, checked: !block.checked }), "check", event);
+        if (next) audit({ action: "check", actor, blockId: id, detail: block.checked ? "unchecked" : "checked" }, next);
+        return Boolean(next);
+      }),
+    /** Person: add an empty paragraph at the end, e.g. by clicking below the last block. */
+    append: (event?: Event) =>
+      shown(() => {
+        writable();
+        const last = doc().blocks.at(-1);
+        if (last && last.type === "paragraph" && last.text === "") {
+          focusBlock(event, last.id);
+          return last.id;
+        }
+        if (!last) {
+          const actor = person("edit");
+          const id = newBlockId(doc());
+          const next = setBlocks([{ id, type: "paragraph", text: "" }], "insert", event);
+          if (next) audit({ action: "insert", actor, blockId: id }, next);
+          return id;
+        }
+        const id = insertNew(last.id, { type: "paragraph", text: "" }, event);
+        focusBlock(event, id, 0);
+        return id;
+      }),
+  };
+}
+
+/** What `documentEditor`'s api offers: its parts, a controller and, through `agent.actions`, an agent. */
+export interface DocumentEditorApi extends ReturnType<typeof documentEditorApi> {}
+
 /**
  * A block editor for working papers. A person types in blocks, "/" opens the
  * commands and "@" mentions the files, evidence, people and pages the app
@@ -288,709 +992,14 @@ export const documentEditor = definePrimitive({
     "editFormat",
     "moveFormat",
   ],
-  state: (options: Options) => {
-    const base = options.document ?? options.defaultDocument ?? EMPTY_DOCUMENT;
-    const queue = options.proposals ?? options.defaultProposals;
-    const document = queue ? { ...base, proposals: queue } : base;
-    return {
-      document,
-      refusal: "",
-      canUndo: false,
-      canRedo: false,
-      menu: null as Menu | null,
-      items: [] as MenuItem[],
-      insertFormat: INSERT_FORMAT,
-      editFormat: EDIT_FORMAT,
-      moveFormat: MOVE_FORMAT,
-      ...derive(document, options),
-    };
-  },
+  state: (options: Options): DocumentEditorState => documentEditorState(options),
   sync: (options: Options) => {
     const base = { locked: Boolean(options.readOnly) };
     if (options.document === undefined) return base;
     const document = options.proposals ? { ...options.document, proposals: options.proposals } : options.document;
     return { ...base, document, ...derive(document, options) };
   },
-  api: (context) => {
-    const change = createChange(context);
-    const now = () => new Date().toISOString();
-    const doc = () => context.store.get().document;
-    const agent = () => `agent:${context.options().agentId || "agent"}`;
-    const history = new DocumentEditHistory();
-    let owner = context.options().actor;
-    let controlledDocument = context.options().document;
-    const publishHistory = () => context.store.set(history.availability);
-    // Where the person was when an edit began, so the audit row says what the text was.
-    const editing = new Map<string, string>();
-
-    const audit = (row: Omit<DocumentAuditEvent, "documentId" | "version" | "at">, after: EditorDocument) => {
-      context.options().onAudit?.({ ...row, documentId: after.id, version: after.version, at: now() });
-    };
-    // Proposals the app controls without controlling the blocks: take each new list as it arrives.
-    context.onOptions((options) => {
-      if (owner !== options.actor) {
-        history.reset();
-        editing.clear();
-        owner = options.actor;
-      }
-      if (options.document !== controlledDocument) {
-        controlledDocument = options.document;
-        if (controlledDocument) history.sync(controlledDocument);
-      }
-      publishHistory();
-      if (options.proposals === undefined || options.document !== undefined) return;
-      const current = context.store.get().document;
-      if (current.proposals === options.proposals) return;
-      const next = { ...current, proposals: options.proposals };
-      context.store.set({ document: next, ...derive(next, options) });
-    });
-    const commit = (next: EditorDocument, reason: string, event?: Event) => {
-      const before = context.store.get().document.proposals;
-      const ok = change("document", next, { reason, event });
-      if (ok && before !== next.proposals) context.options().onProposalsChange?.(next.proposals, { reason });
-      if (ok && context.options().document === undefined) {
-        context.store.set({ refusal: "", ...derive(next, context.options()) });
-      } else if (ok) context.store.set({ refusal: "" });
-      return ok;
-    };
-    const shown = <T>(run: () => T): T => {
-      try {
-        return run();
-      } catch (error) {
-        context.store.set({ refusal: (error as Error).message });
-        throw error;
-      }
-    };
-    const writable = () => {
-      if (context.options().readOnly) throw new BookiError("doc.read-only", {});
-    };
-    const person = (method: string) => {
-      refuseDenied(context.options(), method);
-      const actor = String(context.options().actor ?? "").trim();
-      if (actor === "") throw new BookiError("permissions.signed-out", { permission: "audit.prepare" });
-      return actor;
-    };
-    const commands = () => context.options().commands ?? DEFAULT_COMMANDS;
-    const command = (name: unknown) => {
-      const found = commands().find((item) => item.id === String(name));
-      if (!found) {
-        throw new BookiError("doc.unknown-command", {
-          name: String(name),
-          names: commands()
-            .map((item) => item.id)
-            .join(", "),
-        });
-      }
-      return found;
-    };
-    const short = (text: string) => (text.length > 40 ? `${text.slice(0, 39)}…` : text);
-
-    // ── Proposals (the agent's only way to change the page) ──
-    const proposed = (result: { document: EditorDocument; proposal: DocProposal }) => {
-      const ok = commit(result.document, `propose-${result.proposal.op}`);
-      if (!ok) return false;
-      const text = result.proposal.blocks?.[0]?.text ?? result.proposal.block?.text;
-      audit(
-        {
-          action: `propose-${result.proposal.op}`,
-          actor: result.proposal.by,
-          blockId: result.proposal.blockId,
-          proposalId: result.proposal.id,
-          ...(text ? { detail: `${result.proposal.blockId}: "${short(text)}"` } : {}),
-        },
-        result.document,
-      );
-      return { proposal: result.proposal.id, block: result.proposal.blockId };
-    };
-    const how = (reason?: unknown) => ({
-      by: agent(),
-      at: now(),
-      reason: reason === undefined ? undefined : textOf(reason, "reason"),
-      onePending: context.options().onePending,
-    });
-    const patchOf = (fields: Record<string, unknown>): BlockPatch => {
-      const patch: BlockPatch = {};
-      if (fields.text !== undefined) patch.text = textOf(fields.text, "text");
-      if (fields.type !== undefined) patch.type = fields.type as BlockType;
-      if (fields.level !== undefined) patch.level = Number(fields.level) as 1 | 2 | 3;
-      if (fields.checked !== undefined) patch.checked = Boolean(fields.checked);
-      if (fields.mentions !== undefined) patch.mentions = fields.mentions as string[];
-      return patch;
-    };
-    const proposeCommand = (found: SlashCommand, blockId: string, reason?: unknown) => {
-      const block = findBlock(doc(), blockId);
-      if (found.type) {
-        return proposed(
-          proposeEdit(
-            doc(),
-            block.id,
-            patchBlock(block, { type: found.type, ...(found.level ? { level: found.level } : {}) }),
-            how(reason),
-          ),
-        );
-      }
-      if (found.blocks?.length) {
-        return proposed(proposeInsert(doc(), { after: block.id, blocks: found.blocks }, how(reason)));
-      }
-      throw new BookiError("doc.command-person", {
-        name: found.id,
-        names: commands()
-          .filter((item) => item.type || item.blocks)
-          .map((item) => item.id)
-          .join(", "),
-      });
-    };
-
-    // ── A person's direct edits ──
-    const setBlocks = (blocks: DocBlock[], reason: string, event?: Event, bump = true, typedBlock?: string) => {
-      const current = doc();
-      const next = { ...current, version: current.version + (bump ? 1 : 0), blocks };
-      if (!commit(next, reason, event)) return null;
-      history.record(current, next, typedBlock);
-      publishHistory();
-      return next;
-    };
-    const replace = (block: DocBlock) => doc().blocks.map((item) => (item.id === block.id ? block : item));
-    const closeMenu = () => context.store.set({ menu: null, items: [] });
-    const focusBlock = (from: Event | undefined, id: string, caret?: number) => {
-      const root = (from?.target as HTMLElement | null)?.closest?.('[data-slot="document-editor"]');
-      if (!root || typeof requestAnimationFrame === "undefined") return;
-      requestAnimationFrame(() => {
-        const el = root.querySelector<HTMLTextAreaElement>(`[data-slot="document-editor-block"][data-block="${id}"]`);
-        if (!el) return;
-        el.focus();
-        const at = caret ?? el.value.length;
-        el.setSelectionRange?.(at, at);
-      });
-    };
-    const insertNew = (after: string, block: Omit<DocBlock, "id">, event?: Event) => {
-      const actor = person("edit");
-      const id = newBlockId(doc());
-      const at = doc().blocks.findIndex((item) => item.id === after);
-      const blocks = [...doc().blocks];
-      blocks.splice(at + 1, 0, cleanBlock({ ...block, id } as DocBlock));
-      const next = setBlocks(blocks, "insert", event);
-      if (next) audit({ action: "insert", actor, blockId: id }, next);
-      return id;
-    };
-    const pickMenu = (id: string, event?: Event) => {
-      const menu = context.store.get().menu;
-      if (!menu) return false;
-      const actor = person("edit");
-      const block = findBlock(doc(), menu.blockId);
-      const end = menu.start + 1 + menu.query.length;
-      const bare = block.text.slice(0, menu.start) + block.text.slice(end);
-      const list = context.element("menu");
-      if (list && list.ownerDocument.activeElement === list) context.element("block", block.id)?.focus();
-      closeMenu();
-      if (menu.kind === "mention") {
-        const item = (context.options().mentions ?? []).find((mention) => mention.id === id);
-        if (!item) return false;
-        const inserted = `@${item.label} `;
-        const text = block.text.slice(0, menu.start) + inserted + block.text.slice(end);
-        const refs = [
-          ...(block.refs ?? []).filter((ref) => ref.id !== item.id),
-          { kind: item.kind, id: item.id, label: item.label },
-        ];
-        const next = setBlocks(replace(cleanBlock({ ...block, text, refs })), "mention", event, false);
-        if (next) audit({ action: "mention", actor, blockId: block.id, detail: `${item.kind} ${item.id}` }, next);
-        focusBlock(event, block.id, menu.start + inserted.length);
-        return Boolean(next);
-      }
-      const found = command(id);
-      if (found.type) {
-        const turned = cleanBlock({
-          ...block,
-          text: bare,
-          type: found.type,
-          ...(found.level ? { level: found.level } : {}),
-        });
-        const blocks = replace(turned);
-        const added = found.type === "divider" ? newBlockId(doc()) : undefined;
-        if (added) blocks.splice(blocks.indexOf(turned) + 1, 0, { id: added, type: "paragraph", text: "" });
-        const next = setBlocks(blocks, "turn-into", event);
-        if (next) {
-          audit({ action: "turn-into", actor, blockId: block.id, detail: `${block.type} → ${found.type}` }, next);
-          if (added) audit({ action: "insert", actor, blockId: added }, next);
-          focusBlock(event, added ?? block.id, added ? 0 : menu.start);
-        }
-        return Boolean(next);
-      }
-      if (found.blocks?.length) {
-        const current = doc();
-        // Fresh ids, in order.
-        const added: DocBlock[] = [];
-        for (const item of found.blocks) {
-          const id = newBlockId({ ...current, blocks: [...current.blocks, ...added] });
-          added.push(cleanBlock({ ...item, id } as DocBlock));
-        }
-        const at = current.blocks.findIndex((item) => item.id === block.id);
-        const blocks = [...current.blocks];
-        // An empty block the command was typed in is replaced by the template.
-        if (bare.trim() === "") blocks.splice(at, 1, ...added);
-        else blocks.splice(at, 1, { ...block, text: bare }, ...added);
-        const next = setBlocks(blocks, "command", event);
-        if (next) audit({ action: "command", actor, blockId: added[0]!.id, detail: found.id }, next);
-        focusBlock(event, added.at(-1)!.id);
-        return Boolean(next);
-      }
-      setBlocks(replace({ ...block, text: bare }), "command", event, false);
-      context.options().onCommand?.(found.id, { blockId: block.id });
-      audit({ action: "command", actor, blockId: block.id, detail: found.id }, doc());
-      return true;
-    };
-
-    let deferBlurDismissal: (() => boolean) | undefined;
-    const bindMenu = (element: HTMLElement) => {
-      const page = element.ownerDocument;
-      const listeners = new AbortController();
-      const options = { capture: true, signal: listeners.signal };
-      let pressed = false;
-      let pending = false;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const finish = () => {
-        pressed = false;
-        if (pending) {
-          pending = false;
-          closeMenu();
-        }
-      };
-      // A blur during mouse-down must leave the next target under the pointer until click.
-      page.addEventListener(
-        "pointerdown",
-        (event) => {
-          if (event.isPrimary) pressed = true;
-        },
-        options,
-      );
-      page.addEventListener("click", finish, options);
-      page.addEventListener("pointercancel", finish, options);
-      page.addEventListener(
-        "pointerup",
-        () => {
-          timer = setTimeout(finish, 0);
-        },
-        options,
-      );
-      page.defaultView?.addEventListener("blur", finish, { signal: listeners.signal });
-      deferBlurDismissal = () => (pending = pressed);
-      return () => {
-        listeners.abort();
-        clearTimeout(timer);
-        deferBlurDismissal = undefined;
-      };
-    };
-    const finishTextEdit = (id: string, document: EditorDocument) => {
-      const before = editing.get(id);
-      editing.delete(id);
-      const block = document.blocks.find((item) => item.id === id);
-      if (before !== undefined && block && block.text !== before) {
-        audit(
-          {
-            action: "edit-text",
-            actor: String(context.options().actor ?? ""),
-            blockId: id,
-            detail: `${id}: "${short(before)}" → "${short(block.text)}"`,
-          },
-          document,
-        );
-      }
-    };
-    const left = (id: string, nextFocus?: EventTarget | null) => {
-      if (nextFocus && nextFocus === context.element("menu")) return;
-      history.endTyping();
-      finishTextEdit(id, doc());
-      if (context.store.get().menu?.blockId === id && !deferBlurDismissal?.()) closeMenu();
-    };
-    const moveOption = (menu: Menu, index: number) => {
-      const items = context.store.get().items;
-      const active = (index + items.length) % items.length;
-      context.store.set({ menu: { ...menu, active } });
-      context.element("option", items[active]!.id)?.scrollIntoView?.({ block: "nearest" });
-    };
-
-    return {
-      restore: (action: HistoryAction, event?: Event) =>
-        shown(() => {
-          writable();
-          const actor = person("edit");
-          const current = doc();
-          history.sync(current);
-          const blocks = history.target(action);
-          if (!blocks) {
-            publishHistory();
-            return false;
-          }
-          const next = { ...current, blocks, version: current.version + 1 };
-          if (!commit(next, event?.type === "click" ? `${action}-press` : action, event)) return false;
-          history.restored(action, next);
-          publishHistory();
-          for (const id of editing.keys()) finishTextEdit(id, current);
-          closeMenu();
-          audit({ action, actor }, next);
-          const target = event?.target as HTMLElement | null;
-          if (target && (target.tagName === "BUTTON" || !blocks.some((b) => b.id === target.dataset.block))) {
-            const i = current.blocks.findIndex((block, index) => block !== blocks[index]);
-            const block = blocks[Math.min(Math.max(0, i), blocks.length - 1)];
-            if (typeof requestAnimationFrame !== "undefined") {
-              requestAnimationFrame(() =>
-                ((block && context.element("block", block.id)) || context.element("add"))?.focus(),
-              );
-            }
-          }
-          return true;
-        }),
-      // ── Agent: read ──
-      /** Agent: blocks whose text, type or mentions match the words, e.g. findBlocks("revenue cut-off"). */
-      findBlocks: (query: string) =>
-        findBlocks(doc(), textOf(query, "findBlocks")).map(({ id, type, text }) => ({ id, type, text })),
-
-      // ── Agent: propose ──
-      /** Agent: propose a new block after a block (or at the top with after: null). */
-      insertBlock: (input: Record<string, unknown>) =>
-        shown(() => {
-          writable();
-          const fields = checkFields(
-            "insertBlock",
-            input,
-            INSERT_FIELDS,
-            'insertBlock({ after: "b2", type: "paragraph", text: "…" })',
-          );
-          const block = patchBlock(
-            { id: "new", type: "paragraph", text: "" },
-            { type: "paragraph", ...patchOf(fields) },
-            context.options().mentions,
-          );
-          const { id: _id, ...rest } = block;
-          return proposed(
-            proposeInsert(doc(), { after: fields.after as string | null, block: rest }, how(fields.reason)),
-          );
-        }),
-      /** Agent: propose a change to a block's text, type, level, checked or mentions. */
-      editBlock: (id: string, patch: Record<string, unknown>) =>
-        shown(() => {
-          writable();
-          const block = findBlock(doc(), textOf(id, "editBlock"));
-          const fields = checkFields("editBlock", patch, PATCH_FIELDS, 'editBlock("b2", { text: "…" })');
-          return proposed(
-            proposeEdit(
-              doc(),
-              block.id,
-              patchBlock(block, patchOf(fields), context.options().mentions),
-              how(fields.reason),
-            ),
-          );
-        }),
-      /** Agent: propose moving a block after another (after: null is the top). */
-      moveBlock: (id: string, input: Record<string, unknown>) =>
-        shown(() => {
-          writable();
-          const fields = checkFields("moveBlock", input, MOVE_FIELDS, 'moveBlock("b3", { after: "b1" })');
-          const after = fields.after === undefined || fields.after === null ? null : String(fields.after);
-          return proposed(proposeMove(doc(), textOf(id, "moveBlock"), after, how(fields.reason)));
-        }),
-      /** Agent: propose removing a block. */
-      removeBlock: (id: string, input?: Record<string, unknown>) =>
-        shown(() => {
-          writable();
-          const fields =
-            input === undefined
-              ? {}
-              : checkFields("removeBlock", input, REASON_FIELDS, 'removeBlock("b3", { reason: "…" })');
-          return proposed(proposeRemove(doc(), textOf(id, "removeBlock"), how(fields.reason)));
-        }),
-      /** Agent: run a "/" command by name on a block (default the last), as a proposal. */
-      runCommand: (name: string, input?: Record<string, unknown>) =>
-        shown(() => {
-          writable();
-          const found = command(name);
-          const fields =
-            input === undefined
-              ? {}
-              : checkFields("runCommand", input, COMMAND_FIELDS, 'runCommand("heading2", { block: "b3" })');
-          const last = doc().blocks.at(-1);
-          const blockId = fields.block === undefined ? last?.id : String(fields.block);
-          if (!blockId) throw new BookiError("doc.no-block", { id: "(none)", ids: "none" });
-          return proposeCommand(found, blockId, fields.reason);
-        }),
-      /** Agent: withdraw its own proposal that still waits. */
-      withdrawProposal: (id: string) =>
-        shown(() => {
-          const proposal = findProposal(doc(), textOf(id, "withdrawProposal"));
-          if (!proposal.by.startsWith("agent")) {
-            throw new BookiError("doc.not-own-proposal", { id: proposal.id, by: proposal.by });
-          }
-          const next = dropProposal(doc(), proposal.id);
-          const ok = commit(next, "withdraw");
-          if (ok)
-            audit(
-              {
-                action: "withdraw",
-                actor: proposal.by,
-                proposalId: proposal.id,
-                blockId: proposal.blockId,
-                outcome: "withdrawn",
-              },
-              next,
-            );
-          return ok;
-        }),
-
-      // Everything below is for a person. It is not in `agent.actions`, so the
-      // bridge refuses a step that names it.
-      /** Person only: the proposal lands on the page. */
-      accept: (id: string, event?: Event) =>
-        shown(() => {
-          const actor = person("accept");
-          const proposal = findProposal(doc(), id);
-          const next = acceptProposal(doc(), proposal.id);
-          const ok = commit(next, "accept", event);
-          if (ok) {
-            history.reset();
-            publishHistory();
-            audit(
-              {
-                action: "accept",
-                actor,
-                proposalId: proposal.id,
-                blockId: proposal.blockId,
-                outcome: "accepted",
-                detail: `${proposal.op} by ${proposal.by}`,
-              },
-              next,
-            );
-          }
-          return ok;
-        }),
-      /** Person only: the proposal is dropped; the page stays as it is. */
-      reject: (id: string, event?: Event) =>
-        shown(() => {
-          const actor = person("reject");
-          const proposal = findProposal(doc(), id);
-          const next = dropProposal(doc(), proposal.id);
-          const ok = commit(next, "reject", event);
-          if (ok)
-            audit(
-              {
-                action: "reject",
-                actor,
-                proposalId: proposal.id,
-                blockId: proposal.blockId,
-                outcome: "rejected",
-                detail: `${proposal.op} by ${proposal.by}`,
-              },
-              next,
-            );
-          return ok;
-        }),
-      /** Person: the text typed in a block, and where the caret is. Opens "/" and "@". */
-      typed: (id: string, text: string, caret: number, event?: Event) =>
-        shown(() => {
-          writable();
-          person("edit");
-          const block = findBlock(doc(), id);
-          if (!editing.has(block.id)) editing.set(block.id, block.text);
-          // Markdown-style shortcuts at the start of an empty paragraph.
-          const shortcut: Record<string, Partial<DocBlock>> = {
-            "- ": { type: "bullet" },
-            "* ": { type: "bullet" },
-            "1. ": { type: "numbered" },
-            "[] ": { type: "todo" },
-            "> ": { type: "quote" },
-            "# ": { type: "heading", level: 1 },
-            "## ": { type: "heading", level: 2 },
-            "### ": { type: "heading", level: 3 },
-          };
-          const hit = block.type === "paragraph" ? shortcut[text] : undefined;
-          // A person's change makes the block theirs: the agent's origin goes.
-          const { origin: _origin, ...own } = block;
-          const next = hit
-            ? cleanBlock({ ...own, ...hit, text: "" } as DocBlock)
-            : cleanBlock({ ...own, text: String(text) });
-          setBlocks(replace(next), hit ? "turn-into" : "edit-text", asEvent(event), Boolean(hit), hit ? undefined : id);
-          const trigger = hit ? null : triggerAt(String(text), Number(caret));
-          if (!trigger) return closeMenu();
-          const menu: Menu = { ...trigger, blockId: block.id, active: 0 };
-          context.store.set({ menu, items: menuItems(menu, context.options()) });
-        }),
-      left,
-      bindMenu,
-      /** Person: a key in a block. Returns true when the editor handled it. */
-      key: (id: string, event: KeyboardEvent) =>
-        shown(() => {
-          const el = event.target as HTMLTextAreaElement;
-          const menu = context.store.get().menu;
-          const items = context.store.get().items;
-          if (menu && menu.blockId === id && items.length) {
-            if (event.altKey && event.key === "ArrowDown") {
-              context.element("menu")?.focus();
-              return true;
-            }
-            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-              const step = event.key === "ArrowDown" ? 1 : -1;
-              moveOption(menu, menu.active + step);
-              return true;
-            }
-            if (event.key === "Enter" || (event.key === "Tab" && !event.shiftKey)) {
-              pickMenu(items[menu.active]!.id, event);
-              return true;
-            }
-          }
-          if (menu && event.key === "Escape") {
-            closeMenu();
-            return true;
-          }
-          if (context.options().readOnly) return false;
-          const blocks = doc().blocks;
-          const index = blocks.findIndex((item) => item.id === id);
-          const block = blocks[index];
-          if (!block) return false;
-          const caret = el.selectionStart ?? 0;
-          const collapsed = caret === (el.selectionEnd ?? caret);
-          if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
-            const actor = person("edit");
-            if (!editing.has(id)) editing.set(id, block.text);
-            if (LIST.includes(block.type) && block.text === "") {
-              const next = setBlocks(replace(cleanBlock({ ...block, type: "paragraph" })), "turn-into", event);
-              if (next) audit({ action: "turn-into", actor, blockId: id, detail: `${block.type} → paragraph` }, next);
-              return true;
-            }
-            const head = block.text.slice(0, caret);
-            const tail = block.text.slice(el.selectionEnd ?? caret);
-            const type: BlockType = LIST.includes(block.type) ? block.type : "paragraph";
-            const added = newBlockId(doc());
-            const split = [...blocks];
-            split.splice(index, 1, cleanBlock({ ...block, text: head }), cleanBlock({ id: added, type, text: tail }));
-            const next = setBlocks(split, "insert", event);
-            if (next) {
-              audit({ action: "insert", actor, blockId: added }, next);
-              focusBlock(event, added, 0);
-            }
-            return true;
-          }
-          if (event.key === "Backspace" && collapsed && caret === 0) {
-            const actor = person("edit");
-            if (block.type !== "paragraph" && block.type !== "divider") {
-              const next = setBlocks(replace(cleanBlock({ ...block, type: "paragraph" })), "turn-into", event);
-              if (next) audit({ action: "turn-into", actor, blockId: id, detail: `${block.type} → paragraph` }, next);
-              return true;
-            }
-            const previous = blocks[index - 1];
-            if (!previous || previous.type === "embed") return false;
-            if (doc().proposals.some((item) => item.blockId === id || item.blockId === previous.id)) return false;
-            const merged =
-              previous.type === "divider"
-                ? null
-                : cleanBlock({
-                    ...previous,
-                    text: previous.text + block.text,
-                    refs: [...(previous.refs ?? []), ...(block.refs ?? [])],
-                  });
-            const rest = blocks.filter((item) => item.id !== id && (merged || item.id !== previous.id));
-            const next = setBlocks(
-              merged ? rest.map((item) => (item.id === previous.id ? merged : item)) : rest,
-              "remove",
-              event,
-            );
-            if (next) audit({ action: "remove", actor, blockId: merged ? id : previous.id }, next);
-            const target = merged ? previous : blocks[index - 2];
-            if (target) focusBlock(event, target.id, merged ? previous.text.length : undefined);
-            return true;
-          }
-          if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
-            const actor = person("edit");
-            const to = index + (event.key === "ArrowUp" ? -1 : 1);
-            if (to < 0 || to >= blocks.length) return true;
-            const moved = [...blocks];
-            moved.splice(index, 1);
-            moved.splice(to, 0, block);
-            const next = setBlocks(moved, "move", event);
-            if (next) audit({ action: "move", actor, blockId: id }, next);
-            focusBlock(event, id, caret);
-            return true;
-          }
-          if (event.key === "ArrowUp" && collapsed && caret === 0 && index > 0) {
-            focusBlock(event, blocks[index - 1]!.id);
-            return true;
-          }
-          if (event.key === "ArrowDown" && collapsed && caret === block.text.length && index < blocks.length - 1) {
-            focusBlock(event, blocks[index + 1]!.id, 0);
-            return true;
-          }
-          return false;
-        }),
-      menuKey: (event: KeyboardEvent) =>
-        shown(() => {
-          const { menu, items } = context.store.get();
-          if (!menu || !items.length) return;
-          switch (event.key) {
-            case "ArrowDown":
-              moveOption(menu, menu.active + 1);
-              break;
-            case "ArrowUp":
-              moveOption(menu, menu.active - 1);
-              break;
-            case "Home":
-              moveOption(menu, 0);
-              break;
-            case "End":
-              moveOption(menu, items.length - 1);
-              break;
-            case "Enter":
-            case " ":
-              pickMenu(items[menu.active]!.id, event);
-              break;
-            case "Escape":
-              context.element("block", menu.blockId)?.focus();
-              closeMenu();
-              break;
-            default:
-              return;
-          }
-          event.preventDefault();
-        }),
-      menuLeft: (nextFocus: EventTarget | null) => {
-        const menu = context.store.get().menu;
-        if (menu && nextFocus !== context.element("block", menu.blockId)) {
-          // End the same edit session whether focus leaves the text area or its popup.
-          left(menu.blockId);
-        }
-      },
-      /** Person: pick an item from the open menu. */
-      pick: (id: string, event?: Event) => shown(() => pickMenu(String(id), event)),
-      /** Person: tick or untick a to-do. */
-      check: (id: string, event?: Event) =>
-        shown(() => {
-          writable();
-          const actor = person("edit");
-          const block = findBlock(doc(), id);
-          const next = setBlocks(replace({ ...block, checked: !block.checked }), "check", event);
-          if (next)
-            audit({ action: "check", actor, blockId: id, detail: block.checked ? "unchecked" : "checked" }, next);
-          return Boolean(next);
-        }),
-      /** Person: add an empty paragraph at the end, e.g. by clicking below the last block. */
-      append: (event?: Event) =>
-        shown(() => {
-          writable();
-          const last = doc().blocks.at(-1);
-          if (last && last.type === "paragraph" && last.text === "") {
-            focusBlock(event, last.id);
-            return last.id;
-          }
-          if (!last) {
-            const actor = person("edit");
-            const id = newBlockId(doc());
-            const next = setBlocks([{ id, type: "paragraph", text: "" }], "insert", event);
-            if (next) audit({ action: "insert", actor, blockId: id }, next);
-            return id;
-          }
-          const id = insertNew(last.id, { type: "paragraph", text: "" }, event);
-          focusBlock(event, id, 0);
-          return id;
-        }),
-    };
-  },
+  api: (context): DocumentEditorApi => documentEditorApi(context),
   slots: (slot) => ({
     root: slot({
       role: "group",

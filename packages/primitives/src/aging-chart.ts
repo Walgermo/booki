@@ -9,7 +9,7 @@ import {
   type OverdueParty,
 } from "@booki-aui/core/aging";
 import { BookiError } from "@booki-aui/core/msg";
-import { createChange, definePrimitive } from "@ui-sdk/core";
+import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { DEFAULT_SNAPSHOT_POINTS, sharePercent, wholeAbove } from "./chart-math.js";
 
 export type Details = { reason: string; source?: string; cancel?: () => void };
@@ -112,6 +112,66 @@ export function derive(options: Options, asOf: string, drill: string | null) {
   };
 }
 
+function agingChartState(options: Options) {
+  const asOf = options.asOf ?? options.defaultAsOf ?? "";
+  const drill = options.drill ?? options.defaultDrill ?? null;
+  return { asOf, drill, refusal: "", ...derive(options, asOf, drill) };
+}
+
+/** What `agingChart` keeps in its state: what its parts render and an agent reads. */
+export interface AgingChartState extends ReturnType<typeof agingChartState> {}
+
+function agingChartApi(context: PrimitiveContext<Options, AgingChartState, string>) {
+  const change = createChange(context);
+
+  context.onOptions((options) => {
+    const state = context.store.get();
+    const asOf = options.asOf === undefined ? state.asOf : options.asOf;
+    const drill = options.drill === undefined ? state.drill : options.drill;
+    context.store.set(derive(options, asOf, drill));
+  });
+
+  const refresh = () => {
+    const { asOf, drill } = context.store.get();
+    context.store.set({ refusal: "", ...derive(context.options(), asOf, drill) });
+  };
+  const shown = <T>(run: () => T): T => {
+    try {
+      return run();
+    } catch (error) {
+      context.store.set({ refusal: (error as Error).message });
+      throw error;
+    }
+  };
+
+  function drill(value: unknown, event?: Event) {
+    if (value === null || value === undefined || value === "") {
+      const ok = change("drill", null, { reason: "clear-drill", event });
+      if (ok) refresh();
+      return ok;
+    }
+    const id = String(value);
+    const { buckets, asOf, issues } = context.store.get();
+    if (asOf === "") throw new Error("The chart has no as-of date, so nothing is aged yet.");
+    if (issues.length > 0) throw new Error(issues[0]!);
+    if (!buckets.some((bucket) => bucket.id === id)) {
+      throw new BookiError("aging.no-bucket", { bucket: id, buckets: buckets.map((bucket) => bucket.id).join(", ") });
+    }
+    const ok = change("drill", id, { reason: "drill", event });
+    if (ok) refresh();
+    return ok;
+  }
+
+  return {
+    /** Agent: drill into one age bucket by id (`not-due`, `1-30`, `over-90`); null clears it. */
+    drill: (bucket: string | null) => drill(bucket),
+    drillByPerson: (bucket: string | null, event?: Event) => shown(() => drill(bucket, event)),
+  };
+}
+
+/** What `agingChart`'s api offers: its parts, a controller and, through `agent.actions`, an agent. */
+export interface AgingChartApi extends ReturnType<typeof agingChartApi> {}
+
 /**
  * Receivables or payables as stacked age buckets. The snapshot holds each
  * bucket's total and share, the overdue total and share, and the parties
@@ -144,62 +204,12 @@ export const agingChart = definePrimitive({
     "drilled",
     "issues",
   ],
-  state: (options: Options) => {
-    const asOf = options.asOf ?? options.defaultAsOf ?? "";
-    const drill = options.drill ?? options.defaultDrill ?? null;
-    return { asOf, drill, refusal: "", ...derive(options, asOf, drill) };
-  },
+  state: (options: Options): AgingChartState => agingChartState(options),
   sync: (options: Options) => ({
     ...(options.asOf === undefined ? {} : { asOf: options.asOf }),
     ...(options.drill === undefined ? {} : { drill: options.drill }),
   }),
-  api: (context) => {
-    const change = createChange(context);
-
-    context.onOptions((options) => {
-      const state = context.store.get();
-      const asOf = options.asOf === undefined ? state.asOf : options.asOf;
-      const drill = options.drill === undefined ? state.drill : options.drill;
-      context.store.set(derive(options, asOf, drill));
-    });
-
-    const refresh = () => {
-      const { asOf, drill } = context.store.get();
-      context.store.set({ refusal: "", ...derive(context.options(), asOf, drill) });
-    };
-    const shown = <T>(run: () => T): T => {
-      try {
-        return run();
-      } catch (error) {
-        context.store.set({ refusal: (error as Error).message });
-        throw error;
-      }
-    };
-
-    function drill(value: unknown, event?: Event) {
-      if (value === null || value === undefined || value === "") {
-        const ok = change("drill", null, { reason: "clear-drill", event });
-        if (ok) refresh();
-        return ok;
-      }
-      const id = String(value);
-      const { buckets, asOf, issues } = context.store.get();
-      if (asOf === "") throw new Error("The chart has no as-of date, so nothing is aged yet.");
-      if (issues.length > 0) throw new Error(issues[0]!);
-      if (!buckets.some((bucket) => bucket.id === id)) {
-        throw new BookiError("aging.no-bucket", { bucket: id, buckets: buckets.map((bucket) => bucket.id).join(", ") });
-      }
-      const ok = change("drill", id, { reason: "drill", event });
-      if (ok) refresh();
-      return ok;
-    }
-
-    return {
-      /** Agent: drill into one age bucket by id (`not-due`, `1-30`, `over-90`); null clears it. */
-      drill: (bucket: string | null) => drill(bucket),
-      drillByPerson: (bucket: string | null, event?: Event) => shown(() => drill(bucket, event)),
-    };
-  },
+  api: (context): AgingChartApi => agingChartApi(context),
   slots: (slot) => ({
     root: slot({
       role: "group",

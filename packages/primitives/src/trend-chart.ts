@@ -1,4 +1,4 @@
-import { createChange, definePrimitive } from "@ui-sdk/core";
+import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { BookiError } from "@booki-aui/core/msg";
 import {
   CHART_RANGES,
@@ -172,6 +172,103 @@ export function derive(options: Options, range: ChartRange, drill: string | null
 /** The range the chart opens on when none is given. */
 export const DEFAULT_RANGE: ChartRange = "12m";
 
+function trendChartState(options: Options) {
+  const asked = options.range ?? options.defaultRange;
+  const range: ChartRange = isChartRange(asked) ? asked : DEFAULT_RANGE;
+  const drill = options.drill ?? options.defaultDrill ?? null;
+  return { range, drill, refusal: "", ...derive(options, range, drill) };
+}
+
+/** What `trendChart` keeps in its state: what its parts render and an agent reads. */
+export interface TrendChartState extends ReturnType<typeof trendChartState> {}
+
+function trendChartApi(context: PrimitiveContext<Options, TrendChartState, string>) {
+  const change = createChange(context);
+
+  context.onOptions((options) => {
+    const state = context.store.get();
+    const range = isChartRange(options.range) ? options.range : state.range;
+    const drill = options.drill === undefined ? state.drill : options.drill;
+    context.store.set(derive(options, range, drill));
+  });
+
+  const refresh = () => {
+    const { range, drill } = context.store.get();
+    context.store.set({ refusal: "", ...derive(context.options(), range, drill) });
+  };
+  const shown = <T>(run: () => T): T => {
+    try {
+      return run();
+    } catch (error) {
+      context.store.set({ refusal: (error as Error).message });
+      throw error;
+    }
+  };
+
+  function setRange(value: unknown, event?: Event) {
+    if (!isChartRange(value)) {
+      throw new BookiError("chart.bad-range", { ranges: CHART_RANGES.join(", "), value: String(value) });
+    }
+    const ok = change("range", value, { reason: "set-range", event });
+    if (ok) {
+      refresh();
+      // A month that left the range is no longer drilled into.
+      const { drill, from, to } = context.store.get();
+      const inside =
+        drill !== null &&
+        from !== null &&
+        to !== null &&
+        monthIndex(drill) >= monthIndex(from) &&
+        monthIndex(drill) <= monthIndex(to);
+      if (drill !== null && !inside && change("drill", null, { reason: "set-range", event })) refresh();
+    }
+    return ok;
+  }
+
+  function drill(value: unknown, event?: Event) {
+    if (value === null || value === undefined || value === "") {
+      const ok = change("drill", null, { reason: "clear-drill", event });
+      if (ok) refresh();
+      return ok;
+    }
+    const period = String(value).trim();
+    if (!isPeriod(period)) throw new BookiError("chart.month-format", { value: period });
+    const state = context.store.get();
+    if (state.from === null || state.to === null) throw new Error("The chart has no points to drill into.");
+    const inRange = monthIndex(period) >= monthIndex(state.from) && monthIndex(period) <= monthIndex(state.to);
+    if (!inRange) {
+      const data = clean(context.options().series);
+      const known =
+        data.earliest !== null &&
+        monthIndex(period) >= monthIndex(data.earliest) &&
+        monthIndex(period) <= monthIndex(data.latest!);
+      const where = { period, range: state.range, from: state.from, to: state.to };
+      throw known
+        ? new BookiError("chart.month-outside-in-data", where)
+        : new BookiError("chart.month-outside-data", {
+            ...where,
+            earliest: String(data.earliest),
+            latest: String(data.latest),
+          });
+    }
+    const ok = change("drill", period, { reason: "drill", event });
+    if (ok) refresh();
+    return ok;
+  }
+
+  return {
+    /** Agent: show the last 6 or 12 months, the year to date or all of it. */
+    setRange: (range: ChartRange) => setRange(range),
+    setRangeByPerson: (range: ChartRange, event?: Event) => shown(() => setRange(range, event)),
+    /** Agent: drill into one month (YYYY-MM) in the range; null clears it. */
+    drill: (period: string | null) => drill(period),
+    drillByPerson: (period: string | null, event?: Event) => shown(() => drill(period, event)),
+  };
+}
+
+/** What `trendChart`'s api offers: its parts, a controller and, through `agent.actions`, an agent. */
+export interface TrendChartApi extends ReturnType<typeof trendChartApi> {}
+
 /**
  * Series over months. The snapshot holds the `range` with its `from` and
  * `to`, and per series the latest and previous values, the change and change
@@ -193,99 +290,12 @@ export const trendChart = definePrimitive({
     snapshotPoints: "number",
   },
   controlled: ["range", "from", "to", "periodCount", "currency", "series", "drill", "drilled", "issues"],
-  state: (options: Options) => {
-    const asked = options.range ?? options.defaultRange;
-    const range: ChartRange = isChartRange(asked) ? asked : DEFAULT_RANGE;
-    const drill = options.drill ?? options.defaultDrill ?? null;
-    return { range, drill, refusal: "", ...derive(options, range, drill) };
-  },
+  state: (options: Options): TrendChartState => trendChartState(options),
   sync: (options: Options) => ({
     ...(isChartRange(options.range) ? { range: options.range } : {}),
     ...(options.drill === undefined ? {} : { drill: options.drill }),
   }),
-  api: (context) => {
-    const change = createChange(context);
-
-    context.onOptions((options) => {
-      const state = context.store.get();
-      const range = isChartRange(options.range) ? options.range : state.range;
-      const drill = options.drill === undefined ? state.drill : options.drill;
-      context.store.set(derive(options, range, drill));
-    });
-
-    const refresh = () => {
-      const { range, drill } = context.store.get();
-      context.store.set({ refusal: "", ...derive(context.options(), range, drill) });
-    };
-    const shown = <T>(run: () => T): T => {
-      try {
-        return run();
-      } catch (error) {
-        context.store.set({ refusal: (error as Error).message });
-        throw error;
-      }
-    };
-
-    function setRange(value: unknown, event?: Event) {
-      if (!isChartRange(value)) {
-        throw new BookiError("chart.bad-range", { ranges: CHART_RANGES.join(", "), value: String(value) });
-      }
-      const ok = change("range", value, { reason: "set-range", event });
-      if (ok) {
-        refresh();
-        // A month that left the range is no longer drilled into.
-        const { drill, from, to } = context.store.get();
-        const inside =
-          drill !== null &&
-          from !== null &&
-          to !== null &&
-          monthIndex(drill) >= monthIndex(from) &&
-          monthIndex(drill) <= monthIndex(to);
-        if (drill !== null && !inside && change("drill", null, { reason: "set-range", event })) refresh();
-      }
-      return ok;
-    }
-
-    function drill(value: unknown, event?: Event) {
-      if (value === null || value === undefined || value === "") {
-        const ok = change("drill", null, { reason: "clear-drill", event });
-        if (ok) refresh();
-        return ok;
-      }
-      const period = String(value).trim();
-      if (!isPeriod(period)) throw new BookiError("chart.month-format", { value: period });
-      const state = context.store.get();
-      if (state.from === null || state.to === null) throw new Error("The chart has no points to drill into.");
-      const inRange = monthIndex(period) >= monthIndex(state.from) && monthIndex(period) <= monthIndex(state.to);
-      if (!inRange) {
-        const data = clean(context.options().series);
-        const known =
-          data.earliest !== null &&
-          monthIndex(period) >= monthIndex(data.earliest) &&
-          monthIndex(period) <= monthIndex(data.latest!);
-        const where = { period, range: state.range, from: state.from, to: state.to };
-        throw known
-          ? new BookiError("chart.month-outside-in-data", where)
-          : new BookiError("chart.month-outside-data", {
-              ...where,
-              earliest: String(data.earliest),
-              latest: String(data.latest),
-            });
-      }
-      const ok = change("drill", period, { reason: "drill", event });
-      if (ok) refresh();
-      return ok;
-    }
-
-    return {
-      /** Agent: show the last 6 or 12 months, the year to date or all of it. */
-      setRange: (range: ChartRange) => setRange(range),
-      setRangeByPerson: (range: ChartRange, event?: Event) => shown(() => setRange(range, event)),
-      /** Agent: drill into one month (YYYY-MM) in the range; null clears it. */
-      drill: (period: string | null) => drill(period),
-      drillByPerson: (period: string | null, event?: Event) => shown(() => drill(period, event)),
-    };
-  },
+  api: (context): TrendChartApi => trendChartApi(context),
   slots: (slot) => ({
     root: slot({
       role: "group",
