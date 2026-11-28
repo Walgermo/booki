@@ -278,7 +278,9 @@ function westernDigits(text: string): string {
 
 function localeDecimalSeparator(locale: string): string {
   try {
-    const value = new Intl.NumberFormat(locale).formatToParts(1.1).find((part) => part.type === "decimal")?.value;
+    const value = numberFormat(locale)
+      .formatToParts(1.1)
+      .find((part) => part.type === "decimal")?.value;
     return value ? westernDigits(value) : ".";
   } catch {
     return ".";
@@ -290,7 +292,7 @@ function currencyMarks(locale: string, currency: string): string[] {
   for (const currencyDisplay of ["symbol", "narrowSymbol"] as const) {
     for (const loc of [locale, "en-US"]) {
       try {
-        const symbol = new Intl.NumberFormat(loc, {
+        const symbol = numberFormat(loc, {
           style: "currency",
           currency,
           currencyDisplay,
@@ -342,7 +344,7 @@ function isGrouped(text: string, group: string, indian = false): boolean {
 /** Whether the locale groups digits in twos above the thousands (en-IN: 12,34,567). */
 function groupsIndian(locale: string): boolean {
   try {
-    return /\d{2}\D\d{2}\D\d{3}/.test(new Intl.NumberFormat(locale).format(1234567));
+    return /\d{2}\D\d{2}\D\d{3}/.test(numberFormat(locale).format(1234567));
   } catch {
     return false;
   }
