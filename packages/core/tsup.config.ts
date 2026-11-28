@@ -48,6 +48,7 @@ export default defineConfig({
     "src/msg-agent-input.ts",
     "src/msg-agent-status.ts",
     "src/table.ts",
+    "src/intl.ts",
   ],
   format: ["esm"],
   dts: true,
