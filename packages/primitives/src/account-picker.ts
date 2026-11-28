@@ -1,5 +1,5 @@
 import type { AccountOption } from "@booki-aui/core/voucher";
-import { createChange, definePrimitive } from "@ui-sdk/core";
+import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { asEvent } from "./fields.js";
 import { isLocked, lockOptions, lockState, restoreSelect, selectLockAttrs } from "./lock.js";
 import { itemsHint, refuseUnknown, shownItems } from "./offered.js";
@@ -69,6 +69,51 @@ export function pickInitial(
   return wanted ? resolveAccount(accounts, wanted) : undefined;
 }
 
+function accountPickerApi(context: PrimitiveContext<AccountPickerOptions, AccountPickerState, string>) {
+  const change = createChange(context);
+
+  function apply(account: AccountOption, reason: string, event?: Event) {
+    const ok = change("value", account.number, { reason, event });
+    if (!ok) return false;
+    context.store.set({ name: account.name });
+    return true;
+  }
+
+  // A person searches the chart of accounts and picks from the filtered list.
+  const picker = createPicker(context, {
+    search: true,
+    commit: (key, why) => {
+      const account = resolveAccount(context.store.get().accounts, key);
+      return account ? apply(account, why.reason, why.event) : false;
+    },
+    text: (state) => toItems(state.accounts.filter((a) => a.number === state.value))[0]?.label ?? "",
+  });
+
+  const methods = {
+    picker,
+    setAccount: (raw: string, event?: unknown) => {
+      const { accounts } = context.store.get();
+      const selected = resolveAccount(accounts, String(raw));
+      if (!selected) refuseUnknown("select.unknown-account", toItems(accounts), raw);
+      return apply(selected, "set-account", asEvent(event));
+    },
+    /** Same as setAccount, and "" empties it: history and staging restore `value` through set<Key>. */
+    setValue: (raw: string, event?: unknown): boolean =>
+      raw === "" ? methods.clear() : methods.setAccount(raw, event),
+    /** No account: never another one. */
+    clear: (): boolean => {
+      const ok = change("value", "", { reason: "clear" });
+      if (ok) context.store.set({ name: "" });
+      return ok;
+    },
+    allItems: () => toItems(context.store.get().accounts),
+  };
+  return methods;
+}
+
+/** What `accountPicker`'s api offers: its parts, a controller and, through `agent.actions`, an agent. */
+export interface AccountPickerApi extends ReturnType<typeof accountPickerApi> {}
+
 /**
  * Closed chart-of-accounts picker. Agents call setAccount; unknown codes refused.
  */
@@ -118,47 +163,7 @@ export const accountPicker = definePrimitive({
     }
     return partial;
   },
-  api: (context) => {
-    const change = createChange(context);
-
-    function apply(account: AccountOption, reason: string, event?: Event) {
-      const ok = change("value", account.number, { reason, event });
-      if (!ok) return false;
-      context.store.set({ name: account.name });
-      return true;
-    }
-
-    // A person searches the chart of accounts and picks from the filtered list.
-    const picker = createPicker(context, {
-      search: true,
-      commit: (key, why) => {
-        const account = resolveAccount(context.store.get().accounts, key);
-        return account ? apply(account, why.reason, why.event) : false;
-      },
-      text: (state) => toItems(state.accounts.filter((a) => a.number === state.value))[0]?.label ?? "",
-    });
-
-    const methods = {
-      picker,
-      setAccount: (raw: string, event?: unknown) => {
-        const { accounts } = context.store.get();
-        const selected = resolveAccount(accounts, String(raw));
-        if (!selected) refuseUnknown("select.unknown-account", toItems(accounts), raw);
-        return apply(selected, "set-account", asEvent(event));
-      },
-      /** Same as setAccount, and "" empties it: history and staging restore `value` through set<Key>. */
-      setValue: (raw: string, event?: unknown): boolean =>
-        raw === "" ? methods.clear() : methods.setAccount(raw, event),
-      /** No account: never another one. */
-      clear: (): boolean => {
-        const ok = change("value", "", { reason: "clear" });
-        if (ok) context.store.set({ name: "" });
-        return ok;
-      },
-      allItems: () => toItems(context.store.get().accounts),
-    };
-    return methods;
-  },
+  api: (context): AccountPickerApi => accountPickerApi(context),
   slots: (slot) => ({
     root: slot({
       attrs: (state) => ({

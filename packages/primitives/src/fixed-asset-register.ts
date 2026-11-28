@@ -17,7 +17,7 @@ import {
 import { BookiError } from "@booki-aui/core/msg";
 import { parseToMinor } from "@booki-aui/core/money";
 import { periodBounds } from "@booki-aui/core/period";
-import { createChange, definePrimitive, dispatch } from "@ui-sdk/core";
+import { createChange, definePrimitive, dispatch, type PrimitiveContext } from "@ui-sdk/core";
 import { refuseDenied } from "./access.js";
 
 export type Details = { reason: string; source?: string; cancel?: () => void };
@@ -120,6 +120,198 @@ export function derive(core: Core, options: Options) {
   return { rows, schedule, runnable };
 }
 
+function fixedAssetRegisterState(options: Options) {
+  const core: Core = {
+    assets: options.assets ?? options.defaultAssets ?? [],
+    period: options.period ?? options.defaultPeriod ?? thisMonth(),
+    runs: options.runs ?? options.defaultRuns ?? [],
+    openAssetId: "",
+  };
+  return {
+    ...core,
+    proposal: null as DepreciationRun | null,
+    lastDisposal: null as Disposal | null,
+    refusal: "",
+    drafts: {} as Record<string, string>,
+    ...derive(core, options),
+  };
+}
+
+/** What `fixedAssetRegister` keeps in its state: what its parts render and an agent reads. */
+export interface FixedAssetRegisterState extends ReturnType<typeof fixedAssetRegisterState> {}
+
+function fixedAssetRegisterApi(context: PrimitiveContext<Options, FixedAssetRegisterState, string>) {
+  const change = createChange(context);
+  /** Recompute the figures from what is in the store, or from `over` when a change was just made. */
+  const refresh = (over: Partial<Core> = {}) => {
+    const options = context.options();
+    const state = context.store.get();
+    const core: Core = {
+      assets: over.assets ?? options.assets ?? state.assets,
+      period: over.period ?? options.period ?? state.period,
+      runs: over.runs ?? options.runs ?? state.runs,
+      openAssetId: over.openAssetId ?? state.openAssetId,
+    };
+    const next = derive(core, options);
+    if (
+      JSON.stringify([state.rows, state.schedule, state.runnable]) !==
+      JSON.stringify([next.rows, next.schedule, next.runnable])
+    ) {
+      context.store.set(next);
+    }
+  };
+  context.onOptions(() => refresh());
+  const shown = <T>(run: () => T): T => {
+    try {
+      const result = run();
+      if (context.store.get().refusal !== "") context.store.set({ refusal: "" });
+      return result;
+    } catch (error) {
+      context.store.set({ refusal: (error as Error).message });
+      throw error;
+    }
+  };
+  /** A person's button their role does not allow is refused before it runs. */
+  const gated = <T>(method: string, run: () => T): T =>
+    shown(() => {
+      refuseDenied(context.options(), method);
+      return run();
+    });
+  const asset = (assetId: string) => {
+    const { assets } = context.store.get();
+    const found = assets.find((item) => item.id === String(assetId));
+    if (!found) {
+      throw new BookiError("assets.no-asset", {
+        id: String(assetId),
+        ids: assets.map((item) => item.id).join(", ") || "none",
+      });
+    }
+    return found;
+  };
+  const build = (periodCode?: string) => {
+    const state = context.store.get();
+    const code = periodCode === undefined || periodCode === null ? state.period : String(periodCode);
+    return assertRunnable(state.assets, code, runOptions(context.options(), state.runs));
+  };
+
+  function setPeriod(periodCode: string, event?: Event) {
+    const code = String(periodCode ?? "").trim();
+    periodMonths(code);
+    const ok = change("period", code, { reason: "set-period", event });
+    if (ok) refresh({ period: code });
+    return ok;
+  }
+  function open(assetId: string, event?: Event) {
+    const found = asset(assetId);
+    const ok = change("openAssetId", found.id, { reason: "open-asset", event });
+    if (ok) {
+      context.store.set({ lastDisposal: null, drafts: {} });
+      refresh({ openAssetId: found.id });
+    }
+    return ok;
+  }
+  function back(event?: Event) {
+    const ok = change("openAssetId", "", { reason: "back", event });
+    if (ok) refresh({ openAssetId: "" });
+    return ok;
+  }
+  function propose(periodCode?: string, event?: Event) {
+    return change("proposal", build(periodCode), { reason: "propose-run", event });
+  }
+  function dispose(assetId: string, date: string, proceedsMinor: number, event?: Event) {
+    const disposal = disposeAsset(asset(assetId), date, proceedsMinor);
+    if (dispatch(context, "onDispose", disposal, { reason: "dispose-asset", event })) return false;
+    const next = context.store.get().assets.map((item) => (item.id === disposal.asset.id ? disposal.asset : item));
+    const ok = change("assets", next, { reason: "dispose-asset", event });
+    if (ok) {
+      // A proposed run was worked out with the asset still on the books.
+      context.store.set({ lastDisposal: disposal, proposal: null, drafts: {} });
+      refresh({ assets: next });
+    }
+    return ok;
+  }
+
+  return {
+    /** Agent: show the register as of a month (`2026-03`) or a year (`2026`). */
+    setPeriod: (periodCode: string) => setPeriod(periodCode),
+    /** Agent: show one asset's schedule. */
+    openAsset: (assetId: string) => open(assetId),
+    /** Agent: return to the register. */
+    back: () => back(),
+    /**
+     * Agent: work out the depreciation for a period (the shown one when left out)
+     * and put the voucher lines on screen for a person. Changes no asset and posts nothing.
+     */
+    proposeRun: (periodCode?: string) => propose(periodCode),
+    /** Agent: throws when the period was already run or nothing can be depreciated in it. */
+    assertRunnable: (periodCode?: string) => {
+      const run = build(periodCode);
+      return { period: run.period, totalMinor: run.totalMinor, assets: run.entries.length, skipped: run.skipped };
+    },
+    // Everything below is for a person using the composed register. It is not
+    // in `agent.actions`, so the bridge refuses a step that names it.
+    setPeriodByPerson: (periodCode: string, event?: Event) => shown(() => setPeriod(periodCode, event)),
+    openByPerson: (assetId: string, event?: Event) => shown(() => open(assetId, event)),
+    backByPerson: (event?: Event) => shown(() => back(event)),
+    proposeByPerson: (event?: Event) => shown(() => propose(undefined, event)),
+    /** Person only. Drop the proposed run. */
+    discardRun: (event?: Event) => shown(() => change("proposal", null, { reason: "discard-run", event })),
+    /**
+     * Person only. Hands the proposed lines to `onRun` and records the period
+     * as run, so it cannot be depreciated again.
+     */
+    confirmRun: (event?: Event) =>
+      gated("confirmRun", () => {
+        const { proposal, runs } = context.store.get();
+        if (!proposal) throw new Error("There is no proposed run to confirm. Propose a run first.");
+        // The assets or the runs may have changed since it was proposed.
+        const now = build(proposal.period);
+        if (JSON.stringify(now.lines) !== JSON.stringify(proposal.lines)) {
+          throw new Error(
+            `The assets have changed since the run for ${proposal.period} was proposed. Propose it again.`,
+          );
+        }
+        if (dispatch(context, "onRun", proposal, { reason: "confirm-run", event })) return false;
+        const next = [...runs, proposal.period];
+        const ok = change("runs", next, { reason: "depreciation-run", event });
+        if (ok) {
+          context.store.set({ proposal: null });
+          refresh({ runs: next });
+        }
+        return ok;
+      }),
+    /** Person only. Sold, scrapped or lost: computes the gain or loss against the carrying amount. */
+    dispose: (assetId: string, date: string, proceedsMinor: number, event?: Event) =>
+      gated("dispose", () => dispose(assetId, date, proceedsMinor, event)),
+    /** Hold what a person types: "period", "date" or "proceeds". */
+    setDraft: (cell: string, text: string) => {
+      context.store.set({ drafts: { ...context.store.get().drafts, [cell]: text } });
+    },
+    /** Commit the typed period. Refused text is dropped and the field shows the period again. */
+    commitPeriod: (event?: Event) => {
+      const { drafts } = context.store.get();
+      if (!("period" in drafts)) return false;
+      const { period: text = "", ...rest } = drafts;
+      context.store.set({ drafts: rest });
+      return shown(() => setPeriod(text, event));
+    },
+    /** Dispose of the open asset with the typed date and proceeds. */
+    disposeTyped: (event?: Event) =>
+      gated("disposeTyped", () => {
+        const { drafts, openAssetId } = context.store.get();
+        const { currency, locale } = context.options();
+        const text = (drafts.proceeds ?? "").trim();
+        const proceeds =
+          text === "" ? 0 : parseToMinor(text, (currency ?? "USD") as Parameters<typeof parseToMinor>[1], { locale });
+        if (proceeds === null) throw new Error(`"${text}" is not an amount.`);
+        return dispose(openAssetId, (drafts.date ?? "").trim(), proceeds, event);
+      }),
+  };
+}
+
+/** What `fixedAssetRegister`'s api offers: its parts, a controller and, through `agent.actions`, an agent. */
+export interface FixedAssetRegisterApi extends ReturnType<typeof fixedAssetRegisterApi> {}
+
 /**
  * The register of fixed assets as of a period: cost, accumulated depreciation
  * and carrying amount, with each asset's schedule behind it. An agent may move
@@ -148,195 +340,13 @@ export const fixedAssetRegister = definePrimitive({
     onDispose: "callback",
   },
   controlled: ["period", "openAssetId", "rows", "schedule", "proposal", "runs", "runnable"],
-  state: (options: Options) => {
-    const core: Core = {
-      assets: options.assets ?? options.defaultAssets ?? [],
-      period: options.period ?? options.defaultPeriod ?? thisMonth(),
-      runs: options.runs ?? options.defaultRuns ?? [],
-      openAssetId: "",
-    };
-    return {
-      ...core,
-      proposal: null as DepreciationRun | null,
-      lastDisposal: null as Disposal | null,
-      refusal: "",
-      drafts: {} as Record<string, string>,
-      ...derive(core, options),
-    };
-  },
+  state: (options: Options): FixedAssetRegisterState => fixedAssetRegisterState(options),
   sync: (options: Options) => ({
     ...(options.assets === undefined ? {} : { assets: options.assets }),
     ...(options.period === undefined ? {} : { period: options.period }),
     ...(options.runs === undefined ? {} : { runs: options.runs }),
   }),
-  api: (context) => {
-    const change = createChange(context);
-    /** Recompute the figures from what is in the store, or from `over` when a change was just made. */
-    const refresh = (over: Partial<Core> = {}) => {
-      const options = context.options();
-      const state = context.store.get();
-      const core: Core = {
-        assets: over.assets ?? options.assets ?? state.assets,
-        period: over.period ?? options.period ?? state.period,
-        runs: over.runs ?? options.runs ?? state.runs,
-        openAssetId: over.openAssetId ?? state.openAssetId,
-      };
-      const next = derive(core, options);
-      if (
-        JSON.stringify([state.rows, state.schedule, state.runnable]) !==
-        JSON.stringify([next.rows, next.schedule, next.runnable])
-      ) {
-        context.store.set(next);
-      }
-    };
-    context.onOptions(() => refresh());
-    const shown = <T>(run: () => T): T => {
-      try {
-        const result = run();
-        if (context.store.get().refusal !== "") context.store.set({ refusal: "" });
-        return result;
-      } catch (error) {
-        context.store.set({ refusal: (error as Error).message });
-        throw error;
-      }
-    };
-    /** A person's button their role does not allow is refused before it runs. */
-    const gated = <T>(method: string, run: () => T): T =>
-      shown(() => {
-        refuseDenied(context.options(), method);
-        return run();
-      });
-    const asset = (assetId: string) => {
-      const { assets } = context.store.get();
-      const found = assets.find((item) => item.id === String(assetId));
-      if (!found) {
-        throw new BookiError("assets.no-asset", {
-          id: String(assetId),
-          ids: assets.map((item) => item.id).join(", ") || "none",
-        });
-      }
-      return found;
-    };
-    const build = (periodCode?: string) => {
-      const state = context.store.get();
-      const code = periodCode === undefined || periodCode === null ? state.period : String(periodCode);
-      return assertRunnable(state.assets, code, runOptions(context.options(), state.runs));
-    };
-
-    function setPeriod(periodCode: string, event?: Event) {
-      const code = String(periodCode ?? "").trim();
-      periodMonths(code);
-      const ok = change("period", code, { reason: "set-period", event });
-      if (ok) refresh({ period: code });
-      return ok;
-    }
-    function open(assetId: string, event?: Event) {
-      const found = asset(assetId);
-      const ok = change("openAssetId", found.id, { reason: "open-asset", event });
-      if (ok) {
-        context.store.set({ lastDisposal: null, drafts: {} });
-        refresh({ openAssetId: found.id });
-      }
-      return ok;
-    }
-    function back(event?: Event) {
-      const ok = change("openAssetId", "", { reason: "back", event });
-      if (ok) refresh({ openAssetId: "" });
-      return ok;
-    }
-    function propose(periodCode?: string, event?: Event) {
-      return change("proposal", build(periodCode), { reason: "propose-run", event });
-    }
-    function dispose(assetId: string, date: string, proceedsMinor: number, event?: Event) {
-      const disposal = disposeAsset(asset(assetId), date, proceedsMinor);
-      if (dispatch(context, "onDispose", disposal, { reason: "dispose-asset", event })) return false;
-      const next = context.store.get().assets.map((item) => (item.id === disposal.asset.id ? disposal.asset : item));
-      const ok = change("assets", next, { reason: "dispose-asset", event });
-      if (ok) {
-        // A proposed run was worked out with the asset still on the books.
-        context.store.set({ lastDisposal: disposal, proposal: null, drafts: {} });
-        refresh({ assets: next });
-      }
-      return ok;
-    }
-
-    return {
-      /** Agent: show the register as of a month (`2026-03`) or a year (`2026`). */
-      setPeriod: (periodCode: string) => setPeriod(periodCode),
-      /** Agent: show one asset's schedule. */
-      openAsset: (assetId: string) => open(assetId),
-      /** Agent: return to the register. */
-      back: () => back(),
-      /**
-       * Agent: work out the depreciation for a period (the shown one when left out)
-       * and put the voucher lines on screen for a person. Changes no asset and posts nothing.
-       */
-      proposeRun: (periodCode?: string) => propose(periodCode),
-      /** Agent: throws when the period was already run or nothing can be depreciated in it. */
-      assertRunnable: (periodCode?: string) => {
-        const run = build(periodCode);
-        return { period: run.period, totalMinor: run.totalMinor, assets: run.entries.length, skipped: run.skipped };
-      },
-      // Everything below is for a person using the composed register. It is not
-      // in `agent.actions`, so the bridge refuses a step that names it.
-      setPeriodByPerson: (periodCode: string, event?: Event) => shown(() => setPeriod(periodCode, event)),
-      openByPerson: (assetId: string, event?: Event) => shown(() => open(assetId, event)),
-      backByPerson: (event?: Event) => shown(() => back(event)),
-      proposeByPerson: (event?: Event) => shown(() => propose(undefined, event)),
-      /** Person only. Drop the proposed run. */
-      discardRun: (event?: Event) => shown(() => change("proposal", null, { reason: "discard-run", event })),
-      /**
-       * Person only. Hands the proposed lines to `onRun` and records the period
-       * as run, so it cannot be depreciated again.
-       */
-      confirmRun: (event?: Event) =>
-        gated("confirmRun", () => {
-          const { proposal, runs } = context.store.get();
-          if (!proposal) throw new Error("There is no proposed run to confirm. Propose a run first.");
-          // The assets or the runs may have changed since it was proposed.
-          const now = build(proposal.period);
-          if (JSON.stringify(now.lines) !== JSON.stringify(proposal.lines)) {
-            throw new Error(
-              `The assets have changed since the run for ${proposal.period} was proposed. Propose it again.`,
-            );
-          }
-          if (dispatch(context, "onRun", proposal, { reason: "confirm-run", event })) return false;
-          const next = [...runs, proposal.period];
-          const ok = change("runs", next, { reason: "depreciation-run", event });
-          if (ok) {
-            context.store.set({ proposal: null });
-            refresh({ runs: next });
-          }
-          return ok;
-        }),
-      /** Person only. Sold, scrapped or lost: computes the gain or loss against the carrying amount. */
-      dispose: (assetId: string, date: string, proceedsMinor: number, event?: Event) =>
-        gated("dispose", () => dispose(assetId, date, proceedsMinor, event)),
-      /** Hold what a person types: "period", "date" or "proceeds". */
-      setDraft: (cell: string, text: string) => {
-        context.store.set({ drafts: { ...context.store.get().drafts, [cell]: text } });
-      },
-      /** Commit the typed period. Refused text is dropped and the field shows the period again. */
-      commitPeriod: (event?: Event) => {
-        const { drafts } = context.store.get();
-        if (!("period" in drafts)) return false;
-        const { period: text = "", ...rest } = drafts;
-        context.store.set({ drafts: rest });
-        return shown(() => setPeriod(text, event));
-      },
-      /** Dispose of the open asset with the typed date and proceeds. */
-      disposeTyped: (event?: Event) =>
-        gated("disposeTyped", () => {
-          const { drafts, openAssetId } = context.store.get();
-          const { currency, locale } = context.options();
-          const text = (drafts.proceeds ?? "").trim();
-          const proceeds =
-            text === "" ? 0 : parseToMinor(text, (currency ?? "USD") as Parameters<typeof parseToMinor>[1], { locale });
-          if (proceeds === null) throw new Error(`"${text}" is not an amount.`);
-          return dispose(openAssetId, (drafts.date ?? "").trim(), proceeds, event);
-        }),
-    };
-  },
+  api: (context): FixedAssetRegisterApi => fixedAssetRegisterApi(context),
   slots: (slot) => ({
     root: slot({
       role: "group",

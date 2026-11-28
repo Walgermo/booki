@@ -1,4 +1,4 @@
-import { createChange, definePrimitive } from "@ui-sdk/core";
+import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { asEvent } from "./fields.js";
 import { isLocked, lockOptions, lockState, restoreSelect, selectLockAttrs } from "./lock.js";
 import { itemsHint, refuseUnknown, shownItems } from "./offered.js";
@@ -42,6 +42,40 @@ export function toItems(currencies: readonly string[]): AgentItem[] {
   return currencies.map((code) => ({ value: code, label: code }));
 }
 
+function currencySelectApi(context: PrimitiveContext<CurrencySelectOptions, CurrencySelectState, string>) {
+  const change = createChange(context);
+
+  const picker = createPicker(context, {
+    commit: (key, why) => {
+      if (!context.store.get().currencies.includes(key)) return false;
+      return change("value", key, { reason: why.reason, event: why.event });
+    },
+    text: (state) => state.value,
+  });
+
+  const methods = {
+    picker,
+    setCurrency: (raw: string, event?: unknown) => {
+      const code = String(raw).trim().toUpperCase();
+      const { currencies } = context.store.get();
+      if (!currencies.includes(code)) refuseUnknown("select.unknown-currency", toItems(currencies), raw);
+      return change("value", code, { reason: "set-currency", event: asEvent(event) });
+    },
+    /** Same as setCurrency: history and staging restore `value` through set<Key>. */
+    setValue: (raw: string, event?: unknown): boolean => methods.setCurrency(raw, event),
+    clear: () => {
+      const { currencies } = context.store.get();
+      const first = currencies[0] ?? "NOK";
+      return change("value", first, { reason: "clear" });
+    },
+    allItems: () => toItems(context.store.get().currencies),
+  };
+  return methods;
+}
+
+/** What `currencySelect`'s api offers: its parts, a controller and, through `agent.actions`, an agent. */
+export interface CurrencySelectApi extends ReturnType<typeof currencySelectApi> {}
+
 /**
  * Closed currency picker (NOK/USD MVP). Agents call setCurrency.
  */
@@ -80,36 +114,7 @@ export const currencySelect = definePrimitive({
     if (options.value !== undefined) partial.value = options.value;
     return partial;
   },
-  api: (context) => {
-    const change = createChange(context);
-
-    const picker = createPicker(context, {
-      commit: (key, why) => {
-        if (!context.store.get().currencies.includes(key)) return false;
-        return change("value", key, { reason: why.reason, event: why.event });
-      },
-      text: (state) => state.value,
-    });
-
-    const methods = {
-      picker,
-      setCurrency: (raw: string, event?: unknown) => {
-        const code = String(raw).trim().toUpperCase();
-        const { currencies } = context.store.get();
-        if (!currencies.includes(code)) refuseUnknown("select.unknown-currency", toItems(currencies), raw);
-        return change("value", code, { reason: "set-currency", event: asEvent(event) });
-      },
-      /** Same as setCurrency: history and staging restore `value` through set<Key>. */
-      setValue: (raw: string, event?: unknown): boolean => methods.setCurrency(raw, event),
-      clear: () => {
-        const { currencies } = context.store.get();
-        const first = currencies[0] ?? "NOK";
-        return change("value", first, { reason: "clear" });
-      },
-      allItems: () => toItems(context.store.get().currencies),
-    };
-    return methods;
-  },
+  api: (context): CurrencySelectApi => currencySelectApi(context),
   slots: (slot) => ({
     root: slot({
       attrs: (state) => ({

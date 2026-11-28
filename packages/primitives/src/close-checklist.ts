@@ -6,7 +6,7 @@ import {
   summarizeClose,
   type CloseTask,
 } from "@booki-aui/core/close";
-import { createChange, definePrimitive } from "@ui-sdk/core";
+import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { refuseDenied } from "./access.js";
 import { personOnly } from "./person-only.js";
 
@@ -31,6 +31,61 @@ export function derive(tasks: CloseTask[]) {
   };
 }
 
+function closeChecklistState(options: Options) {
+  const tasks = options.tasks ?? options.defaultTasks ?? [];
+  return { tasks, refusal: "", ...derive(tasks) };
+}
+
+/** What `closeChecklist` keeps in its state: what its parts render and an agent reads. */
+export interface CloseChecklistState extends ReturnType<typeof closeChecklistState> {}
+
+function closeChecklistApi(context: PrimitiveContext<Options, CloseChecklistState, string>) {
+  const change = createChange(context);
+  const commit = (next: CloseTask[], reason: string, event?: Event) => {
+    const ok = change("tasks", next, { reason, event });
+    if (ok) context.store.set({ refusal: "", ...derive(next) });
+    return ok;
+  };
+  const person = () => {
+    const actor = String(context.options().actor ?? "").trim();
+    if (actor === "") throw new Error("Nobody is signed in. Pass `actor` with the person's id.");
+    return actor;
+  };
+  const shown = <T>(run: () => T): T => {
+    try {
+      return run();
+    } catch (error) {
+      context.store.set({ refusal: (error as Error).message });
+      throw error;
+    }
+  };
+  return {
+    /** Agent: mark a task done. Recorded as the agent's work. */
+    completeTask: (id: string) =>
+      commit(
+        completeCloseTask(context.store.get().tasks, String(id), context.options().agentActor ?? "agent"),
+        "complete-task",
+      ),
+    /** Person only. */
+    completeByPerson: (id: string, event?: Event) =>
+      shown(() => commit(completeCloseTask(context.store.get().tasks, id, person()), "complete-task", event)),
+    /** Person only. The person who did the task cannot sign it off. */
+    signOff: (id: string, event?: Event) =>
+      shown(() => {
+        refuseDenied(context.options(), "signOff");
+        return commit(signOffCloseTask(context.store.get().tasks, id, person()), "sign-off", event);
+      }),
+    /** Person only. */
+    reopen: (id: string, event?: Event) =>
+      shown(() => commit(reopenCloseTask(context.store.get().tasks, id), "reopen-task", event)),
+    /** Agent: throws while a task is open or a sign-off is missing. */
+    assertReadyToClose: () => assertReadyToClose(context.store.get().tasks),
+  };
+}
+
+/** What `closeChecklist`'s api offers: its parts, a controller and, through `agent.actions`, an agent. */
+export interface CloseChecklistApi extends ReturnType<typeof closeChecklistApi> {}
+
 /**
  * A period-close checklist an agent can work through. It may mark a task done
  * once the tasks before it are done, and ask `assertReadyToClose`. Its work is
@@ -48,54 +103,9 @@ export const closeChecklist = definePrimitive({
     onTasksChange: "callback",
   },
   controlled: ["tasks", "ready", "awaitingSignOff", "readyToClose"],
-  state: (options: Options) => {
-    const tasks = options.tasks ?? options.defaultTasks ?? [];
-    return { tasks, refusal: "", ...derive(tasks) };
-  },
+  state: (options: Options): CloseChecklistState => closeChecklistState(options),
   sync: (options: Options) => (options.tasks === undefined ? {} : { tasks: options.tasks, ...derive(options.tasks) }),
-  api: (context) => {
-    const change = createChange(context);
-    const commit = (next: CloseTask[], reason: string, event?: Event) => {
-      const ok = change("tasks", next, { reason, event });
-      if (ok) context.store.set({ refusal: "", ...derive(next) });
-      return ok;
-    };
-    const person = () => {
-      const actor = String(context.options().actor ?? "").trim();
-      if (actor === "") throw new Error("Nobody is signed in. Pass `actor` with the person's id.");
-      return actor;
-    };
-    const shown = <T>(run: () => T): T => {
-      try {
-        return run();
-      } catch (error) {
-        context.store.set({ refusal: (error as Error).message });
-        throw error;
-      }
-    };
-    return {
-      /** Agent: mark a task done. Recorded as the agent's work. */
-      completeTask: (id: string) =>
-        commit(
-          completeCloseTask(context.store.get().tasks, String(id), context.options().agentActor ?? "agent"),
-          "complete-task",
-        ),
-      /** Person only. */
-      completeByPerson: (id: string, event?: Event) =>
-        shown(() => commit(completeCloseTask(context.store.get().tasks, id, person()), "complete-task", event)),
-      /** Person only. The person who did the task cannot sign it off. */
-      signOff: (id: string, event?: Event) =>
-        shown(() => {
-          refuseDenied(context.options(), "signOff");
-          return commit(signOffCloseTask(context.store.get().tasks, id, person()), "sign-off", event);
-        }),
-      /** Person only. */
-      reopen: (id: string, event?: Event) =>
-        shown(() => commit(reopenCloseTask(context.store.get().tasks, id), "reopen-task", event)),
-      /** Agent: throws while a task is open or a sign-off is missing. */
-      assertReadyToClose: () => assertReadyToClose(context.store.get().tasks),
-    };
-  },
+  api: (context): CloseChecklistApi => closeChecklistApi(context),
   slots: (slot) => ({
     root: slot({
       role: "group",

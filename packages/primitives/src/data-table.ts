@@ -7,7 +7,7 @@ import {
   type TableColumn,
   type TableQuery,
 } from "@booki-aui/core/table";
-import { createChange, definePrimitive } from "@ui-sdk/core";
+import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { QUERY_FORMAT } from "./fields.js";
 
 /** Ids as the agent sends them: a list of strings or numbers, nothing else. */
@@ -89,6 +89,170 @@ export function derive(options: Options, query: TableQuery) {
   };
 }
 
+function dataTableState(options: Options) {
+  const query = initialQuery(options);
+  return {
+    query,
+    selected: options.selected ?? options.defaultSelected ?? [],
+    loading: Boolean(options.loading),
+    loadError: options.loadError ?? "",
+    refusal: "",
+    // Read before the first try: what setSort and setFilter take, and that pages count from 1.
+    queryFormat: QUERY_FORMAT,
+    ...derive(options, query),
+  };
+}
+
+/** What `dataTable` keeps in its state: what its parts render and an agent reads. */
+export interface DataTableState extends ReturnType<typeof dataTableState> {}
+
+function dataTableApi(context: PrimitiveContext<Options, DataTableState, string>) {
+  const change = createChange(context);
+  const columns = () => context.options().columns ?? [];
+  const key = () => context.options().rowKey ?? "id";
+
+  context.onOptions((options) => {
+    context.store.set(derive(options, context.store.get().query));
+  });
+
+  const shown = <T>(run: () => T): T => {
+    try {
+      const out = run();
+      if (context.store.get().refusal !== "") context.store.set({ refusal: "" });
+      return out;
+    } catch (error) {
+      context.store.set({ refusal: (error as Error).message });
+      throw error;
+    }
+  };
+
+  /** Apply a new query: checked against the columns first, so a bad one changes nothing. */
+  const query = (patch: Partial<TableQuery>, reason: string, event?: Event) => {
+    const next: TableQuery = { ...context.store.get().query, ...patch };
+    const derived = derive(context.options(), next); // throws on a bad query
+    const ok = change("query", next, { reason, event });
+    // A controlled query is the owner's to accept: sync derives once it comes back.
+    if (ok && context.options().query === undefined) context.store.set(derived);
+    return ok;
+  };
+  const column = (id: string) => {
+    const found = columns().find((item) => item.id === String(id));
+    if (!found) {
+      throw tableMessages.error("table.unknown-column", {
+        column: String(id),
+        columns: columns()
+          .map((c) => c.id)
+          .join(", "),
+      });
+    }
+    return found;
+  };
+  const rowIds = () => new Set((context.options().rows ?? []).map((row) => idOf(row, key())));
+
+  const api = {
+    /** Agent: sort by a column. Direction defaults to "asc". */
+    setSort: (columnId: string, direction: SortDirection = "asc") => {
+      const id = column(columnId).id;
+      if (direction !== "asc" && direction !== "desc") {
+        throw tableMessages.error("table.bad-direction", { direction: String(direction) });
+      }
+      return query({ sort: { column: id, direction }, page: 1 }, "set-sort");
+    },
+    clearSort: () => query({ sort: null }, "clear-sort"),
+    /** Agent: free-text search over the visible columns. "" clears it. */
+    setSearch: (text: string) => query({ search: String(text ?? ""), page: 1 }, "set-search"),
+    /** Agent: filter one column by text. "" clears that filter. */
+    setFilter: (columnId: string, text: string) => {
+      const id = column(columnId).id;
+      const { [id]: _drop, ...rest } = context.store.get().query.filters;
+      const value = String(text ?? "");
+      return query({ filters: value === "" ? rest : { ...rest, [id]: value }, page: 1 }, "set-filter");
+    },
+    clearFilters: () => query({ filters: {}, search: "", page: 1 }, "clear-filters"),
+    /** Agent: go to a page, 1-based. */
+    setPage: (page: number) => {
+      const { pageCount } = context.store.get().view;
+      if (!Number.isInteger(page) || page < 1 || page > pageCount) {
+        throw tableMessages.error("table.bad-page", { page: String(page), pages: pageCount });
+      }
+      return query({ page }, "set-page");
+    },
+    setPageSize: (size: number) => {
+      if (!Number.isInteger(size) || size < 1 || size > MAX_PAGE_SIZE) {
+        throw tableMessages.error("table.bad-page-size", { size: String(size), max: MAX_PAGE_SIZE });
+      }
+      return query({ pageSize: size, page: 1 }, "set-page-size");
+    },
+    showColumns: (ids: string[]) => {
+      const show = new Set(idList(ids).map((id) => column(id).id));
+      return query({ hidden: context.store.get().query.hidden.filter((id) => !show.has(id)) }, "show-columns");
+    },
+    hideColumns: (ids: string[]) => {
+      const hide = idList(ids).map((id) => column(id).id);
+      return query({ hidden: [...new Set([...context.store.get().query.hidden, ...hide])] }, "hide-columns");
+    },
+    /** Agent: select rows by id, replacing the selection. */
+    selectRows: (ids: string[], event?: Event) => {
+      const known = rowIds();
+      const list = idList(ids).map(String);
+      const unknown = list.find((id) => !known.has(id));
+      if (unknown !== undefined) {
+        const page = context.store.get().rows.map((row) => String(row.id));
+        throw tableMessages.error("table.unknown-row-listed", { id: unknown, rows: page.join(", ") || "none" });
+      }
+      return change("selected", [...new Set(list)], { reason: "select-rows", event });
+    },
+    clearSelection: (event?: Event) => change("selected", [], { reason: "clear-selection", event }),
+
+    // A person's versions take the DOM event, so the change reports its real source.
+    sortByPerson: (columnId: string, event?: Event) =>
+      shown(() => {
+        const current = context.store.get().query.sort;
+        // asc → desc → off, like most tables.
+        if (current?.column === columnId && current.direction === "desc") {
+          return query({ sort: null }, "clear-sort", event);
+        }
+        const direction: SortDirection = current?.column === columnId ? "desc" : "asc";
+        return query({ sort: { column: column(columnId).id, direction }, page: 1 }, "set-sort", event);
+      }),
+    searchByPerson: (text: string, event?: Event) => shown(() => query({ search: text, page: 1 }, "set-search", event)),
+    pageByPerson: (page: number, event?: Event) =>
+      shown(() => {
+        const { pageCount } = context.store.get().view;
+        return query({ page: Math.min(Math.max(1, page), pageCount) }, "set-page", event);
+      }),
+    pageSizeByPerson: (size: number, event?: Event) =>
+      shown(() => query({ pageSize: size, page: 1 }, "set-page-size", event)),
+    toggleColumnByPerson: (columnId: string, event?: Event) =>
+      shown(() => {
+        const hidden = context.store.get().query.hidden;
+        const id = column(columnId).id;
+        return query(
+          { hidden: hidden.includes(id) ? hidden.filter((h) => h !== id) : [...hidden, id] },
+          "toggle-column",
+          event,
+        );
+      }),
+    toggleRowByPerson: (rowId: string, event?: Event) => {
+      const selected = context.store.get().selected;
+      const next = selected.includes(rowId) ? selected.filter((id) => id !== rowId) : [...selected, rowId];
+      return change("selected", next, { reason: "toggle-row", event });
+    },
+    /** Selects every row on the page, or clears them when all are selected. */
+    togglePageByPerson: (event?: Event) => {
+      const { pageRows, selected } = context.store.get();
+      const ids = pageRows.map((row) => idOf(row, key()));
+      const all = ids.length > 0 && ids.every((id) => selected.includes(id));
+      const next = all ? selected.filter((id) => !ids.includes(id)) : [...new Set([...selected, ...ids])];
+      return change("selected", next, { reason: "toggle-page", event });
+    },
+  };
+  return api;
+}
+
+/** What `dataTable`'s api offers: its parts, a controller and, through `agent.actions`, an agent. */
+export interface DataTableApi extends ReturnType<typeof dataTableApi> {}
+
 /**
  * A table with the features people expect, for people and agents alike:
  * sort, search, filter per column, pages, hidden columns, row selection,
@@ -114,169 +278,14 @@ export const dataTable = definePrimitive({
     snapshotRows: "number",
   },
   controlled: ["query", "view", "columns", "rows", "totals", "selected", "loading", "loadError", "queryFormat"],
-  state: (options: Options) => {
-    const query = initialQuery(options);
-    return {
-      query,
-      selected: options.selected ?? options.defaultSelected ?? [],
-      loading: Boolean(options.loading),
-      loadError: options.loadError ?? "",
-      refusal: "",
-      // Read before the first try: what setSort and setFilter take, and that pages count from 1.
-      queryFormat: QUERY_FORMAT,
-      ...derive(options, query),
-    };
-  },
+  state: (options: Options): DataTableState => dataTableState(options),
   sync: (options: Options) => ({
     ...(options.query === undefined ? {} : { query: options.query, ...derive(options, options.query) }),
     ...(options.selected === undefined ? {} : { selected: options.selected }),
     loading: Boolean(options.loading),
     loadError: options.loadError ?? "",
   }),
-  api: (context) => {
-    const change = createChange(context);
-    const columns = () => context.options().columns ?? [];
-    const key = () => context.options().rowKey ?? "id";
-
-    context.onOptions((options) => {
-      context.store.set(derive(options, context.store.get().query));
-    });
-
-    const shown = <T>(run: () => T): T => {
-      try {
-        const out = run();
-        if (context.store.get().refusal !== "") context.store.set({ refusal: "" });
-        return out;
-      } catch (error) {
-        context.store.set({ refusal: (error as Error).message });
-        throw error;
-      }
-    };
-
-    /** Apply a new query: checked against the columns first, so a bad one changes nothing. */
-    const query = (patch: Partial<TableQuery>, reason: string, event?: Event) => {
-      const next: TableQuery = { ...context.store.get().query, ...patch };
-      const derived = derive(context.options(), next); // throws on a bad query
-      const ok = change("query", next, { reason, event });
-      // A controlled query is the owner's to accept: sync derives once it comes back.
-      if (ok && context.options().query === undefined) context.store.set(derived);
-      return ok;
-    };
-    const column = (id: string) => {
-      const found = columns().find((item) => item.id === String(id));
-      if (!found) {
-        throw tableMessages.error("table.unknown-column", {
-          column: String(id),
-          columns: columns()
-            .map((c) => c.id)
-            .join(", "),
-        });
-      }
-      return found;
-    };
-    const rowIds = () => new Set((context.options().rows ?? []).map((row) => idOf(row, key())));
-
-    const api = {
-      /** Agent: sort by a column. Direction defaults to "asc". */
-      setSort: (columnId: string, direction: SortDirection = "asc") => {
-        const id = column(columnId).id;
-        if (direction !== "asc" && direction !== "desc") {
-          throw tableMessages.error("table.bad-direction", { direction: String(direction) });
-        }
-        return query({ sort: { column: id, direction }, page: 1 }, "set-sort");
-      },
-      clearSort: () => query({ sort: null }, "clear-sort"),
-      /** Agent: free-text search over the visible columns. "" clears it. */
-      setSearch: (text: string) => query({ search: String(text ?? ""), page: 1 }, "set-search"),
-      /** Agent: filter one column by text. "" clears that filter. */
-      setFilter: (columnId: string, text: string) => {
-        const id = column(columnId).id;
-        const { [id]: _drop, ...rest } = context.store.get().query.filters;
-        const value = String(text ?? "");
-        return query({ filters: value === "" ? rest : { ...rest, [id]: value }, page: 1 }, "set-filter");
-      },
-      clearFilters: () => query({ filters: {}, search: "", page: 1 }, "clear-filters"),
-      /** Agent: go to a page, 1-based. */
-      setPage: (page: number) => {
-        const { pageCount } = context.store.get().view;
-        if (!Number.isInteger(page) || page < 1 || page > pageCount) {
-          throw tableMessages.error("table.bad-page", { page: String(page), pages: pageCount });
-        }
-        return query({ page }, "set-page");
-      },
-      setPageSize: (size: number) => {
-        if (!Number.isInteger(size) || size < 1 || size > MAX_PAGE_SIZE) {
-          throw tableMessages.error("table.bad-page-size", { size: String(size), max: MAX_PAGE_SIZE });
-        }
-        return query({ pageSize: size, page: 1 }, "set-page-size");
-      },
-      showColumns: (ids: string[]) => {
-        const show = new Set(idList(ids).map((id) => column(id).id));
-        return query({ hidden: context.store.get().query.hidden.filter((id) => !show.has(id)) }, "show-columns");
-      },
-      hideColumns: (ids: string[]) => {
-        const hide = idList(ids).map((id) => column(id).id);
-        return query({ hidden: [...new Set([...context.store.get().query.hidden, ...hide])] }, "hide-columns");
-      },
-      /** Agent: select rows by id, replacing the selection. */
-      selectRows: (ids: string[], event?: Event) => {
-        const known = rowIds();
-        const list = idList(ids).map(String);
-        const unknown = list.find((id) => !known.has(id));
-        if (unknown !== undefined) {
-          const page = context.store.get().rows.map((row) => String(row.id));
-          throw tableMessages.error("table.unknown-row-listed", { id: unknown, rows: page.join(", ") || "none" });
-        }
-        return change("selected", [...new Set(list)], { reason: "select-rows", event });
-      },
-      clearSelection: (event?: Event) => change("selected", [], { reason: "clear-selection", event }),
-
-      // A person's versions take the DOM event, so the change reports its real source.
-      sortByPerson: (columnId: string, event?: Event) =>
-        shown(() => {
-          const current = context.store.get().query.sort;
-          // asc → desc → off, like most tables.
-          if (current?.column === columnId && current.direction === "desc") {
-            return query({ sort: null }, "clear-sort", event);
-          }
-          const direction: SortDirection = current?.column === columnId ? "desc" : "asc";
-          return query({ sort: { column: column(columnId).id, direction }, page: 1 }, "set-sort", event);
-        }),
-      searchByPerson: (text: string, event?: Event) =>
-        shown(() => query({ search: text, page: 1 }, "set-search", event)),
-      pageByPerson: (page: number, event?: Event) =>
-        shown(() => {
-          const { pageCount } = context.store.get().view;
-          return query({ page: Math.min(Math.max(1, page), pageCount) }, "set-page", event);
-        }),
-      pageSizeByPerson: (size: number, event?: Event) =>
-        shown(() => query({ pageSize: size, page: 1 }, "set-page-size", event)),
-      toggleColumnByPerson: (columnId: string, event?: Event) =>
-        shown(() => {
-          const hidden = context.store.get().query.hidden;
-          const id = column(columnId).id;
-          return query(
-            { hidden: hidden.includes(id) ? hidden.filter((h) => h !== id) : [...hidden, id] },
-            "toggle-column",
-            event,
-          );
-        }),
-      toggleRowByPerson: (rowId: string, event?: Event) => {
-        const selected = context.store.get().selected;
-        const next = selected.includes(rowId) ? selected.filter((id) => id !== rowId) : [...selected, rowId];
-        return change("selected", next, { reason: "toggle-row", event });
-      },
-      /** Selects every row on the page, or clears them when all are selected. */
-      togglePageByPerson: (event?: Event) => {
-        const { pageRows, selected } = context.store.get();
-        const ids = pageRows.map((row) => idOf(row, key()));
-        const all = ids.length > 0 && ids.every((id) => selected.includes(id));
-        const next = all ? selected.filter((id) => !ids.includes(id)) : [...new Set([...selected, ...ids])];
-        return change("selected", next, { reason: "toggle-page", event });
-      },
-    };
-    return api;
-  },
+  api: (context): DataTableApi => dataTableApi(context),
   slots: (slot) => ({
     root: slot({
       role: "group",

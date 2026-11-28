@@ -6,7 +6,7 @@ import {
   type ApprovalLevel,
   type ApprovalRequest,
 } from "@booki-aui/core/approval";
-import { createChange, definePrimitive } from "@ui-sdk/core";
+import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { refuseDenied } from "./access.js";
 import { personOnly } from "./person-only.js";
 
@@ -39,6 +39,65 @@ export function derive(chain: ApprovalLevel[], request: ApprovalRequest) {
   };
 }
 
+function approvalChainState(options: Options) {
+  const chain = options.chain ?? [];
+  const request = options.request ?? options.defaultRequest ?? EMPTY;
+  return { chain, request, refusal: "", ...derive(chain, request) };
+}
+
+/** What `approvalChain` keeps in its state: what its parts render and an agent reads. */
+export interface ApprovalChainState extends ReturnType<typeof approvalChainState> {}
+
+function approvalChainApi(context: PrimitiveContext<Options, ApprovalChainState, string>) {
+  const change = createChange(context);
+  const chain = () => context.options().chain ?? [];
+
+  context.onOptions(() => {
+    const next = chain();
+    context.store.set({ chain: next, ...derive(next, context.store.get().request) });
+  });
+
+  function person(decision: ApprovalDecision["decision"], event?: Event, note?: string) {
+    const actor = String(context.options().actor ?? "").trim();
+    try {
+      refuseDenied(context.options(), "decide");
+      if (actor === "") {
+        throw new Error("Nobody is signed in to decide. Pass `actor` with the person's id.");
+      }
+      const next = decide(chain(), context.store.get().request, {
+        approverId: actor,
+        decision,
+        at: new Date().toISOString(),
+        note,
+      });
+      const ok = change("request", next, { reason: decision, event });
+      if (ok) context.store.set({ refusal: "", ...derive(chain(), next) });
+      return ok;
+    } catch (error) {
+      // A person sees the refusal next to the buttons.
+      context.store.set({ refusal: (error as Error).message });
+      throw error;
+    }
+  }
+
+  return {
+    /** Person only. */
+    approve: (event?: Event, note?: string) => person("approved", event, note),
+    /** Person only. */
+    reject: (event?: Event, note?: string) => person("rejected", event, note),
+    /** Person only. */
+    escalate: (event?: Event, note?: string) => person("escalated", event, note),
+    /** Agent: throws unless every required level has approved. */
+    assertApproved: () => {
+      const state = assertApproved(chain(), context.store.get().request);
+      return { status: state.status };
+    },
+  };
+}
+
+/** What `approvalChain`'s api offers: its parts, a controller and, through `agent.actions`, an agent. */
+export interface ApprovalChainApi extends ReturnType<typeof approvalChainApi> {}
+
 /**
  * A multi-level approval an agent can read but never decide. The snapshot
  * says where the request stands, who may decide now and whether the item is
@@ -57,59 +116,10 @@ export const approvalChain = definePrimitive({
     onRequestChange: "callback",
   },
   controlled: ["request", "status", "currentLevel", "mayDecide", "locked"],
-  state: (options: Options) => {
-    const chain = options.chain ?? [];
-    const request = options.request ?? options.defaultRequest ?? EMPTY;
-    return { chain, request, refusal: "", ...derive(chain, request) };
-  },
+  state: (options: Options): ApprovalChainState => approvalChainState(options),
   sync: (options: Options) =>
     options.request === undefined ? {} : { request: options.request, ...derive(options.chain ?? [], options.request) },
-  api: (context) => {
-    const change = createChange(context);
-    const chain = () => context.options().chain ?? [];
-
-    context.onOptions(() => {
-      const next = chain();
-      context.store.set({ chain: next, ...derive(next, context.store.get().request) });
-    });
-
-    function person(decision: ApprovalDecision["decision"], event?: Event, note?: string) {
-      const actor = String(context.options().actor ?? "").trim();
-      try {
-        refuseDenied(context.options(), "decide");
-        if (actor === "") {
-          throw new Error("Nobody is signed in to decide. Pass `actor` with the person's id.");
-        }
-        const next = decide(chain(), context.store.get().request, {
-          approverId: actor,
-          decision,
-          at: new Date().toISOString(),
-          note,
-        });
-        const ok = change("request", next, { reason: decision, event });
-        if (ok) context.store.set({ refusal: "", ...derive(chain(), next) });
-        return ok;
-      } catch (error) {
-        // A person sees the refusal next to the buttons.
-        context.store.set({ refusal: (error as Error).message });
-        throw error;
-      }
-    }
-
-    return {
-      /** Person only. */
-      approve: (event?: Event, note?: string) => person("approved", event, note),
-      /** Person only. */
-      reject: (event?: Event, note?: string) => person("rejected", event, note),
-      /** Person only. */
-      escalate: (event?: Event, note?: string) => person("escalated", event, note),
-      /** Agent: throws unless every required level has approved. */
-      assertApproved: () => {
-        const state = assertApproved(chain(), context.store.get().request);
-        return { status: state.status };
-      },
-    };
-  },
+  api: (context): ApprovalChainApi => approvalChainApi(context),
   slots: (slot) => ({
     root: slot({
       role: "group",

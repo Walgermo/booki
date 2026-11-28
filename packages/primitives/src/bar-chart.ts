@@ -1,4 +1,4 @@
-import { createChange, definePrimitive } from "@ui-sdk/core";
+import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { BookiError } from "@booki-aui/core/msg";
 import { rankWithOther, type RankedRow } from "./chart-math.js";
 
@@ -74,6 +74,104 @@ export function derive(options: Options, limit: number | null, drill: string | n
 
 export const validLimit = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 1;
 
+function barChartState(options: Options) {
+  const asked = options.limit !== undefined ? options.limit : options.defaultLimit;
+  const limit = validLimit(asked) ? asked : null;
+  const drill = options.drill ?? options.defaultDrill ?? null;
+  // The limit a person folds back to after showing every bar.
+  return { limit, lastLimit: limit, drill, refusal: "", ...derive(options, limit, drill) };
+}
+
+/** What `barChart` keeps in its state: what its parts render and an agent reads. */
+export interface BarChartState extends ReturnType<typeof barChartState> {}
+
+function barChartApi(context: PrimitiveContext<Options, BarChartState, string>) {
+  const change = createChange(context);
+
+  context.onOptions((options) => {
+    const state = context.store.get();
+    const limit = options.limit === undefined ? state.limit : validLimit(options.limit) ? options.limit : null;
+    const drill = options.drill === undefined ? state.drill : options.drill;
+    context.store.set(derive(options, limit, drill));
+  });
+
+  const refresh = () => {
+    const { limit, drill } = context.store.get();
+    context.store.set({ refusal: "", ...derive(context.options(), limit, drill) });
+  };
+  const shown = <T>(run: () => T): T => {
+    try {
+      return run();
+    } catch (error) {
+      context.store.set({ refusal: (error as Error).message });
+      throw error;
+    }
+  };
+
+  function setLimit(value: unknown, event?: Event) {
+    const limit = value === null || value === undefined ? null : Number(value);
+    if (limit !== null && !validLimit(limit)) {
+      throw new BookiError("chart.bad-limit", { value: String(value) });
+    }
+    const before = context.store.get().limit;
+    const ok = change("limit", limit, { reason: "set-limit", event });
+    if (ok) {
+      if (limit === null && before !== null) context.store.set({ lastLimit: before });
+      if (limit !== null) context.store.set({ lastLimit: limit });
+      refresh();
+      // A category folded into "Other" is no longer drilled into.
+      const { drill, drilled } = context.store.get();
+      if (drill !== null && drilled === null && change("drill", null, { reason: "set-limit", event })) refresh();
+    }
+    return ok;
+  }
+
+  function drill(value: unknown, event?: Event) {
+    if (value === null || value === undefined || value === "") {
+      const ok = change("drill", null, { reason: "clear-drill", event });
+      if (ok) refresh();
+      return ok;
+    }
+    const id = String(value);
+    const { rows, otherCount } = context.store.get();
+    if (id === "other") {
+      throw new BookiError("chart.other-folds", { count: otherCount });
+    }
+    if (!rows.some((row) => row.id === id)) {
+      const all = check(context.options().items).items;
+      const folded = all.some((item) => item.id === id);
+      const listed = rows.filter((row) => row.id !== "other").map((row) => row.id);
+      throw folded
+        ? new BookiError("chart.category-folded", { id })
+        : new BookiError("chart.no-category", {
+            id,
+            ids: `${listed.slice(0, 20).join(", ") || "none"}${listed.length > 20 ? `, … (${listed.length})` : ""}`,
+          });
+    }
+    const ok = change("drill", id, { reason: "drill", event });
+    if (ok) refresh();
+    return ok;
+  }
+
+  return {
+    /** Agent: show at most this many bars and fold the rest into "Other"; null shows all. */
+    setLimit: (limit: number | null) => setLimit(limit),
+    setLimitByPerson: (limit: number | null, event?: Event) => shown(() => setLimit(limit, event)),
+    /** Agent: drill into one category by id; null clears it. */
+    drill: (id: string | null) => drill(id),
+    drillByPerson: (id: string | null, event?: Event) => shown(() => drill(id, event)),
+    /** Person: show every bar, or fold back to the limit they had. */
+    toggleFoldByPerson: (event?: Event) =>
+      shown(() => {
+        const { otherCount, lastLimit } = context.store.get();
+        return setLimit(otherCount > 0 ? null : lastLimit, event);
+      }),
+  };
+}
+
+/** What `barChart`'s api offers: its parts, a controller and, through `agent.actions`, an agent. */
+export interface BarChartApi extends ReturnType<typeof barChartApi> {}
+
 /**
  * Amounts by category, largest first. The snapshot holds every row with its
  * share of the total, the `limit` and the folded `other` row with its
@@ -94,100 +192,12 @@ export const barChart = definePrimitive({
     otherLabel: "string",
   },
   controlled: ["currency", "totalMinor", "count", "limit", "rows", "otherCount", "drill", "drilled", "issues"],
-  state: (options: Options) => {
-    const asked = options.limit !== undefined ? options.limit : options.defaultLimit;
-    const limit = validLimit(asked) ? asked : null;
-    const drill = options.drill ?? options.defaultDrill ?? null;
-    // The limit a person folds back to after showing every bar.
-    return { limit, lastLimit: limit, drill, refusal: "", ...derive(options, limit, drill) };
-  },
+  state: (options: Options): BarChartState => barChartState(options),
   sync: (options: Options) => ({
     ...(options.limit === undefined ? {} : { limit: validLimit(options.limit) ? options.limit : null }),
     ...(options.drill === undefined ? {} : { drill: options.drill }),
   }),
-  api: (context) => {
-    const change = createChange(context);
-
-    context.onOptions((options) => {
-      const state = context.store.get();
-      const limit = options.limit === undefined ? state.limit : validLimit(options.limit) ? options.limit : null;
-      const drill = options.drill === undefined ? state.drill : options.drill;
-      context.store.set(derive(options, limit, drill));
-    });
-
-    const refresh = () => {
-      const { limit, drill } = context.store.get();
-      context.store.set({ refusal: "", ...derive(context.options(), limit, drill) });
-    };
-    const shown = <T>(run: () => T): T => {
-      try {
-        return run();
-      } catch (error) {
-        context.store.set({ refusal: (error as Error).message });
-        throw error;
-      }
-    };
-
-    function setLimit(value: unknown, event?: Event) {
-      const limit = value === null || value === undefined ? null : Number(value);
-      if (limit !== null && !validLimit(limit)) {
-        throw new BookiError("chart.bad-limit", { value: String(value) });
-      }
-      const before = context.store.get().limit;
-      const ok = change("limit", limit, { reason: "set-limit", event });
-      if (ok) {
-        if (limit === null && before !== null) context.store.set({ lastLimit: before });
-        if (limit !== null) context.store.set({ lastLimit: limit });
-        refresh();
-        // A category folded into "Other" is no longer drilled into.
-        const { drill, drilled } = context.store.get();
-        if (drill !== null && drilled === null && change("drill", null, { reason: "set-limit", event })) refresh();
-      }
-      return ok;
-    }
-
-    function drill(value: unknown, event?: Event) {
-      if (value === null || value === undefined || value === "") {
-        const ok = change("drill", null, { reason: "clear-drill", event });
-        if (ok) refresh();
-        return ok;
-      }
-      const id = String(value);
-      const { rows, otherCount } = context.store.get();
-      if (id === "other") {
-        throw new BookiError("chart.other-folds", { count: otherCount });
-      }
-      if (!rows.some((row) => row.id === id)) {
-        const all = check(context.options().items).items;
-        const folded = all.some((item) => item.id === id);
-        const listed = rows.filter((row) => row.id !== "other").map((row) => row.id);
-        throw folded
-          ? new BookiError("chart.category-folded", { id })
-          : new BookiError("chart.no-category", {
-              id,
-              ids: `${listed.slice(0, 20).join(", ") || "none"}${listed.length > 20 ? `, … (${listed.length})` : ""}`,
-            });
-      }
-      const ok = change("drill", id, { reason: "drill", event });
-      if (ok) refresh();
-      return ok;
-    }
-
-    return {
-      /** Agent: show at most this many bars and fold the rest into "Other"; null shows all. */
-      setLimit: (limit: number | null) => setLimit(limit),
-      setLimitByPerson: (limit: number | null, event?: Event) => shown(() => setLimit(limit, event)),
-      /** Agent: drill into one category by id; null clears it. */
-      drill: (id: string | null) => drill(id),
-      drillByPerson: (id: string | null, event?: Event) => shown(() => drill(id, event)),
-      /** Person: show every bar, or fold back to the limit they had. */
-      toggleFoldByPerson: (event?: Event) =>
-        shown(() => {
-          const { otherCount, lastLimit } = context.store.get();
-          return setLimit(otherCount > 0 ? null : lastLimit, event);
-        }),
-    };
-  },
+  api: (context): BarChartApi => barChartApi(context),
   slots: (slot) => ({
     root: slot({
       role: "group",

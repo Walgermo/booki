@@ -8,7 +8,7 @@ import {
   type ReconciliationMatch,
 } from "@booki-aui/core/reconciliation";
 import { BookiError } from "@booki-aui/core/msg";
-import { createChange, definePrimitive } from "@ui-sdk/core";
+import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 
 export type BankReconciliationOptions = {
   bankLines?: BankLine[];
@@ -67,6 +67,168 @@ export function nextId(matches: ReconciliationMatch[]): string {
 export const MATCH_FORMAT =
   'suggestMatch(["bankLineId"], ["openPostId"]): bank lines first, then the posts they settle; equal referenceTag, same reference. A person approves';
 
+function bankReconciliationState(options: BankReconciliationOptions) {
+  const bankLines = options.bankLines ?? [];
+  const openPosts = options.openPosts ?? [];
+  const matches = options.matches ?? options.defaultMatches ?? [];
+  return { bankLines, openPosts, matches, matchFormat: MATCH_FORMAT, ...derive(bankLines, openPosts, matches) };
+}
+
+/** What `bankReconciliation` keeps in its state: what its parts render and an agent reads. */
+export interface BankReconciliationState extends ReturnType<typeof bankReconciliationState> {}
+
+function bankReconciliationApi(context: PrimitiveContext<BankReconciliationOptions, BankReconciliationState, string>) {
+  const change = createChange(context);
+  const lists = () => {
+    const { bankLines = [], openPosts = [] } = context.options();
+    return { bankLines, openPosts };
+  };
+
+  // Statement or ledger replaced by the owner: keep the derived keys current.
+  context.onOptions(() => {
+    const { bankLines, openPosts } = lists();
+    const { matches } = context.store.get();
+    context.store.set({ bankLines, openPosts, ...derive(bankLines, openPosts, matches) });
+  });
+
+  function commit(next: ReconciliationMatch[], reason: string, event?: Event) {
+    const ok = change("matches", next, { reason, event });
+    if (ok) {
+      const { bankLines, openPosts } = lists();
+      context.store.set(derive(bankLines, openPosts, next));
+    }
+    return ok;
+  }
+
+  function add(
+    bankLineIds: unknown,
+    postIds: unknown,
+    status: ReconciliationMatch["status"],
+    source: ReconciliationMatch["source"],
+    reason: string,
+    event?: Event,
+  ) {
+    const { bankLines, openPosts } = lists();
+    const { matches } = context.store.get();
+    const checked = validateMatch(bankLines, openPosts, matches, bankLineIds, postIds);
+    return commit(
+      [
+        ...matches,
+        {
+          id: nextId(matches),
+          bankLineIds: checked.bankLineIds,
+          postIds: checked.postIds,
+          status,
+          source,
+        },
+      ],
+      reason,
+      event,
+    );
+  }
+
+  function find(matchId: unknown) {
+    const { matches } = context.store.get();
+    const match = matches.find((item) => item.id === String(matchId));
+    if (!match) {
+      const known = matches.map((item) => item.id).join(", ");
+      throw new BookiError("reconciliation.no-match", { id: String(matchId), ids: known || "none" });
+    }
+    return { match, matches };
+  }
+
+  function decide(matchId: unknown, status: "approved" | "rejected", event?: Event) {
+    const { match, matches } = find(matchId);
+    if (match.status !== "suggested") {
+      throw new BookiError("reconciliation.match-decided", { id: match.id, status: match.status });
+    }
+    return commit(
+      matches.map((item) => (item.id === match.id ? { ...item, status } : item)),
+      status === "approved" ? "approve-match" : "reject-match",
+      event,
+    );
+  }
+
+  return {
+    /** Agent: propose that these bank lines settle these open posts. */
+    suggestMatch: (bankLineIds: string | string[], postIds: string | string[]) =>
+      add(bankLineIds, postIds, "suggested", "agent", "suggest-match"),
+    /** Agent or person: take back a suggestion nobody has decided on. */
+    withdrawMatch: (matchId: string) => {
+      const { match, matches } = find(matchId);
+      if (match.status !== "suggested") {
+        throw new BookiError("reconciliation.match-not-suggested", { id: match.id, status: match.status });
+      }
+      return commit(
+        matches.filter((item) => item.id !== match.id),
+        "withdraw-match",
+      );
+    },
+    /** Person: match the selected rows. Approved at once, since a person chose it. */
+    matchSelected: (bankLineIds: string | string[], postIds: string | string[], event?: Event) =>
+      add(bankLineIds, postIds, "approved", "person", "match-selected", event),
+    /** Person only. Not offered to agents. */
+    approveMatch: (matchId: string, event?: Event) => decide(matchId, "approved", event),
+    /** Person only. Not offered to agents. */
+    rejectMatch: (matchId: string, event?: Event) => decide(matchId, "rejected", event),
+    /**
+     * Replace every match at once (history and staging restore `matches`).
+     * A match that is new or changed becomes a suggestion: approving and
+     * rejecting are a person's, so a status other than "suggested" on it is
+     * refused, and a match a person already decided cannot be changed or
+     * dropped here. A match given back exactly as it is passes through.
+     */
+    setMatches: (next: ReconciliationMatch[]) => {
+      if (!Array.isArray(next)) {
+        throw new BookiError("reconciliation.set-matches-shape");
+      }
+      const { bankLines, openPosts } = lists();
+      const current = context.store.get().matches;
+      const same = (a: ReconciliationMatch, b: ReconciliationMatch) =>
+        a.status === b.status && a.bankLineIds.join() === b.bankLineIds.join() && a.postIds.join() === b.postIds.join();
+      for (const decided of current.filter((match) => match.status !== "suggested")) {
+        const kept = next.find((match) => match.id === decided.id);
+        if (!kept || !same(kept, decided)) {
+          throw new BookiError("reconciliation.decided-stays", { id: decided.id, status: decided.status });
+        }
+      }
+      let checked: ReconciliationMatch[] = [];
+      for (const given of next) {
+        const before = current.find((match) => match.id === given.id);
+        // A match kept as it was is the stored one, not the copy given: extra fields or a changed source never get in.
+        let match: ReconciliationMatch = before && same(given, before) ? before : given;
+        if (!before || !same(given, before)) {
+          if (given.status && given.status !== "suggested") {
+            throw new BookiError("reconciliation.only-a-person-decides", {
+              id: String(given.id ?? "new"),
+              status: String(given.status),
+            });
+          }
+          match = {
+            id: given.id ?? nextId([...current, ...checked]),
+            bankLineIds: given.bankLineIds,
+            postIds: given.postIds,
+            status: "suggested",
+            source: "agent",
+          };
+        }
+        if (match.status !== "rejected") {
+          validateMatch(bankLines, openPosts, checked, match.bankLineIds, match.postIds);
+        }
+        checked = [...checked, match];
+      }
+      return commit(checked, "set-matches");
+    },
+    assertReconciled: () => {
+      const { bankLines } = lists();
+      return assertReconciled(bankLines, context.store.get().matches);
+    },
+  };
+}
+
+/** What `bankReconciliation`'s api offers: its parts, a controller and, through `agent.actions`, an agent. */
+export interface BankReconciliationApi extends ReturnType<typeof bankReconciliationApi> {}
+
 /**
  * Bank reconciliation an agent can work in. The snapshot lists the bank lines
  * and open posts still unmatched, the matches so far, and `reconciled`.
@@ -85,12 +247,7 @@ export const bankReconciliation = definePrimitive({
   },
   // Keys listed here are what the agent snapshot and step results carry.
   controlled: ["matches", "unmatchedBankLines", "unmatchedPosts", "reconciled", "matchFormat"],
-  state: (options: BankReconciliationOptions) => {
-    const bankLines = options.bankLines ?? [];
-    const openPosts = options.openPosts ?? [];
-    const matches = options.matches ?? options.defaultMatches ?? [];
-    return { bankLines, openPosts, matches, matchFormat: MATCH_FORMAT, ...derive(bankLines, openPosts, matches) };
-  },
+  state: (options: BankReconciliationOptions): BankReconciliationState => bankReconciliationState(options),
   sync: (options: BankReconciliationOptions) =>
     options.matches === undefined
       ? {}
@@ -98,156 +255,7 @@ export const bankReconciliation = definePrimitive({
           matches: options.matches,
           ...derive(options.bankLines ?? [], options.openPosts ?? [], options.matches),
         },
-  api: (context) => {
-    const change = createChange(context);
-    const lists = () => {
-      const { bankLines = [], openPosts = [] } = context.options();
-      return { bankLines, openPosts };
-    };
-
-    // Statement or ledger replaced by the owner: keep the derived keys current.
-    context.onOptions(() => {
-      const { bankLines, openPosts } = lists();
-      const { matches } = context.store.get();
-      context.store.set({ bankLines, openPosts, ...derive(bankLines, openPosts, matches) });
-    });
-
-    function commit(next: ReconciliationMatch[], reason: string, event?: Event) {
-      const ok = change("matches", next, { reason, event });
-      if (ok) {
-        const { bankLines, openPosts } = lists();
-        context.store.set(derive(bankLines, openPosts, next));
-      }
-      return ok;
-    }
-
-    function add(
-      bankLineIds: unknown,
-      postIds: unknown,
-      status: ReconciliationMatch["status"],
-      source: ReconciliationMatch["source"],
-      reason: string,
-      event?: Event,
-    ) {
-      const { bankLines, openPosts } = lists();
-      const { matches } = context.store.get();
-      const checked = validateMatch(bankLines, openPosts, matches, bankLineIds, postIds);
-      return commit(
-        [
-          ...matches,
-          {
-            id: nextId(matches),
-            bankLineIds: checked.bankLineIds,
-            postIds: checked.postIds,
-            status,
-            source,
-          },
-        ],
-        reason,
-        event,
-      );
-    }
-
-    function find(matchId: unknown) {
-      const { matches } = context.store.get();
-      const match = matches.find((item) => item.id === String(matchId));
-      if (!match) {
-        const known = matches.map((item) => item.id).join(", ");
-        throw new BookiError("reconciliation.no-match", { id: String(matchId), ids: known || "none" });
-      }
-      return { match, matches };
-    }
-
-    function decide(matchId: unknown, status: "approved" | "rejected", event?: Event) {
-      const { match, matches } = find(matchId);
-      if (match.status !== "suggested") {
-        throw new BookiError("reconciliation.match-decided", { id: match.id, status: match.status });
-      }
-      return commit(
-        matches.map((item) => (item.id === match.id ? { ...item, status } : item)),
-        status === "approved" ? "approve-match" : "reject-match",
-        event,
-      );
-    }
-
-    return {
-      /** Agent: propose that these bank lines settle these open posts. */
-      suggestMatch: (bankLineIds: string | string[], postIds: string | string[]) =>
-        add(bankLineIds, postIds, "suggested", "agent", "suggest-match"),
-      /** Agent or person: take back a suggestion nobody has decided on. */
-      withdrawMatch: (matchId: string) => {
-        const { match, matches } = find(matchId);
-        if (match.status !== "suggested") {
-          throw new BookiError("reconciliation.match-not-suggested", { id: match.id, status: match.status });
-        }
-        return commit(
-          matches.filter((item) => item.id !== match.id),
-          "withdraw-match",
-        );
-      },
-      /** Person: match the selected rows. Approved at once, since a person chose it. */
-      matchSelected: (bankLineIds: string | string[], postIds: string | string[], event?: Event) =>
-        add(bankLineIds, postIds, "approved", "person", "match-selected", event),
-      /** Person only. Not offered to agents. */
-      approveMatch: (matchId: string, event?: Event) => decide(matchId, "approved", event),
-      /** Person only. Not offered to agents. */
-      rejectMatch: (matchId: string, event?: Event) => decide(matchId, "rejected", event),
-      /**
-       * Replace every match at once (history and staging restore `matches`).
-       * A match that is new or changed becomes a suggestion: approving and
-       * rejecting are a person's, so a status other than "suggested" on it is
-       * refused, and a match a person already decided cannot be changed or
-       * dropped here. A match given back exactly as it is passes through.
-       */
-      setMatches: (next: ReconciliationMatch[]) => {
-        if (!Array.isArray(next)) {
-          throw new BookiError("reconciliation.set-matches-shape");
-        }
-        const { bankLines, openPosts } = lists();
-        const current = context.store.get().matches;
-        const same = (a: ReconciliationMatch, b: ReconciliationMatch) =>
-          a.status === b.status &&
-          a.bankLineIds.join() === b.bankLineIds.join() &&
-          a.postIds.join() === b.postIds.join();
-        for (const decided of current.filter((match) => match.status !== "suggested")) {
-          const kept = next.find((match) => match.id === decided.id);
-          if (!kept || !same(kept, decided)) {
-            throw new BookiError("reconciliation.decided-stays", { id: decided.id, status: decided.status });
-          }
-        }
-        let checked: ReconciliationMatch[] = [];
-        for (const given of next) {
-          const before = current.find((match) => match.id === given.id);
-          // A match kept as it was is the stored one, not the copy given: extra fields or a changed source never get in.
-          let match: ReconciliationMatch = before && same(given, before) ? before : given;
-          if (!before || !same(given, before)) {
-            if (given.status && given.status !== "suggested") {
-              throw new BookiError("reconciliation.only-a-person-decides", {
-                id: String(given.id ?? "new"),
-                status: String(given.status),
-              });
-            }
-            match = {
-              id: given.id ?? nextId([...current, ...checked]),
-              bankLineIds: given.bankLineIds,
-              postIds: given.postIds,
-              status: "suggested",
-              source: "agent",
-            };
-          }
-          if (match.status !== "rejected") {
-            validateMatch(bankLines, openPosts, checked, match.bankLineIds, match.postIds);
-          }
-          checked = [...checked, match];
-        }
-        return commit(checked, "set-matches");
-      },
-      assertReconciled: () => {
-        const { bankLines } = lists();
-        return assertReconciled(bankLines, context.store.get().matches);
-      },
-    };
-  },
+  api: (context): BankReconciliationApi => bankReconciliationApi(context),
   slots: (slot) => ({
     root: slot({
       role: "group",

@@ -12,7 +12,7 @@ import {
 } from "@booki-aui/core/invoice";
 import { BookiError } from "@booki-aui/core/msg";
 import { parseToMinor } from "@booki-aui/core/money";
-import { createChange, definePrimitive } from "@ui-sdk/core";
+import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { refuseDenied } from "./access.js";
 import { personOnly } from "./person-only.js";
 
@@ -70,6 +70,243 @@ export function nextLineId(lines: InvoiceLine[]): string {
 export const LINE_FORMAT =
   'addLine({ description: "Kursdag", quantity: 2.5, unitPriceMinor: 98000, taxRate: 25 }); price ex VAT; also taxCategory, discountPercent';
 
+function invoiceEditorState(options: Options) {
+  const invoice = options.invoice ?? options.defaultInvoice ?? EMPTY;
+  return {
+    invoice,
+    locale: options.locale ?? "en-US",
+    refusal: "",
+    drafts: {} as Record<string, string>,
+    // Read before the first try, so an agent writes a line right the first time.
+    lineFormat: LINE_FORMAT,
+    ...derive(invoice, options.others ?? []),
+  };
+}
+
+/** What `invoiceEditor` keeps in its state: what its parts render and an agent reads. */
+export interface InvoiceEditorState extends ReturnType<typeof invoiceEditorState> {}
+
+function invoiceEditorApi(context: PrimitiveContext<Options, InvoiceEditorState, string>) {
+  const change = createChange(context);
+  const others = () => context.options().others ?? [];
+  context.onOptions(() => {
+    const { locale } = context.options();
+    if (locale && locale !== context.store.get().locale) context.store.set({ locale });
+  });
+  const commit = (next: Invoice, reason: string, event?: Event) => {
+    const ok = change("invoice", next, { reason, event });
+    if (ok) context.store.set({ refusal: "", ...derive(next, others()) });
+    return ok;
+  };
+  const draft = () => {
+    const invoice = context.store.get().invoice;
+    if (invoice.status !== "draft") {
+      throw new Error(
+        `${invoice.kind === "credit-note" ? "Credit note" : "Invoice"} ${invoice.number ?? invoice.id} is ${invoice.status} and cannot be edited. Correct it with a credit note.`,
+      );
+    }
+    return invoice;
+  };
+  const shown = <T>(run: () => T): T => {
+    try {
+      return run();
+    } catch (error) {
+      context.store.set({ refusal: (error as Error).message });
+      throw error;
+    }
+  };
+
+  function addLine(
+    description: string,
+    quantityMilli: number,
+    unitPriceMinor: number,
+    taxCategory: TaxCategory = "S",
+    taxRateBp = 0,
+    discountBp = 0,
+    event?: Event,
+  ) {
+    const invoice = draft();
+    const line = validateInvoiceLine({
+      id: nextLineId(invoice.lines),
+      description: String(description ?? ""),
+      quantityMilli,
+      unitPriceMinor,
+      taxCategory,
+      taxRateBp,
+      ...(discountBp ? { discountBp } : {}),
+    });
+    return commit({ ...invoice, lines: [...invoice.lines, line] }, "add-line", event);
+  }
+
+  function setLine(lineId: string, patch: InvoiceLinePatch, event?: Event) {
+    const invoice = draft();
+    const current = invoice.lines.find((line) => line.id === String(lineId));
+    if (!current) {
+      throw new BookiError("invoice.no-line", {
+        id: String(lineId),
+        lines: invoice.lines.map((line) => line.id).join(", ") || "none",
+      });
+    }
+    if (typeof patch !== "object" || patch === null) {
+      throw new Error("setLine takes a line id and an object of the fields to change.");
+    }
+    const next = validateInvoiceLine({ ...current, ...invoiceLineFields(patch, current.id), id: current.id });
+    return commit(
+      { ...invoice, lines: invoice.lines.map((line) => (line.id === current.id ? next : line)) },
+      "set-line",
+      event,
+    );
+  }
+
+  function removeLine(lineId: string, event?: Event) {
+    const invoice = draft();
+    if (!invoice.lines.some((line) => line.id === String(lineId))) {
+      throw new BookiError("invoice.no-line", {
+        id: String(lineId),
+        lines: invoice.lines.map((line) => line.id).join(", ") || "none",
+      });
+    }
+    return commit(
+      { ...invoice, lines: invoice.lines.filter((line) => line.id !== String(lineId)) },
+      "remove-line",
+      event,
+    );
+  }
+
+  function setCustomerTaxId(value: string, event?: Event) {
+    const invoice = draft();
+    const text = String(value ?? "").trim();
+    const { customerTaxId: _old, ...rest } = invoice;
+    return commit(text ? { ...rest, customerTaxId: text } : rest, "set-customer-tax-id", event);
+  }
+
+  /** One line given as an object with the names people use (see invoiceLineFields). */
+  function addLineFrom(input: unknown, event?: Event) {
+    const invoice = draft();
+    const id = nextLineId(invoice.lines);
+    const fields = invoiceLineFields(input, id);
+    const missing = (["quantityMilli", "unitPriceMinor"] as const).filter((key) => fields[key] === undefined);
+    if (missing.length) {
+      throw new BookiError("invoice.line-missing", {
+        id,
+        fields: missing.map((key) => (key === "quantityMilli" ? "quantity" : key)).join(", "),
+      });
+    }
+    const line = validateInvoiceLine({
+      description: "",
+      taxCategory: "S",
+      taxRateBp: 0,
+      ...fields,
+      id,
+      quantityMilli: fields.quantityMilli as number,
+      unitPriceMinor: fields.unitPriceMinor as number,
+    } as InvoiceLine);
+    return commit({ ...invoice, lines: [...invoice.lines, line] }, "add-line", event);
+  }
+
+  return {
+    /**
+     * Add a line: one object, `{ description, quantity, unitPriceMinor, taxRate }`
+     * (also `quantityMilli`, `taxRateBp`, `taxCategory`, `discountPercent`), or the
+     * positional form (description, quantityMilli, unitPriceMinor, taxCategory, taxRateBp, discountBp).
+     */
+    addLine: (
+      description: string | Record<string, unknown>,
+      quantityMilli?: number,
+      unitPriceMinor?: number,
+      taxCategory?: TaxCategory,
+      taxRateBp?: number,
+      discountBp?: number,
+    ) =>
+      typeof description === "object" && description !== null
+        ? addLineFrom(description)
+        : addLine(description, quantityMilli as number, unitPriceMinor as number, taxCategory, taxRateBp, discountBp),
+    setLine: (lineId: string, patch: InvoiceLinePatch) => setLine(lineId, patch),
+    removeLine: (lineId: string) => removeLine(lineId),
+    setCustomerTaxId: (value: string) => setCustomerTaxId(textOf(value, "setCustomerTaxId")),
+    /** Replace the lines of a draft (history and staging restore through this). */
+    setInvoice: (next: Invoice) => {
+      const invoice = draft();
+      if (!next || !Array.isArray(next.lines)) throw new Error("setInvoice expects an invoice with lines.");
+      // Status and number are never taken from the caller.
+      const { customerTaxId: _old, ...rest } = invoice;
+      return commit(
+        {
+          ...rest,
+          lines: next.lines.map((line, i) => {
+            const id = String((line as { id?: unknown }).id ?? `l${i + 1}`);
+            return validateInvoiceLine({
+              description: "",
+              taxCategory: "S",
+              taxRateBp: 0,
+              ...invoiceLineFields(line, id),
+              id,
+            } as InvoiceLine);
+          }),
+          ...(next.customerTaxId ? { customerTaxId: next.customerTaxId } : {}),
+        },
+        "set-invoice",
+      );
+    },
+    /** Agent: throws with everything that still stops the invoice from being finalized. */
+    assertFinalizable: () => {
+      const invoice = draft();
+      const issues = invoiceIssues(invoice, others());
+      if (issues.length > 0) throw new Error(`Not ready to finalize: ${issues.join(" ")}`);
+      return invoiceTotals(invoice.lines);
+    },
+    // Everything below is for a person using the composed editor. It is not
+    // in `agent.actions`, so the bridge refuses a step that names it.
+    addLineByPerson: (event?: Event) => shown(() => addLine("", 1000, 0, "S", 2500, 0, event)),
+    removeLineByPerson: (lineId: string, event?: Event) => shown(() => removeLine(lineId, event)),
+    pickTax: (lineId: string, value: string, event?: Event) =>
+      shown(() => {
+        const [category = "S", rate = "0"] = value.split(":");
+        return setLine(lineId, { taxCategory: category as TaxCategory, taxRateBp: Number(rate) }, event);
+      }),
+    /** Hold what is being typed in a cell until blur or Enter. */
+    setDraft: (cell: string, text: string) => {
+      context.store.set({ drafts: { ...context.store.get().drafts, [cell]: text } });
+    },
+    /** Commit a typed cell. Refused text is dropped and the cell shows the invoice again. */
+    commitDraft: (cell: string, event?: Event) => {
+      const { drafts } = context.store.get();
+      if (!(cell in drafts)) return false;
+      const { [cell]: text = "", ...rest } = drafts;
+      context.store.set({ drafts: rest });
+      const [lineId = "", field = ""] = cell.split("|");
+      return shown(() => {
+        if (field === "taxId") return setCustomerTaxId(text, event);
+        if (field === "description") return setLine(lineId, { description: text }, event);
+        if (field === "unitPrice") {
+          const invoice = context.store.get().invoice;
+          const minor = parseToMinor(text, invoice.currency as Parameters<typeof parseToMinor>[1], {
+            locale: context.options().locale,
+          });
+          if (minor === null || minor < 0) throw new Error(`"${text}" is not an amount.`);
+          return setLine(lineId, { unitPriceMinor: minor }, event);
+        }
+        const n = Number(text.trim().replace(",", "."));
+        if (text.trim() === "" || !Number.isFinite(n) || n < 0) throw new Error(`"${text}" is not a number.`);
+        return field === "quantity"
+          ? setLine(lineId, { quantityMilli: Math.round(n * 1000) }, event)
+          : setLine(lineId, { discountBp: Math.round(n * 100) }, event);
+      });
+    },
+    /** Person only. Fixes the invoice under `nextNumber`. */
+    finalize: (event?: Event) =>
+      shown(() => {
+        refuseDenied(context.options(), "finalize");
+        const number = String(context.options().nextNumber ?? "").trim();
+        if (number === "") throw new Error("Pass `nextNumber`: a finalized invoice needs a number.");
+        return commit(finalizeInvoice(draft(), number, others()), "finalize", event);
+      }),
+  };
+}
+
+/** What `invoiceEditor`'s api offers: its parts, a controller and, through `agent.actions`, an agent. */
+export interface InvoiceEditorApi extends ReturnType<typeof invoiceEditorApi> {}
+
 export const invoiceEditor = definePrimitive({
   name: "invoice-editor",
   options: {
@@ -82,237 +319,10 @@ export const invoiceEditor = definePrimitive({
     onInvoiceChange: "callback",
   },
   controlled: ["invoice", "totals", "issues", "finalizable", "lineFormat"],
-  state: (options: Options) => {
-    const invoice = options.invoice ?? options.defaultInvoice ?? EMPTY;
-    return {
-      invoice,
-      locale: options.locale ?? "en-US",
-      refusal: "",
-      drafts: {} as Record<string, string>,
-      // Read before the first try, so an agent writes a line right the first time.
-      lineFormat: LINE_FORMAT,
-      ...derive(invoice, options.others ?? []),
-    };
-  },
+  state: (options: Options): InvoiceEditorState => invoiceEditorState(options),
   sync: (options: Options) =>
     options.invoice === undefined ? {} : { invoice: options.invoice, ...derive(options.invoice, options.others ?? []) },
-  api: (context) => {
-    const change = createChange(context);
-    const others = () => context.options().others ?? [];
-    context.onOptions(() => {
-      const { locale } = context.options();
-      if (locale && locale !== context.store.get().locale) context.store.set({ locale });
-    });
-    const commit = (next: Invoice, reason: string, event?: Event) => {
-      const ok = change("invoice", next, { reason, event });
-      if (ok) context.store.set({ refusal: "", ...derive(next, others()) });
-      return ok;
-    };
-    const draft = () => {
-      const invoice = context.store.get().invoice;
-      if (invoice.status !== "draft") {
-        throw new Error(
-          `${invoice.kind === "credit-note" ? "Credit note" : "Invoice"} ${invoice.number ?? invoice.id} is ${invoice.status} and cannot be edited. Correct it with a credit note.`,
-        );
-      }
-      return invoice;
-    };
-    const shown = <T>(run: () => T): T => {
-      try {
-        return run();
-      } catch (error) {
-        context.store.set({ refusal: (error as Error).message });
-        throw error;
-      }
-    };
-
-    function addLine(
-      description: string,
-      quantityMilli: number,
-      unitPriceMinor: number,
-      taxCategory: TaxCategory = "S",
-      taxRateBp = 0,
-      discountBp = 0,
-      event?: Event,
-    ) {
-      const invoice = draft();
-      const line = validateInvoiceLine({
-        id: nextLineId(invoice.lines),
-        description: String(description ?? ""),
-        quantityMilli,
-        unitPriceMinor,
-        taxCategory,
-        taxRateBp,
-        ...(discountBp ? { discountBp } : {}),
-      });
-      return commit({ ...invoice, lines: [...invoice.lines, line] }, "add-line", event);
-    }
-
-    function setLine(lineId: string, patch: InvoiceLinePatch, event?: Event) {
-      const invoice = draft();
-      const current = invoice.lines.find((line) => line.id === String(lineId));
-      if (!current) {
-        throw new BookiError("invoice.no-line", {
-          id: String(lineId),
-          lines: invoice.lines.map((line) => line.id).join(", ") || "none",
-        });
-      }
-      if (typeof patch !== "object" || patch === null) {
-        throw new Error("setLine takes a line id and an object of the fields to change.");
-      }
-      const next = validateInvoiceLine({ ...current, ...invoiceLineFields(patch, current.id), id: current.id });
-      return commit(
-        { ...invoice, lines: invoice.lines.map((line) => (line.id === current.id ? next : line)) },
-        "set-line",
-        event,
-      );
-    }
-
-    function removeLine(lineId: string, event?: Event) {
-      const invoice = draft();
-      if (!invoice.lines.some((line) => line.id === String(lineId))) {
-        throw new BookiError("invoice.no-line", {
-          id: String(lineId),
-          lines: invoice.lines.map((line) => line.id).join(", ") || "none",
-        });
-      }
-      return commit(
-        { ...invoice, lines: invoice.lines.filter((line) => line.id !== String(lineId)) },
-        "remove-line",
-        event,
-      );
-    }
-
-    function setCustomerTaxId(value: string, event?: Event) {
-      const invoice = draft();
-      const text = String(value ?? "").trim();
-      const { customerTaxId: _old, ...rest } = invoice;
-      return commit(text ? { ...rest, customerTaxId: text } : rest, "set-customer-tax-id", event);
-    }
-
-    /** One line given as an object with the names people use (see invoiceLineFields). */
-    function addLineFrom(input: unknown, event?: Event) {
-      const invoice = draft();
-      const id = nextLineId(invoice.lines);
-      const fields = invoiceLineFields(input, id);
-      const missing = (["quantityMilli", "unitPriceMinor"] as const).filter((key) => fields[key] === undefined);
-      if (missing.length) {
-        throw new BookiError("invoice.line-missing", {
-          id,
-          fields: missing.map((key) => (key === "quantityMilli" ? "quantity" : key)).join(", "),
-        });
-      }
-      const line = validateInvoiceLine({
-        description: "",
-        taxCategory: "S",
-        taxRateBp: 0,
-        ...fields,
-        id,
-        quantityMilli: fields.quantityMilli as number,
-        unitPriceMinor: fields.unitPriceMinor as number,
-      } as InvoiceLine);
-      return commit({ ...invoice, lines: [...invoice.lines, line] }, "add-line", event);
-    }
-
-    return {
-      /**
-       * Add a line: one object, `{ description, quantity, unitPriceMinor, taxRate }`
-       * (also `quantityMilli`, `taxRateBp`, `taxCategory`, `discountPercent`), or the
-       * positional form (description, quantityMilli, unitPriceMinor, taxCategory, taxRateBp, discountBp).
-       */
-      addLine: (
-        description: string | Record<string, unknown>,
-        quantityMilli?: number,
-        unitPriceMinor?: number,
-        taxCategory?: TaxCategory,
-        taxRateBp?: number,
-        discountBp?: number,
-      ) =>
-        typeof description === "object" && description !== null
-          ? addLineFrom(description)
-          : addLine(description, quantityMilli as number, unitPriceMinor as number, taxCategory, taxRateBp, discountBp),
-      setLine: (lineId: string, patch: InvoiceLinePatch) => setLine(lineId, patch),
-      removeLine: (lineId: string) => removeLine(lineId),
-      setCustomerTaxId: (value: string) => setCustomerTaxId(textOf(value, "setCustomerTaxId")),
-      /** Replace the lines of a draft (history and staging restore through this). */
-      setInvoice: (next: Invoice) => {
-        const invoice = draft();
-        if (!next || !Array.isArray(next.lines)) throw new Error("setInvoice expects an invoice with lines.");
-        // Status and number are never taken from the caller.
-        const { customerTaxId: _old, ...rest } = invoice;
-        return commit(
-          {
-            ...rest,
-            lines: next.lines.map((line, i) => {
-              const id = String((line as { id?: unknown }).id ?? `l${i + 1}`);
-              return validateInvoiceLine({
-                description: "",
-                taxCategory: "S",
-                taxRateBp: 0,
-                ...invoiceLineFields(line, id),
-                id,
-              } as InvoiceLine);
-            }),
-            ...(next.customerTaxId ? { customerTaxId: next.customerTaxId } : {}),
-          },
-          "set-invoice",
-        );
-      },
-      /** Agent: throws with everything that still stops the invoice from being finalized. */
-      assertFinalizable: () => {
-        const invoice = draft();
-        const issues = invoiceIssues(invoice, others());
-        if (issues.length > 0) throw new Error(`Not ready to finalize: ${issues.join(" ")}`);
-        return invoiceTotals(invoice.lines);
-      },
-      // Everything below is for a person using the composed editor. It is not
-      // in `agent.actions`, so the bridge refuses a step that names it.
-      addLineByPerson: (event?: Event) => shown(() => addLine("", 1000, 0, "S", 2500, 0, event)),
-      removeLineByPerson: (lineId: string, event?: Event) => shown(() => removeLine(lineId, event)),
-      pickTax: (lineId: string, value: string, event?: Event) =>
-        shown(() => {
-          const [category = "S", rate = "0"] = value.split(":");
-          return setLine(lineId, { taxCategory: category as TaxCategory, taxRateBp: Number(rate) }, event);
-        }),
-      /** Hold what is being typed in a cell until blur or Enter. */
-      setDraft: (cell: string, text: string) => {
-        context.store.set({ drafts: { ...context.store.get().drafts, [cell]: text } });
-      },
-      /** Commit a typed cell. Refused text is dropped and the cell shows the invoice again. */
-      commitDraft: (cell: string, event?: Event) => {
-        const { drafts } = context.store.get();
-        if (!(cell in drafts)) return false;
-        const { [cell]: text = "", ...rest } = drafts;
-        context.store.set({ drafts: rest });
-        const [lineId = "", field = ""] = cell.split("|");
-        return shown(() => {
-          if (field === "taxId") return setCustomerTaxId(text, event);
-          if (field === "description") return setLine(lineId, { description: text }, event);
-          if (field === "unitPrice") {
-            const invoice = context.store.get().invoice;
-            const minor = parseToMinor(text, invoice.currency as Parameters<typeof parseToMinor>[1], {
-              locale: context.options().locale,
-            });
-            if (minor === null || minor < 0) throw new Error(`"${text}" is not an amount.`);
-            return setLine(lineId, { unitPriceMinor: minor }, event);
-          }
-          const n = Number(text.trim().replace(",", "."));
-          if (text.trim() === "" || !Number.isFinite(n) || n < 0) throw new Error(`"${text}" is not a number.`);
-          return field === "quantity"
-            ? setLine(lineId, { quantityMilli: Math.round(n * 1000) }, event)
-            : setLine(lineId, { discountBp: Math.round(n * 100) }, event);
-        });
-      },
-      /** Person only. Fixes the invoice under `nextNumber`. */
-      finalize: (event?: Event) =>
-        shown(() => {
-          refuseDenied(context.options(), "finalize");
-          const number = String(context.options().nextNumber ?? "").trim();
-          if (number === "") throw new Error("Pass `nextNumber`: a finalized invoice needs a number.");
-          return commit(finalizeInvoice(draft(), number, others()), "finalize", event);
-        }),
-    };
-  },
+  api: (context): InvoiceEditorApi => invoiceEditorApi(context),
   slots: (slot) => {
     const read = (state: { invoice: Invoice; locale: string; drafts: Record<string, string> }, cell: string) => {
       if (cell in state.drafts) return state.drafts[cell] ?? "";

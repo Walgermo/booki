@@ -1,5 +1,5 @@
 import { funnel, type FunnelStep, type FunnelStepInput } from "@booki-aui/core/funnel";
-import { definePrimitive } from "@ui-sdk/core";
+import { definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { createDrill, shownIn } from "./drill.js";
 
 export type Details = { reason: string; source?: string; cancel?: () => void };
@@ -25,6 +25,36 @@ export function derive(options: Options, drill: string | null) {
   };
 }
 
+function funnelChartState(options: Options) {
+  const drill = options.drill ?? options.defaultDrill ?? null;
+  return { drill, refusal: "", ...derive(options, drill) };
+}
+
+/** What `funnelChart` keeps in its state: what its parts render and an agent reads. */
+export interface FunnelChartState extends ReturnType<typeof funnelChartState> {}
+
+function funnelChartApi(context: PrimitiveContext<Options, FunnelChartState, string>) {
+  context.onOptions((options) => {
+    const drill = options.drill === undefined ? context.store.get().drill : options.drill;
+    context.store.set(derive(options, drill));
+  });
+  const refresh = () => context.store.set({ refusal: "", ...derive(context.options(), context.store.get().drill) });
+  const drill = createDrill(
+    context as never,
+    () => context.store.get().steps.map((step) => step.id),
+    "funnel.no-step",
+    refresh,
+  );
+  return {
+    /** Agent: drill into one step by id; null clears it. */
+    drill: (id: string | null) => drill(id),
+    drillByPerson: (id: string | null, event?: Event) => shownIn(context as never, () => drill(id, event)),
+  };
+}
+
+/** What `funnelChart`'s api offers: its parts, a controller and, through `agent.actions`, an agent. */
+export interface FunnelChartApi extends ReturnType<typeof funnelChartApi> {}
+
 /**
  * A conversion funnel: how many records reached each step, the share of the
  * step before (`stepConversionPct`) and of the first (`overallConversionPct`),
@@ -41,29 +71,9 @@ export const funnelChart = definePrimitive({
     onDrillChange: "callback",
   },
   controlled: ["currency", "steps", "biggestDropId", "issues", "drill", "drilled"],
-  state: (options: Options) => {
-    const drill = options.drill ?? options.defaultDrill ?? null;
-    return { drill, refusal: "", ...derive(options, drill) };
-  },
+  state: (options: Options): FunnelChartState => funnelChartState(options),
   sync: (options: Options) => (options.drill === undefined ? {} : { drill: options.drill }),
-  api: (context) => {
-    context.onOptions((options) => {
-      const drill = options.drill === undefined ? context.store.get().drill : options.drill;
-      context.store.set(derive(options, drill));
-    });
-    const refresh = () => context.store.set({ refusal: "", ...derive(context.options(), context.store.get().drill) });
-    const drill = createDrill(
-      context as never,
-      () => context.store.get().steps.map((step) => step.id),
-      "funnel.no-step",
-      refresh,
-    );
-    return {
-      /** Agent: drill into one step by id; null clears it. */
-      drill: (id: string | null) => drill(id),
-      drillByPerson: (id: string | null, event?: Event) => shownIn(context as never, () => drill(id, event)),
-    };
-  },
+  api: (context): FunnelChartApi => funnelChartApi(context),
   slots: (slot) => ({
     root: slot({
       role: "group",

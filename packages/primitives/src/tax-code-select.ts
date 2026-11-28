@@ -1,5 +1,5 @@
 import type { TaxCode } from "@booki-aui/core/locale";
-import { createChange, definePrimitive } from "@ui-sdk/core";
+import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { asEvent } from "./fields.js";
 import { isLocked, lockOptions, lockState, restoreSelect, selectLockAttrs } from "./lock.js";
 import { itemsHint, refuseUnknown, shownItems } from "./offered.js";
@@ -58,6 +58,52 @@ export function pickInitial(codes: TaxCode[], value?: string, defaultValue?: str
   return codes[0];
 }
 
+function taxCodeSelectApi(context: PrimitiveContext<TaxCodeSelectOptions, TaxCodeSelectState, string>) {
+  const change = createChange(context);
+
+  function apply(code: TaxCode, reason: string, event?: Event) {
+    const ok = change("value", code.code, { reason, event });
+    if (!ok) return false;
+    context.store.set({
+      percent: code.percent,
+      codeLabel: code.label,
+    });
+    return true;
+  }
+
+  const picker = createPicker(context, {
+    commit: (key, why) => {
+      const code = resolveCode(context.store.get().codes, key);
+      return code ? apply(code, why.reason, why.event) : false;
+    },
+    text: (state) => state.codeLabel,
+  });
+
+  const methods = {
+    picker,
+    setTaxCode: (raw: string, event?: unknown) => {
+      const { codes } = context.store.get();
+      const selected = resolveCode(codes, String(raw));
+      if (!selected) refuseUnknown("select.unknown-tax-code", toItems(codes), raw);
+      return apply(selected, "set-tax-code", asEvent(event));
+    },
+    /** Same as setTaxCode, and "" empties it: history and staging restore `value` through set<Key>. */
+    setValue: (raw: string, event?: unknown): boolean =>
+      raw === "" ? methods.clear() : methods.setTaxCode(raw, event),
+    /** No tax code: never another one. */
+    clear: (): boolean => {
+      const ok = change("value", "", { reason: "clear" });
+      if (ok) context.store.set({ percent: 0, codeLabel: "" });
+      return ok;
+    },
+    allItems: () => toItems(context.store.get().codes),
+  };
+  return methods;
+}
+
+/** What `taxCodeSelect`'s api offers: its parts, a controller and, through `agent.actions`, an agent. */
+export interface TaxCodeSelectApi extends ReturnType<typeof taxCodeSelectApi> {}
+
 /**
  * Closed tax / MVA picker. Agents call setTaxCode; inventing codes is refused.
  * Snapshot includes value, percent, codeLabel, items.
@@ -105,48 +151,7 @@ export const taxCodeSelect = definePrimitive({
     }
     return partial;
   },
-  api: (context) => {
-    const change = createChange(context);
-
-    function apply(code: TaxCode, reason: string, event?: Event) {
-      const ok = change("value", code.code, { reason, event });
-      if (!ok) return false;
-      context.store.set({
-        percent: code.percent,
-        codeLabel: code.label,
-      });
-      return true;
-    }
-
-    const picker = createPicker(context, {
-      commit: (key, why) => {
-        const code = resolveCode(context.store.get().codes, key);
-        return code ? apply(code, why.reason, why.event) : false;
-      },
-      text: (state) => state.codeLabel,
-    });
-
-    const methods = {
-      picker,
-      setTaxCode: (raw: string, event?: unknown) => {
-        const { codes } = context.store.get();
-        const selected = resolveCode(codes, String(raw));
-        if (!selected) refuseUnknown("select.unknown-tax-code", toItems(codes), raw);
-        return apply(selected, "set-tax-code", asEvent(event));
-      },
-      /** Same as setTaxCode, and "" empties it: history and staging restore `value` through set<Key>. */
-      setValue: (raw: string, event?: unknown): boolean =>
-        raw === "" ? methods.clear() : methods.setTaxCode(raw, event),
-      /** No tax code: never another one. */
-      clear: (): boolean => {
-        const ok = change("value", "", { reason: "clear" });
-        if (ok) context.store.set({ percent: 0, codeLabel: "" });
-        return ok;
-      },
-      allItems: () => toItems(context.store.get().codes),
-    };
-    return methods;
-  },
+  api: (context): TaxCodeSelectApi => taxCodeSelectApi(context),
   slots: (slot) => ({
     root: slot({
       attrs: (state) => ({

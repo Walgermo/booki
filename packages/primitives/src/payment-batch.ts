@@ -12,7 +12,7 @@ import {
 import { isValidKid } from "@booki-aui/core/kid";
 import { BookiError } from "@booki-aui/core/msg";
 import { normalizeQuery, tableView, type TableColumn, type TableQuery } from "@booki-aui/core/table";
-import { createChange, definePrimitive } from "@ui-sdk/core";
+import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { refuseDenied } from "./access.js";
 import { freshQuery, queryMethods, queryOptionKinds, type QueryOptions, type TablePaging } from "./table-query.js";
 import { QUERY_FORMAT, commitSecret } from "./fields.js";
@@ -125,6 +125,133 @@ export function derive(batch: Batch, required: number, hidden = true) {
   };
 }
 
+function paymentBatchState(options: Options) {
+  const batch = options.batch ?? options.defaultBatch ?? EMPTY;
+  const query =
+    options.query ?? freshQuery(paymentColumns, wholeAbove(options.pageSize, DEFAULT_PAGE_SIZE), options.defaultQuery);
+  return {
+    batch,
+    refusal: "",
+    queryFormat: QUERY_FORMAT,
+    query,
+    ...derive(batch, options.requiredApprovals ?? 2, hidesReferences(options)),
+    ...deriveList(batch, query, hidesReferences(options)),
+  };
+}
+
+/** What `paymentBatch` keeps in its state: what its parts render and an agent reads. */
+export interface PaymentBatchState extends ReturnType<typeof paymentBatchState> {}
+
+function paymentBatchApi(context: PrimitiveContext<Options, PaymentBatchState, string>) {
+  const change = createChange(context);
+  const required = () => context.options().requiredApprovals ?? 2;
+  context.onOptions((options) => {
+    const state = context.store.get();
+    const query = options.query ?? state.query;
+    const batch = options.batch ?? state.batch;
+    const hidden = hidesReferences(options);
+    // `payments` as well as the page: turning on `secretReference` hides both.
+    context.store.set({
+      query,
+      payments: derive(batch, options.requiredApprovals ?? 2, hidden).payments,
+      ...deriveList(batch, query, hidden),
+    });
+  });
+  const commit = (next: Batch, reason: string, event?: Event) => {
+    // The bridge hears the batch without account numbers; the owner hears all of it.
+    const shown = {
+      ...next,
+      debitAccount: next.debitAccount ? "[redacted]" : "",
+      items: next.items.map(({ creditorAccount: _secret, ...rest }) =>
+        shownReference(rest, hidesReferences(context.options())),
+      ),
+    };
+    const ok = commitSecret(context as never, change as never, "batch", next, shown, { reason, event });
+    if (ok && context.options().batch === undefined) {
+      const hidden = hidesReferences(context.options());
+      context.store.set({
+        refusal: "",
+        ...derive(next, required(), hidden),
+        ...deriveList(next, context.store.get().query, hidden),
+      });
+    } else if (ok) context.store.set({ refusal: "" });
+    return ok;
+  };
+  const table = queryMethods({
+    columns: () => paymentColumns as TableColumn<never>[],
+    query: () => context.store.get().query,
+    pageCount: () => context.store.get().view.pageCount,
+    apply: (next, reason, event) => {
+      // Throws on a bad query, before anything changes.
+      normalizeQuery(paymentColumns, next);
+      const ok = change("query", next, { reason, event });
+      if (ok)
+        context.store.set(
+          deriveList(context.store.get().batch, context.store.get().query, hidesReferences(context.options())),
+        );
+      return ok;
+    },
+    refuse: (message) => {
+      if (context.store.get().refusal !== message) context.store.set({ refusal: message });
+    },
+  });
+  const shown = <T>(run: () => T): T => {
+    try {
+      return run();
+    } catch (error) {
+      context.store.set({ refusal: (error as Error).message });
+      throw error;
+    }
+  };
+  function remove(id: string, event?: Event) {
+    const batch = context.store.get().batch;
+    if (!batch.items.some((item) => item.id === String(id))) {
+      throw new BookiError("batch.no-payment", {
+        id: String(id),
+        ids: batch.items.map((item) => item.id).join(", ") || "none",
+      });
+    }
+    return commit(
+      setBatchItems(
+        batch,
+        batch.items.filter((item) => item.id !== String(id)),
+      ),
+      "remove-payment",
+      event,
+    );
+  }
+  return {
+    ...table,
+    /** Agent or person: take a payment out. Every approval is dropped. */
+    removePayment: (id: string) => remove(id),
+    removeByPerson: (id: string, event?: Event) => shown(() => remove(id, event)),
+    /** Person only. */
+    approve: (event?: Event) =>
+      shown(() => {
+        refuseDenied(context.options(), "approve");
+        return commit(
+          approveBatch(context.store.get().batch, String(context.options().actor ?? ""), new Date().toISOString()),
+          "approve-batch",
+          event,
+        );
+      }),
+    /** Person only. */
+    release: (event?: Event) =>
+      shown(() => {
+        refuseDenied(context.options(), "release");
+        return commit(releaseBatch(context.store.get().batch, required()), "release-batch", event);
+      }),
+    /** Agent: throws until enough people have approved this exact batch. */
+    assertReleasable: () => {
+      assertReleasable(context.store.get().batch, required());
+      return { releasable: true };
+    },
+  };
+}
+
+/** What `paymentBatch`'s api offers: its parts, a controller and, through `agent.actions`, an agent. */
+export interface PaymentBatchApi extends ReturnType<typeof paymentBatchApi> {}
+
 /**
  * A batch of outgoing payments that needs two people. An agent reads the
  * payments without their account numbers, sees duplicates in `issues`, may
@@ -164,132 +291,14 @@ export const paymentBatch = definePrimitive({
     "totals",
     "queryFormat",
   ],
-  state: (options: Options) => {
-    const batch = options.batch ?? options.defaultBatch ?? EMPTY;
-    const query =
-      options.query ??
-      freshQuery(paymentColumns, wholeAbove(options.pageSize, DEFAULT_PAGE_SIZE), options.defaultQuery);
-    return {
-      batch,
-      refusal: "",
-      queryFormat: QUERY_FORMAT,
-      query,
-      ...derive(batch, options.requiredApprovals ?? 2, hidesReferences(options)),
-      ...deriveList(batch, query, hidesReferences(options)),
-    };
-  },
+  state: (options: Options): PaymentBatchState => paymentBatchState(options),
   sync: (options: Options) => ({
     ...(options.batch === undefined
       ? {}
       : { batch: options.batch, ...derive(options.batch, options.requiredApprovals ?? 2, hidesReferences(options)) }),
     ...(options.query === undefined ? {} : { query: options.query }),
   }),
-  api: (context) => {
-    const change = createChange(context);
-    const required = () => context.options().requiredApprovals ?? 2;
-    context.onOptions((options) => {
-      const state = context.store.get();
-      const query = options.query ?? state.query;
-      const batch = options.batch ?? state.batch;
-      const hidden = hidesReferences(options);
-      // `payments` as well as the page: turning on `secretReference` hides both.
-      context.store.set({
-        query,
-        payments: derive(batch, options.requiredApprovals ?? 2, hidden).payments,
-        ...deriveList(batch, query, hidden),
-      });
-    });
-    const commit = (next: Batch, reason: string, event?: Event) => {
-      // The bridge hears the batch without account numbers; the owner hears all of it.
-      const shown = {
-        ...next,
-        debitAccount: next.debitAccount ? "[redacted]" : "",
-        items: next.items.map(({ creditorAccount: _secret, ...rest }) =>
-          shownReference(rest, hidesReferences(context.options())),
-        ),
-      };
-      const ok = commitSecret(context as never, change as never, "batch", next, shown, { reason, event });
-      if (ok && context.options().batch === undefined) {
-        const hidden = hidesReferences(context.options());
-        context.store.set({
-          refusal: "",
-          ...derive(next, required(), hidden),
-          ...deriveList(next, context.store.get().query, hidden),
-        });
-      } else if (ok) context.store.set({ refusal: "" });
-      return ok;
-    };
-    const table = queryMethods({
-      columns: () => paymentColumns as TableColumn<never>[],
-      query: () => context.store.get().query,
-      pageCount: () => context.store.get().view.pageCount,
-      apply: (next, reason, event) => {
-        // Throws on a bad query, before anything changes.
-        normalizeQuery(paymentColumns, next);
-        const ok = change("query", next, { reason, event });
-        if (ok)
-          context.store.set(
-            deriveList(context.store.get().batch, context.store.get().query, hidesReferences(context.options())),
-          );
-        return ok;
-      },
-      refuse: (message) => {
-        if (context.store.get().refusal !== message) context.store.set({ refusal: message });
-      },
-    });
-    const shown = <T>(run: () => T): T => {
-      try {
-        return run();
-      } catch (error) {
-        context.store.set({ refusal: (error as Error).message });
-        throw error;
-      }
-    };
-    function remove(id: string, event?: Event) {
-      const batch = context.store.get().batch;
-      if (!batch.items.some((item) => item.id === String(id))) {
-        throw new BookiError("batch.no-payment", {
-          id: String(id),
-          ids: batch.items.map((item) => item.id).join(", ") || "none",
-        });
-      }
-      return commit(
-        setBatchItems(
-          batch,
-          batch.items.filter((item) => item.id !== String(id)),
-        ),
-        "remove-payment",
-        event,
-      );
-    }
-    return {
-      ...table,
-      /** Agent or person: take a payment out. Every approval is dropped. */
-      removePayment: (id: string) => remove(id),
-      removeByPerson: (id: string, event?: Event) => shown(() => remove(id, event)),
-      /** Person only. */
-      approve: (event?: Event) =>
-        shown(() => {
-          refuseDenied(context.options(), "approve");
-          return commit(
-            approveBatch(context.store.get().batch, String(context.options().actor ?? ""), new Date().toISOString()),
-            "approve-batch",
-            event,
-          );
-        }),
-      /** Person only. */
-      release: (event?: Event) =>
-        shown(() => {
-          refuseDenied(context.options(), "release");
-          return commit(releaseBatch(context.store.get().batch, required()), "release-batch", event);
-        }),
-      /** Agent: throws until enough people have approved this exact batch. */
-      assertReleasable: () => {
-        assertReleasable(context.store.get().batch, required());
-        return { releasable: true };
-      },
-    };
-  },
+  api: (context): PaymentBatchApi => paymentBatchApi(context),
   slots: (slot) => ({
     root: slot({
       role: "group",

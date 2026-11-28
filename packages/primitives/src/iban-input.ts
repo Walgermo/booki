@@ -1,5 +1,5 @@
 import { extractNorwegianKontonummer, formatIban, isValidIban, normalizeIban } from "@booki-aui/core/iban";
-import { createChange, definePrimitive } from "@ui-sdk/core";
+import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { bindInputValidity, asEvent, textOf } from "./fields.js";
 import { inputLockAttrs, isLocked, lockOptions, lockState } from "./lock.js";
 
@@ -37,6 +37,31 @@ export function deriveState(options: IbanOptions): IbanState {
   };
 }
 
+function ibanInputApi(context: PrimitiveContext<IbanOptions, IbanState, string>) {
+  const change = createChange(context);
+
+  function commit(raw: string, reason: string, event?: Event) {
+    const value = normalizeIban(String(raw)).slice(0, 34);
+    const formatted = formatIban(value);
+    const isValid = value.length === 0 || isValidIban(value);
+    const kontonummer = extractNorwegianKontonummer(value);
+    // change() calls onValueChange itself, with details
+    const ok = change("value", value, { reason, event });
+    if (!ok) return false;
+    context.store.set({ formatted, isValid, kontonummer });
+    return true;
+  }
+
+  return {
+    // A person's input passes its DOM event, so the change reports their real source.
+    setIban: (raw: string, event?: unknown) => commit(textOf(raw, "setIban"), "set-iban", asEvent(event)),
+    clear: () => commit("", "clear"),
+  };
+}
+
+/** What `ibanInput`'s api offers: its parts, a controller and, through `agent.actions`, an agent. */
+export interface IbanInputApi extends ReturnType<typeof ibanInputApi> {}
+
 /**
  * Agent-ready IBAN: setIban / clear. Marked data-agent-secret.
  * The component is secret, so ui-sdk redacts every key it exposes, isValid
@@ -69,27 +94,7 @@ export const ibanInput = definePrimitive({
     }
     return partial;
   },
-  api: (context) => {
-    const change = createChange(context);
-
-    function commit(raw: string, reason: string, event?: Event) {
-      const value = normalizeIban(String(raw)).slice(0, 34);
-      const formatted = formatIban(value);
-      const isValid = value.length === 0 || isValidIban(value);
-      const kontonummer = extractNorwegianKontonummer(value);
-      // change() calls onValueChange itself, with details
-      const ok = change("value", value, { reason, event });
-      if (!ok) return false;
-      context.store.set({ formatted, isValid, kontonummer });
-      return true;
-    }
-
-    return {
-      // A person's input passes its DOM event, so the change reports their real source.
-      setIban: (raw: string, event?: unknown) => commit(textOf(raw, "setIban"), "set-iban", asEvent(event)),
-      clear: () => commit("", "clear"),
-    };
-  },
+  api: (context): IbanInputApi => ibanInputApi(context),
   slots: (slot) => ({
     root: slot({
       attrs: (state) => ({

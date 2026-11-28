@@ -1,6 +1,6 @@
 import { localToday } from "@booki-aui/core/financial-date";
 import { timeInStage, type PipelineStage, type StageDuration, type StageStay } from "@booki-aui/core/pipeline";
-import { definePrimitive } from "@ui-sdk/core";
+import { definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { createDrill, shownIn } from "./drill.js";
 
 export type Details = { reason: string; source?: string; cancel?: () => void };
@@ -33,6 +33,36 @@ export function derive(options: Options, drill: string | null) {
   };
 }
 
+function stageDurationState(options: Options) {
+  const drill = options.drill ?? options.defaultDrill ?? null;
+  return { drill, refusal: "", ...derive(options, drill) };
+}
+
+/** What `stageDuration` keeps in its state: what its parts render and an agent reads. */
+export interface StageDurationState extends ReturnType<typeof stageDurationState> {}
+
+function stageDurationApi(context: PrimitiveContext<Options, StageDurationState, string>) {
+  context.onOptions((options) => {
+    const drill = options.drill === undefined ? context.store.get().drill : options.drill;
+    context.store.set(derive(options, drill));
+  });
+  const refresh = () => context.store.set({ refusal: "", ...derive(context.options(), context.store.get().drill) });
+  const drill = createDrill(
+    context as never,
+    () => context.store.get().rows.map((row) => row.stageId),
+    "pipeline.no-stage-row",
+    refresh,
+  );
+  return {
+    /** Agent: drill into one stage by id; null clears it. */
+    drill: (stageId: string | null) => drill(stageId),
+    drillByPerson: (stageId: string | null, event?: Event) => shownIn(context as never, () => drill(stageId, event)),
+  };
+}
+
+/** What `stageDuration`'s api offers: its parts, a controller and, through `agent.actions`, an agent. */
+export interface StageDurationApi extends ReturnType<typeof stageDurationApi> {}
+
 /**
  * How long deals stay in each open stage, in whole days: the median and the
  * longest stay, the deals there now, and those longer than the stage's
@@ -50,29 +80,9 @@ export const stageDuration = definePrimitive({
     onDrillChange: "callback",
   },
   controlled: ["rows", "overTarget", "slowestId", "drill", "drilled"],
-  state: (options: Options) => {
-    const drill = options.drill ?? options.defaultDrill ?? null;
-    return { drill, refusal: "", ...derive(options, drill) };
-  },
+  state: (options: Options): StageDurationState => stageDurationState(options),
   sync: (options: Options) => (options.drill === undefined ? {} : { drill: options.drill }),
-  api: (context) => {
-    context.onOptions((options) => {
-      const drill = options.drill === undefined ? context.store.get().drill : options.drill;
-      context.store.set(derive(options, drill));
-    });
-    const refresh = () => context.store.set({ refusal: "", ...derive(context.options(), context.store.get().drill) });
-    const drill = createDrill(
-      context as never,
-      () => context.store.get().rows.map((row) => row.stageId),
-      "pipeline.no-stage-row",
-      refresh,
-    );
-    return {
-      /** Agent: drill into one stage by id; null clears it. */
-      drill: (stageId: string | null) => drill(stageId),
-      drillByPerson: (stageId: string | null, event?: Event) => shownIn(context as never, () => drill(stageId, event)),
-    };
-  },
+  api: (context): StageDurationApi => stageDurationApi(context),
   slots: (slot) => ({
     root: slot({
       role: "group",
