@@ -1,5 +1,11 @@
 # @booki/styles
 
+## 0.5.4
+
+### Patch Changes
+
+- [#213](https://github.com/Walgermo/booki/pull/213) [`d766ccd`](https://github.com/Walgermo/booki/commit/d766ccd4dcfffe6a78229b1c1d97074d37d30838) Thanks [@Walgermo](https://github.com/Walgermo)! - Smaller packages: the published files no longer include source maps (`dist` is plain ES2022 already), and `@booki-aui/styles` no longer ships its `src` folder, which nothing could import. The tarballs are about half the size. A `DataTable` now loads only the table's own sentences instead of the whole English catalogue, which cuts its first load from 39 KB to 23 KB gzipped. New entries `@booki-aui/core/msg/table` and `@booki-aui/core/msg/agent-input` hold those sentences.
+
 ## 0.5.3
 
 No changes in this release.

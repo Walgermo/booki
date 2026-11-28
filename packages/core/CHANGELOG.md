@@ -1,5 +1,27 @@
 # @booki/core
 
+## 0.5.4
+
+### Patch Changes
+
+- [#218](https://github.com/Walgermo/booki/pull/218) [`eb105e8`](https://github.com/Walgermo/booki/commit/eb105e8589c448b6f4043a0b5d7f91cc37c1fef4) Thanks [@Walgermo](https://github.com/Walgermo)! - Each control now loads only the sentences it can say. The English catalogue is put together from one file per code prefix (`@booki-aui/core/msg/voucher`, `…/msg/ledger`, and so on), and core, primitives and react throw through the slices they use. A `LedgerTable`, `VoucherComposer`, `BankReconciliation`, `TrendChart` or `PaymentBatch` loads 13–17 KB less JavaScript gzipped, about a third of its first load. The sentences, their codes and the Norwegian catalogue are unchanged, and the errors are still `instanceof BookiError`. `signObstacles` now types what it returns as its own `signoff.` codes. `@booki-aui/core/msg/check` has `hasMessageCode`, a check that works without the catalogue.
+
+- [#218](https://github.com/Walgermo/booki/pull/218) [`eb105e8`](https://github.com/Walgermo/booki/commit/eb105e8589c448b6f4043a0b5d7f91cc37c1fef4) Thanks [@Walgermo](https://github.com/Walgermo)! - Parsing typed amounts (`parseToMinor`, `parseAmountText`, and so an `AmountField` on blur) reuses its `Intl` formatters instead of making up to six per call, which is about ten times faster. The results are unchanged.
+
+- [#214](https://github.com/Walgermo/booki/pull/214) [`9e27d31`](https://github.com/Walgermo/booki/commit/9e27d31d959931a9fb0b42261e2292d7a762af20) Thanks [@Walgermo](https://github.com/Walgermo)! - Faster tables, charts and vouchers. Money, dates and numbers reuse one `Intl` formatter per locale and options instead of making one per cell, a table's search folds plain text without normalising it, its sort uses one collator, and a voucher looks its lines up by id. With 5 000 rows, a `DataTable` search or sort takes about 9 ms instead of 70. The output is unchanged. The cache is public as `@booki-aui/core/intl` (`numberFormat`, `dateTimeFormat`, `collator`).
+
+- [#211](https://github.com/Walgermo/booki/pull/211) [`48c0626`](https://github.com/Walgermo/booki/commit/48c062674f5d03664384f47ee17779f115441ad7) Thanks [@Walgermo](https://github.com/Walgermo)! - Fix rules that broke in edge cases, found by checking each invariant in `docs/invariants.md`:
+  
+  - Amount text: `"1 234 5"` is no longer read as 12345 (every space-separated group must be three digits). Lakh grouping (`12,34,567`, in locales that write it), the Swiss apostrophe (`1'234`) and Arabic-Indic digits now parse, so a formatted amount always parses back.
+  - `isValidOrgnr`, `isValidEin`, `isValidSeOrgnr` and `isValidDkCvr` refuse an extra digit instead of cutting it off.
+  - `isValidIban` checks each known country's BBAN shape, so a letter in a Norwegian account number is refused.
+  - `voucherIssues` lists an amount past the safe range as an issue instead of throwing, and sums digit-only text amounts as numbers.
+  - A period with a status Booki does not know (`"closed"`) now refuses postings instead of counting as open, and `setPeriodStatus` refuses `"toString"` and the like.
+  - `addMoney` and `subMoney` treat `"nok"` and `"NOK"` as one currency.
+  - A person-only confirm sentence that contains `"; "` is still recognised when a step joins it with others.
+
+- [#213](https://github.com/Walgermo/booki/pull/213) [`d766ccd`](https://github.com/Walgermo/booki/commit/d766ccd4dcfffe6a78229b1c1d97074d37d30838) Thanks [@Walgermo](https://github.com/Walgermo)! - Smaller packages: the published files no longer include source maps (`dist` is plain ES2022 already), and `@booki-aui/styles` no longer ships its `src` folder, which nothing could import. The tarballs are about half the size. A `DataTable` now loads only the table's own sentences instead of the whole English catalogue, which cuts its first load from 39 KB to 23 KB gzipped. New entries `@booki-aui/core/msg/table` and `@booki-aui/core/msg/agent-input` hold those sentences.
+
 ## 0.5.3
 
 No changes in this release.
