@@ -8,7 +8,7 @@ import {
   type OpenItemKind,
   type OverdueParty,
 } from "@booki-aui/core/aging";
-import { BookiError } from "@booki-aui/core/msg";
+import { agingMessages } from "@booki-aui/core/msg/aging";
 import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { DEFAULT_SNAPSHOT_POINTS, sharePercent, wholeAbove } from "./chart-math.js";
 
@@ -155,7 +155,10 @@ function agingChartApi(context: PrimitiveContext<Options, AgingChartState, strin
     if (asOf === "") throw new Error("The chart has no as-of date, so nothing is aged yet.");
     if (issues.length > 0) throw new Error(issues[0]!);
     if (!buckets.some((bucket) => bucket.id === id)) {
-      throw new BookiError("aging.no-bucket", { bucket: id, buckets: buckets.map((bucket) => bucket.id).join(", ") });
+      throw agingMessages.error("aging.no-bucket", {
+        bucket: id,
+        buckets: buckets.map((bucket) => bucket.id).join(", "),
+      });
     }
     const ok = change("drill", id, { reason: "drill", event });
     if (ok) refresh();

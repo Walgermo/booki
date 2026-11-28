@@ -1,4 +1,4 @@
-import { BookiError, msg } from "./msg.js";
+import { pipelineMessages } from "./msg-pipeline.js";
 
 /**
  * A sales pipeline: deals moving through stages towards won or lost. An agent
@@ -72,7 +72,7 @@ const ids = <T extends { id: string }>(items: readonly T[]) => items.map((item) 
 
 function stageOf(stages: readonly PipelineStage[], stageId: unknown): PipelineStage {
   const stage = stages.find((item) => item.id === String(stageId));
-  if (!stage) throw new BookiError("pipeline.no-stage", { stage: String(stageId), stages: ids(stages) });
+  if (!stage) throw pipelineMessages.error("pipeline.no-stage", { stage: String(stageId), stages: ids(stages) });
   return stage;
 }
 
@@ -80,11 +80,11 @@ function stageOf(stages: readonly PipelineStage[], stageId: unknown): PipelineSt
 export function assertStages(stages: readonly PipelineStage[]): void {
   const seen = new Set<string>();
   for (const stage of stages) {
-    if (String(stage.id ?? "").trim() === "") throw new BookiError("pipeline.stage-id");
-    if (seen.has(stage.id)) throw new BookiError("pipeline.stage-twice", { stage: stage.id });
+    if (String(stage.id ?? "").trim() === "") throw pipelineMessages.error("pipeline.stage-id");
+    if (seen.has(stage.id)) throw pipelineMessages.error("pipeline.stage-twice", { stage: stage.id });
     seen.add(stage.id);
     if (!Number.isInteger(stage.probability) || stage.probability < 0 || stage.probability > 100) {
-      throw new BookiError("pipeline.probability", { stage: stage.id, value: String(stage.probability) });
+      throw pipelineMessages.error("pipeline.probability", { stage: stage.id, value: String(stage.probability) });
     }
   }
 }
@@ -116,9 +116,13 @@ export function valueCounts(deal: Deal): boolean {
 export function moveDeal(deal: Deal, stages: readonly PipelineStage[], stageId: string, at: string): Deal {
   const target = stageOf(stages, stageId);
   const current = dealStage(deal, stages);
-  if (current?.outcome) throw new BookiError("pipeline.closed", { id: deal.id, outcome: current.outcome });
+  if (current?.outcome) throw pipelineMessages.error("pipeline.closed", { id: deal.id, outcome: current.outcome });
   if (target.outcome) {
-    throw new BookiError("pipeline.outcome-needs-person", { id: deal.id, stage: target.name, outcome: target.outcome });
+    throw pipelineMessages.error("pipeline.outcome-needs-person", {
+      id: deal.id,
+      stage: target.name,
+      outcome: target.outcome,
+    });
   }
   if (target.id === deal.stageId) return deal;
   return { ...deal, stageId: target.id, stageChangedAt: at };
@@ -134,13 +138,13 @@ export function closeDeal(
   reason?: string,
 ): Deal {
   const actor = String(by ?? "").trim();
-  if (actor === "") throw new BookiError("pipeline.actor-required");
+  if (actor === "") throw pipelineMessages.error("pipeline.actor-required");
   const current = dealStage(deal, stages);
-  if (current?.outcome) throw new BookiError("pipeline.closed", { id: deal.id, outcome: current.outcome });
+  if (current?.outcome) throw pipelineMessages.error("pipeline.closed", { id: deal.id, outcome: current.outcome });
   const target = stages.find((stage) => stage.outcome === outcome);
-  if (!target) throw new BookiError("pipeline.no-outcome-stage", { outcome });
+  if (!target) throw pipelineMessages.error("pipeline.no-outcome-stage", { outcome });
   const why = String(reason ?? "").trim();
-  if (outcome === "lost" && why === "") throw new BookiError("pipeline.lost-reason", { id: deal.id });
+  if (outcome === "lost" && why === "") throw pipelineMessages.error("pipeline.lost-reason", { id: deal.id });
   const { lostReason: _l, ...rest } = deal;
   return {
     ...rest,
@@ -160,11 +164,15 @@ export function reopenDeal(
   by: string,
   at: string,
 ): Deal {
-  if (String(by ?? "").trim() === "") throw new BookiError("pipeline.actor-required");
+  if (String(by ?? "").trim() === "") throw pipelineMessages.error("pipeline.actor-required");
   const target = stageOf(stages, stageId);
-  if (!isClosed(deal, stages)) throw new BookiError("pipeline.not-closed", { id: deal.id });
+  if (!isClosed(deal, stages)) throw pipelineMessages.error("pipeline.not-closed", { id: deal.id });
   if (target.outcome) {
-    throw new BookiError("pipeline.outcome-needs-person", { id: deal.id, stage: target.name, outcome: target.outcome });
+    throw pipelineMessages.error("pipeline.outcome-needs-person", {
+      id: deal.id,
+      stage: target.name,
+      outcome: target.outcome,
+    });
   }
   const { closedBy: _b, closedAt: _a, lostReason: _r, ...rest } = deal;
   return { ...rest, stageId: target.id, stageChangedAt: at };
@@ -178,24 +186,28 @@ export function reopenDeal(
  */
 export function setDealValue(deal: Deal, patch: DealValuePatch): Deal {
   if (typeof patch !== "object" || patch === null || Array.isArray(patch)) {
-    throw new BookiError("pipeline.value-not-object", { id: deal.id });
+    throw pipelineMessages.error("pipeline.value-not-object", { id: deal.id });
   }
   for (const key of Object.keys(patch)) {
     if (!(DEAL_VALUE_FIELDS as readonly string[]).includes(key)) {
-      throw new BookiError("pipeline.unknown-field", { id: deal.id, field: key, fields: DEAL_VALUE_FIELDS.join(", ") });
+      throw pipelineMessages.error("pipeline.unknown-field", {
+        id: deal.id,
+        field: key,
+        fields: DEAL_VALUE_FIELDS.join(", "),
+      });
     }
   }
   const next: Deal = { ...deal };
   if ("valueMinor" in patch) {
     const value = patch.valueMinor;
     if (value !== null && (!Number.isSafeInteger(value) || (value as number) < 0)) {
-      throw new BookiError("pipeline.value-minor", { id: deal.id, value: String(value) });
+      throw pipelineMessages.error("pipeline.value-minor", { id: deal.id, value: String(value) });
     }
     next.valueMinor = value ?? null;
   }
   if ("currency" in patch) {
     const currency = String(patch.currency ?? "").trim();
-    if (!CURRENCY.test(currency)) throw new BookiError("pipeline.currency", { id: deal.id, value: currency });
+    if (!CURRENCY.test(currency)) throw pipelineMessages.error("pipeline.currency", { id: deal.id, value: currency });
     next.currency = currency;
   }
   const figureChanged = next.valueMinor !== deal.valueMinor || next.currency !== deal.currency;
@@ -206,7 +218,7 @@ export function setDealValue(deal: Deal, patch: DealValuePatch): Deal {
   }
   if ("valueStatus" in patch) {
     if (!DEAL_VALUE_STATUSES.includes(patch.valueStatus as DealValueStatus)) {
-      throw new BookiError("pipeline.value-status", {
+      throw pipelineMessages.error("pipeline.value-status", {
         id: deal.id,
         status: String(patch.valueStatus),
         statuses: DEAL_VALUE_STATUSES.join(", "),
@@ -220,7 +232,7 @@ export function setDealValue(deal: Deal, patch: DealValuePatch): Deal {
     else next.valueSource = source;
   }
   if ((next.valueStatus === "known" || next.valueStatus === "estimate") && !valueCounts(next)) {
-    throw new BookiError("pipeline.value-needs-source", { id: deal.id, status: next.valueStatus });
+    throw pipelineMessages.error("pipeline.value-needs-source", { id: deal.id, status: next.valueStatus });
   }
   return next;
 }
@@ -232,7 +244,7 @@ export function setExpectedClose(deal: Deal, date: string): Deal {
     const { expectedClose: _e, ...rest } = deal;
     return rest;
   }
-  if (!realDate(value)) throw new BookiError("pipeline.date-format", { id: deal.id, value });
+  if (!realDate(value)) throw pipelineMessages.error("pipeline.date-format", { id: deal.id, value });
   return { ...deal, expectedClose: value };
 }
 
@@ -344,16 +356,16 @@ export function dealIssues(
   const issues: string[] = [];
   const stage = dealStage(deal, stages);
   const id = deal.id;
-  if (!stage) issues.push(msg("pipeline.issue.no-stage", { id, stage: deal.stageId }));
+  if (!stage) issues.push(pipelineMessages.msg("pipeline.issue.no-stage", { id, stage: deal.stageId }));
   if (stage?.outcome) return issues;
-  if (deal.valueMinor === null) issues.push(msg("pipeline.issue.no-value", { id }));
-  else if (!valueCounts(deal)) issues.push(msg("pipeline.issue.unverified", { id }));
+  if (deal.valueMinor === null) issues.push(pipelineMessages.msg("pipeline.issue.no-value", { id }));
+  else if (!valueCounts(deal)) issues.push(pipelineMessages.msg("pipeline.issue.unverified", { id }));
   if (deal.expectedClose && deal.expectedClose < today) {
-    issues.push(msg("pipeline.issue.close-passed", { id, date: deal.expectedClose }));
+    issues.push(pipelineMessages.msg("pipeline.issue.close-passed", { id, date: deal.expectedClose }));
   }
   const stale = options.staleDays ?? 30;
   if (deal.stageChangedAt && daysBetween(deal.stageChangedAt, today) > stale) {
-    issues.push(msg("pipeline.issue.stale", { id, days: daysBetween(deal.stageChangedAt, today) }));
+    issues.push(pipelineMessages.msg("pipeline.issue.stale", { id, days: daysBetween(deal.stageChangedAt, today) }));
   }
   return issues;
 }
@@ -361,7 +373,7 @@ export function dealIssues(
 /** The deal with this id, or a refusal listing the deals there are. */
 export function findDeal(deals: readonly Deal[], id: unknown): Deal {
   const deal = deals.find((item) => item.id === String(id));
-  if (!deal) throw new BookiError("pipeline.no-deal", { id: String(id), ids: ids(deals) });
+  if (!deal) throw pipelineMessages.error("pipeline.no-deal", { id: String(id), ids: ids(deals) });
   return deal;
 }
 
@@ -435,15 +447,16 @@ export function forecastByPeriod(
   options: { currency: string; grouping: ForecastGrouping; from: string; to: string; today: string },
 ): PeriodForecast {
   if (!FORECAST_GROUPINGS.includes(options.grouping)) {
-    throw new BookiError("pipeline.grouping", {
+    throw pipelineMessages.error("pipeline.grouping", {
       value: String(options.grouping),
       groupings: FORECAST_GROUPINGS.join(", "),
     });
   }
   for (const date of [options.from, options.to]) {
-    if (!realDate(String(date))) throw new BookiError("pipeline.range-date", { value: String(date) });
+    if (!realDate(String(date))) throw pipelineMessages.error("pipeline.range-date", { value: String(date) });
   }
-  if (options.to < options.from) throw new BookiError("pipeline.range-order", { from: options.from, to: options.to });
+  if (options.to < options.from)
+    throw pipelineMessages.error("pipeline.range-order", { from: options.from, to: options.to });
   const names = periodsBetween(options.from, options.to, options.grouping);
   const rows = new Map<string, ForecastPeriod>(
     names.map((period) => [

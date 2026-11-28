@@ -21,7 +21,8 @@ import {
   type Mention,
   type ProposalOutcome,
 } from "@booki-aui/core/document-blocks";
-import { BookiError } from "@booki-aui/core/msg";
+import { docMessages } from "@booki-aui/core/msg/doc";
+import { permissionsMessages } from "@booki-aui/core/msg/permissions";
 import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { refuseDenied } from "./access.js";
 import { DocumentEditHistory, type HistoryAction } from "./document-editor-history.js";
@@ -322,19 +323,19 @@ function documentEditorApi(context: PrimitiveContext<Options, DocumentEditorStat
     }
   };
   const writable = () => {
-    if (context.options().readOnly) throw new BookiError("doc.read-only", {});
+    if (context.options().readOnly) throw docMessages.error("doc.read-only", {});
   };
   const person = (method: string) => {
     refuseDenied(context.options(), method);
     const actor = String(context.options().actor ?? "").trim();
-    if (actor === "") throw new BookiError("permissions.signed-out", { permission: "audit.prepare" });
+    if (actor === "") throw permissionsMessages.error("permissions.signed-out", { permission: "audit.prepare" });
     return actor;
   };
   const commands = () => context.options().commands ?? DEFAULT_COMMANDS;
   const command = (name: unknown) => {
     const found = commands().find((item) => item.id === String(name));
     if (!found) {
-      throw new BookiError("doc.unknown-command", {
+      throw docMessages.error("doc.unknown-command", {
         name: String(name),
         names: commands()
           .map((item) => item.id)
@@ -392,7 +393,7 @@ function documentEditorApi(context: PrimitiveContext<Options, DocumentEditorStat
     if (found.blocks?.length) {
       return proposed(proposeInsert(doc(), { after: block.id, blocks: found.blocks }, how(reason)));
     }
-    throw new BookiError("doc.command-person", {
+    throw docMessages.error("doc.command-person", {
       name: found.id,
       names: commands()
         .filter((item) => item.type || item.blocks)
@@ -670,7 +671,7 @@ function documentEditorApi(context: PrimitiveContext<Options, DocumentEditorStat
             : checkFields("runCommand", input, COMMAND_FIELDS, 'runCommand("heading2", { block: "b3" })');
         const last = doc().blocks.at(-1);
         const blockId = fields.block === undefined ? last?.id : String(fields.block);
-        if (!blockId) throw new BookiError("doc.no-block", { id: "(none)", ids: "none" });
+        if (!blockId) throw docMessages.error("doc.no-block", { id: "(none)", ids: "none" });
         return proposeCommand(found, blockId, fields.reason);
       }),
     /** Agent: withdraw its own proposal that still waits. */
@@ -678,7 +679,7 @@ function documentEditorApi(context: PrimitiveContext<Options, DocumentEditorStat
       shown(() => {
         const proposal = findProposal(doc(), textOf(id, "withdrawProposal"));
         if (!proposal.by.startsWith("agent")) {
-          throw new BookiError("doc.not-own-proposal", { id: proposal.id, by: proposal.by });
+          throw docMessages.error("doc.not-own-proposal", { id: proposal.id, by: proposal.by });
         }
         const next = dropProposal(doc(), proposal.id);
         const ok = commit(next, "withdraw");

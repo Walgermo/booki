@@ -1,9 +1,9 @@
 import { plainDecimal } from "./decimal-digits.js";
-import { BookiError } from "./msg.js";
+import { invoiceMessages } from "./msg-invoice.js";
 
 export function validateTaxBasisPoints(rate: number): void {
   if (!Number.isFinite(rate) || rate < 0 || rate > Number.MAX_SAFE_INTEGER) {
-    throw new BookiError("invoice.invalid-tax-rate", { value: String(rate) });
+    throw invoiceMessages.error("invoice.invalid-tax-rate", { value: String(rate) });
   }
 }
 

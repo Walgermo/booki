@@ -1,5 +1,6 @@
 import { createChange, definePrimitive } from "@ui-sdk/core";
-import { BookiError } from "@booki-aui/core/msg";
+import { attestationMessages } from "@booki-aui/core/msg/attestation";
+import { selectMessages } from "@booki-aui/core/msg/select";
 import { personOnly } from "./person-only.js";
 
 export type AttestationStatusValue = "pending" | "approved" | "rejected" | "escalated";
@@ -157,7 +158,7 @@ export const attestationStatus = definePrimitive({
         const { items } = context.store.get();
         const match = items.find((i) => i.value === text || i.label.toLowerCase() === text);
         if (!match) {
-          throw new BookiError("select.unknown-attestation", {
+          throw selectMessages.error("select.unknown-attestation", {
             value: String(raw),
             items: items.map((i) => i.value).join(", "),
           });
@@ -166,7 +167,7 @@ export const attestationStatus = definePrimitive({
         // undoing one: setStatus never moves an attestation in or out of a decided state.
         const current = context.store.get().value;
         if (match.value !== "pending" || current !== "pending") {
-          throw new BookiError("attestation.person-only", { status: match.value });
+          throw attestationMessages.error("attestation.person-only", { status: match.value });
         }
         return apply(match.value as AttestationStatusValue, "set-status");
       },

@@ -12,7 +12,7 @@ import {
   type VatReturnSchema,
   type VatTransaction,
 } from "@booki-aui/core/vat-return";
-import { BookiError } from "@booki-aui/core/msg";
+import { vatMessages } from "@booki-aui/core/msg/vat";
 import { createChange, definePrimitive, dispatch, type PrimitiveContext } from "@ui-sdk/core";
 import { refuseDenied } from "./access.js";
 
@@ -171,11 +171,11 @@ function vatReturnApi(context: PrimitiveContext<Options, VatReturnState, string>
     const computation = figures();
     const box = computation.boxes.find((item) => item.id === id);
     if (!box) {
-      throw new BookiError("vat.no-box", { id, boxes: computation.boxes.map((item) => item.id).join(", ") });
+      throw vatMessages.error("vat.no-box", { id, boxes: computation.boxes.map((item) => item.id).join(", ") });
     }
     if (box.kind === "total") {
       const adds = context.options().schema?.boxes.find((item) => item.id === id)?.formula ?? [];
-      throw new BookiError("vat.box-is-total", { id, boxes: adds.join(", ") });
+      throw vatMessages.error("vat.box-is-total", { id, boxes: adds.join(", ") });
     }
     const ok = change("box", id, { reason: "open-box", event });
     if (ok) refresh();

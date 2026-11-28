@@ -1,5 +1,6 @@
 import { localToday } from "@booki-aui/core/financial-date";
-import { BookiError } from "@booki-aui/core/msg";
+import { permissionsMessages } from "@booki-aui/core/msg/permissions";
+import { pipelineMessages } from "@booki-aui/core/msg/pipeline";
 import {
   assertStages,
   closeDeal,
@@ -140,7 +141,7 @@ function dealPipelineApi(context: PrimitiveContext<Options, DealPipelineState, s
     });
   const person = () => {
     const actor = String(context.options().actor ?? "").trim();
-    if (actor === "") throw new BookiError("permissions.signed-out", { permission: "deal.close" });
+    if (actor === "") throw permissionsMessages.error("permissions.signed-out", { permission: "deal.close" });
     return actor;
   };
   return {
@@ -176,7 +177,7 @@ function dealPipelineApi(context: PrimitiveContext<Options, DealPipelineState, s
             : (owners.find((item) => item.id === raw) ??
               owners.find((item) => item.name.trim().toLowerCase() === raw.toLowerCase()));
         if (!owner) {
-          throw new BookiError("pipeline.no-owner", {
+          throw pipelineMessages.error("pipeline.no-owner", {
             id: deal.id,
             owner: raw,
             owners: owners.map((item) => `${item.id} (${item.name})`).join(", "),
@@ -215,7 +216,7 @@ function dealPipelineApi(context: PrimitiveContext<Options, DealPipelineState, s
         const open = stages.filter((stage) => !stage.outcome);
         const target = open[open.length - 1];
         if (!target)
-          throw new BookiError("pipeline.no-stage", { stage: "", stages: stages.map((s) => s.id).join(", ") });
+          throw pipelineMessages.error("pipeline.no-stage", { stage: "", stages: stages.map((s) => s.id).join(", ") });
         return put(reopenDeal(find(dealId), stages, target.id, person(), now()), "reopen-deal", event);
       }),
   };

@@ -1,4 +1,4 @@
-import { BookiError, msg } from "./msg.js";
+import { requestMessages } from "./msg-request.js";
 
 /**
  * Requests to the client for information or documents during an engagement
@@ -72,23 +72,23 @@ function realDate(value: string): boolean {
 
 const who = (by: unknown, what: string) => {
   const id = String(by ?? "").trim();
-  if (id === "") throw new BookiError("request.actor-required", { what });
+  if (id === "") throw requestMessages.error("request.actor-required", { what });
   return id;
 };
 
 function text(id: string, field: string, value: unknown, required: boolean): string | undefined {
   if (value === undefined && !required) return undefined;
   if (typeof value !== "string")
-    throw new BookiError("request.field-text", { id, field, value: JSON.stringify(value) ?? String(value) });
+    throw requestMessages.error("request.field-text", { id, field, value: JSON.stringify(value) ?? String(value) });
   const trimmed = value.trim();
-  if (required && trimmed === "") throw new BookiError("request.field-empty", { id, field });
+  if (required && trimmed === "") throw requestMessages.error("request.field-empty", { id, field });
   return trimmed === "" ? undefined : trimmed;
 }
 
 function dueDate(id: string, value: unknown): string | undefined {
   if (value === undefined || value === null || value === "") return undefined;
   const date = String(value).trim();
-  if (!realDate(date)) throw new BookiError("request.due-date-format", { id, value: String(value) });
+  if (!realDate(date)) throw requestMessages.error("request.due-date-format", { id, value: String(value) });
   return date;
 }
 
@@ -96,7 +96,7 @@ function recipient(id: string, value: Partial<ClientRecipient> | undefined): Cli
   const name = text(id, "recipient.name", value?.name, true) as string;
   const email = String(value?.email ?? "").trim();
   // The address is personal data: the refusal does not repeat it.
-  if (!EMAIL.test(email)) throw new BookiError("request.email-format", { id });
+  if (!EMAIL.test(email)) throw requestMessages.error("request.email-format", { id });
   const role = text(id, "recipient.role", value?.role, false);
   return role ? { name, email, role } : { name, email };
 }
@@ -110,7 +110,7 @@ function inStatus(
   allowed: readonly ClientRequestStatus[],
   code: "request.not-draft" | "request.not-waiting" | "request.not-judgeable",
 ): void {
-  if (!allowed.includes(request.status)) throw new BookiError(code, { id: request.id, status: request.status });
+  if (!allowed.includes(request.status)) throw requestMessages.error(code, { id: request.id, status: request.status });
 }
 
 export type NewClientRequest = {
@@ -124,7 +124,7 @@ export type NewClientRequest = {
 /** Draft a request. Nothing is sent. */
 export function createRequest(input: NewClientRequest, by: string): ClientRequest {
   const id = String(input?.id ?? "").trim();
-  if (id === "") throw new BookiError("request.id-required");
+  if (id === "") throw requestMessages.error("request.id-required");
   return tidy({
     id,
     title: text(id, "title", input.title, true) as string,
@@ -133,7 +133,7 @@ export function createRequest(input: NewClientRequest, by: string): ClientReques
     recipient: recipient(id, input.recipient),
     dueDate: dueDate(id, input.dueDate),
     reminders: 0,
-    createdBy: who(by, msg("request.what.draft")),
+    createdBy: who(by, requestMessages.msg("request.what.draft")),
   });
 }
 
@@ -142,7 +142,7 @@ export function editRequest(request: ClientRequest, patch: ClientRequestPatch): 
   inStatus(request, ["draft"], "request.not-draft");
   for (const key of Object.keys(patch ?? {})) {
     if (!(CLIENT_REQUEST_PATCH_FIELDS as readonly string[]).includes(key)) {
-      throw new BookiError("request.unknown-field", {
+      throw requestMessages.error("request.unknown-field", {
         id: request.id,
         field: key,
         fields: CLIENT_REQUEST_PATCH_FIELDS.join(", "),
@@ -162,14 +162,14 @@ export function editRequest(request: ClientRequest, patch: ClientRequestPatch): 
 /** A person sends the draft to the client. */
 export function sendRequest(request: ClientRequest, by: string, at: string): ClientRequest {
   inStatus(request, ["draft"], "request.not-draft");
-  return { ...request, status: "sent", sentAt: at, sentBy: who(by, msg("request.what.send")) };
+  return { ...request, status: "sent", sentAt: at, sentBy: who(by, requestMessages.msg("request.what.send")) };
 }
 
 /** Record the client's answer. Also after an answer was found insufficient. */
 export function recordAnswer(request: ClientRequest, answer: string, at: string): ClientRequest {
   inStatus(request, WAITING, "request.not-waiting");
   const body = String(answer ?? "").trim();
-  if (body === "") throw new BookiError("request.answer-required", { id: request.id });
+  if (body === "") throw requestMessages.error("request.answer-required", { id: request.id });
   const { decidedBy: _d, rejectReason: _r, ...rest } = request;
   return { ...rest, status: "answered", answer: body, answeredAt: at };
 }
@@ -177,22 +177,22 @@ export function recordAnswer(request: ClientRequest, answer: string, at: string)
 /** A person finds the answer sufficient. */
 export function acceptAnswer(request: ClientRequest, by: string): ClientRequest {
   inStatus(request, ["answered"], "request.not-judgeable");
-  return { ...request, status: "accepted", decidedBy: who(by, msg("request.what.decide")) };
+  return { ...request, status: "accepted", decidedBy: who(by, requestMessages.msg("request.what.decide")) };
 }
 
 /** A person finds the answer insufficient, saying why; the request waits for the client again. */
 export function rejectAnswer(request: ClientRequest, by: string, reason: string): ClientRequest {
   inStatus(request, ["answered"], "request.not-judgeable");
-  const actor = who(by, msg("request.what.decide"));
+  const actor = who(by, requestMessages.msg("request.what.decide"));
   const why = String(reason ?? "").trim();
-  if (why === "") throw new BookiError("request.reject-reason", { id: request.id });
+  if (why === "") throw requestMessages.error("request.reject-reason", { id: request.id });
   return { ...request, status: "rejected", decidedBy: actor, rejectReason: why };
 }
 
 /** A person reminds the client of a request that is still waiting. */
 export function remind(request: ClientRequest, by: string, at: string): ClientRequest {
   inStatus(request, WAITING, "request.not-waiting");
-  who(by, msg("request.what.remind"));
+  who(by, requestMessages.msg("request.what.remind"));
   return { ...request, reminders: request.reminders + 1, remindedAt: at };
 }
 
@@ -208,19 +208,19 @@ export function requestIssues(request: ClientRequest, today?: string): string[] 
   const issues: string[] = [];
   const id = request.id;
   if (!request.dueDate && (request.status === "draft" || WAITING.includes(request.status))) {
-    issues.push(msg("request.issue.no-due-date", { id }));
+    issues.push(requestMessages.msg("request.issue.no-due-date", { id }));
   }
   if (today && overdue([request], today).length) {
-    issues.push(msg("request.issue.overdue", { id, due: String(request.dueDate) }));
+    issues.push(requestMessages.msg("request.issue.overdue", { id, due: String(request.dueDate) }));
   }
-  if (request.status === "answered") issues.push(msg("request.issue.awaiting-decision", { id }));
+  if (request.status === "answered") issues.push(requestMessages.msg("request.issue.awaiting-decision", { id }));
   return issues;
 }
 
 /** Throws unless the client has answered (and, if decided, the answer was accepted). */
 export function assertAnswered(request: ClientRequest): void {
   if (request.status !== "answered" && request.status !== "accepted") {
-    throw new BookiError("request.not-answered", { id: request.id, status: request.status });
+    throw requestMessages.error("request.not-answered", { id: request.id, status: request.status });
   }
 }
 

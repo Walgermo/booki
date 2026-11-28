@@ -1,4 +1,5 @@
-import { BookiError, msg } from "./msg.js";
+import { reconciliationMessages } from "./msg-reconciliation.js";
+import { wordMessages } from "./msg-word.js";
 
 /** One line on a bank statement. Amount is signed: positive is money in. */
 export type BankLine = {
@@ -54,10 +55,13 @@ function ids(value: unknown, what: string): string[] {
   const list = Array.isArray(value) ? value : [value];
   const out = list.map((item) => String(item ?? "").trim());
   if (out.length === 0 || out.some((item) => item === "")) {
-    throw new BookiError("reconciliation.ids-required", { what, value: JSON.stringify(value) ?? String(value) });
+    throw reconciliationMessages.error("reconciliation.ids-required", {
+      what,
+      value: JSON.stringify(value) ?? String(value),
+    });
   }
   if (new Set(out).size !== out.length) {
-    throw new BookiError("reconciliation.id-twice", { what, ids: JSON.stringify(out) });
+    throw reconciliationMessages.error("reconciliation.id-twice", { what, ids: JSON.stringify(out) });
   }
   return out;
 }
@@ -67,7 +71,7 @@ function sample<T extends { id: string }>(items: T[]): string {
     .slice(0, 6)
     .map((item) => item.id)
     .join(", ");
-  return items.length > 6 ? `${shown}, … (${items.length})` : shown || msg("word.none");
+  return items.length > 6 ? `${shown}, … (${items.length})` : shown || wordMessages.msg("word.none");
 }
 
 /** Bank lines and posts that are in no suggested or approved match. */
@@ -96,27 +100,27 @@ export function validateMatch(
   bankLineIds: unknown,
   postIds: unknown,
 ): { bankLineIds: string[]; postIds: string[]; amountMinor: number } {
-  const lineIds = ids(bankLineIds, msg("word.bank-line"));
-  const openIds = ids(postIds, msg("word.open-post"));
+  const lineIds = ids(bankLineIds, wordMessages.msg("word.bank-line"));
+  const openIds = ids(postIds, wordMessages.msg("word.open-post"));
   const free = unmatched(bankLines, posts, matches);
 
   const pickedLines = lineIds.map((id) => {
     const line = bankLines.find((item) => item.id === id);
     if (!line) {
-      throw new BookiError("reconciliation.no-bank-line", { id, sample: sample(free.bankLines) });
+      throw reconciliationMessages.error("reconciliation.no-bank-line", { id, sample: sample(free.bankLines) });
     }
     if (!free.bankLines.includes(line)) {
-      throw new BookiError("reconciliation.bank-line-taken", { id });
+      throw reconciliationMessages.error("reconciliation.bank-line-taken", { id });
     }
     return line;
   });
   const pickedPosts = openIds.map((id) => {
     const post = posts.find((item) => item.id === id);
     if (!post) {
-      throw new BookiError("reconciliation.no-open-post", { id, sample: sample(free.posts) });
+      throw reconciliationMessages.error("reconciliation.no-open-post", { id, sample: sample(free.posts) });
     }
     if (!free.posts.includes(post)) {
-      throw new BookiError("reconciliation.open-post-taken", { id });
+      throw reconciliationMessages.error("reconciliation.open-post-taken", { id });
     }
     return post;
   });
@@ -124,7 +128,7 @@ export function validateMatch(
   const bankSum = pickedLines.reduce((sum, line) => sum + line.amountMinor, 0);
   const postSum = pickedPosts.reduce((sum, post) => sum + post.amountMinor, 0);
   if (bankSum !== postSum) {
-    throw new BookiError("reconciliation.sides-differ", {
+    throw reconciliationMessages.error("reconciliation.sides-differ", {
       difference: bankSum - postSum,
       bank: bankSum,
       ledger: postSum,
@@ -156,7 +160,7 @@ export function summarize(bankLines: BankLine[], matches: ReconciliationMatch[])
 export function assertReconciled(bankLines: BankLine[], matches: ReconciliationMatch[]): ReconciliationSummary {
   const summary = summarize(bankLines, matches);
   if (!summary.reconciled) {
-    throw new BookiError("reconciliation.not-reconciled", {
+    throw reconciliationMessages.error("reconciliation.not-reconciled", {
       unmatched: summary.unmatchedCount,
       suggested: summary.suggestedCount,
       outstanding: summary.outstandingMinor,

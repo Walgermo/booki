@@ -31,7 +31,7 @@ import {
 } from "@booki-aui/core/voucher";
 import type { PeriodState } from "@booki-aui/core/period-lock";
 import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
-import { BookiError } from "@booki-aui/core/msg";
+import { voucherMessages } from "@booki-aui/core/msg/voucher";
 import { checkFields } from "./fields.js";
 import { restoreSelect } from "./lock.js";
 
@@ -246,7 +246,7 @@ function voucherComposerApi(context: PrimitiveContext<VoucherComposerOptions, Vo
   function resolveExtras(account: string, extras: unknown): LineExtras {
     if (extras === undefined || extras === null) return {};
     if (typeof extras !== "object") {
-      throw new BookiError("voucher.extras-not-object", { got: JSON.stringify(extras) });
+      throw voucherMessages.error("voucher.extras-not-object", { got: JSON.stringify(extras) });
     }
     const given = checkFields("addLine", extras, ["vatCode", "department", "project"], LINE_FORMAT) as LineExtras;
     return {
@@ -285,7 +285,7 @@ function voucherComposerApi(context: PrimitiveContext<VoucherComposerOptions, Vo
   function assertLine(lines: VoucherLine[], lineId: string) {
     if (!lines.some((line) => line.id === lineId)) {
       const ids = lines.map((line) => line.id).join(", ");
-      throw new BookiError("voucher.no-line", { id: lineId, ids: ids || "none" });
+      throw voucherMessages.error("voucher.no-line", { id: lineId, ids: ids || "none" });
     }
   }
 
@@ -368,15 +368,15 @@ function voucherComposerApi(context: PrimitiveContext<VoucherComposerOptions, Vo
      */
     setLines: (next: VoucherLine[]) => {
       if (!Array.isArray(next)) {
-        throw new BookiError("voucher.lines-not-list", { got: JSON.stringify(next) ?? String(next) });
+        throw voucherMessages.error("voucher.lines-not-list", { got: JSON.stringify(next) ?? String(next) });
       }
       const ids = new Set<string>();
       const checked = next.map((line, index) => {
         if (!line || typeof line !== "object" || typeof line.id !== "string") {
-          throw new BookiError("voucher.line-no-id", { index });
+          throw voucherMessages.error("voucher.line-no-id", { index });
         }
         if (ids.has(line.id)) {
-          throw new BookiError("voucher.line-twice", { id: line.id });
+          throw voucherMessages.error("voucher.line-twice", { id: line.id });
         }
         ids.add(line.id);
         // A restored line has a line's fields and nothing else: an unknown one
@@ -433,7 +433,7 @@ function voucherComposerApi(context: PrimitiveContext<VoucherComposerOptions, Vo
       const { lines } = context.store.get();
       assertLine(lines, String(lineId));
       const base = context.options().currency;
-      if (!base) throw new BookiError("voucher.no-base-currency");
+      if (!base) throw voucherMessages.error("voucher.no-base-currency");
       const given =
         typeof currency === "object" && currency !== null
           ? checkFields("setForeign", currency, FOREIGN_FIELDS, FOREIGN_FORMAT)
@@ -445,13 +445,19 @@ function voucherComposerApi(context: PrimitiveContext<VoucherComposerOptions, Vo
       const amount = wholeOf(given.amountMinor);
       const rate = wholeOf(given.rateScaled);
       if (typeof code !== "string" || !/^[A-Za-z]{3}$/.test(code)) {
-        throw new BookiError("voucher.foreign-currency", { got: shownArg(code), format: FOREIGN_FORMAT });
+        throw voucherMessages.error("voucher.foreign-currency", { got: shownArg(code), format: FOREIGN_FORMAT });
       }
       if (typeof amount !== "number" || !Number.isSafeInteger(amount)) {
-        throw new BookiError("voucher.foreign-amount", { got: shownArg(given.amountMinor), format: FOREIGN_FORMAT });
+        throw voucherMessages.error("voucher.foreign-amount", {
+          got: shownArg(given.amountMinor),
+          format: FOREIGN_FORMAT,
+        });
       }
       if (typeof rate !== "number" || !Number.isSafeInteger(rate) || rate <= 0) {
-        throw new BookiError("voucher.foreign-rate", { got: shownArg(given.rateScaled), format: FOREIGN_FORMAT });
+        throw voucherMessages.error("voucher.foreign-rate", {
+          got: shownArg(given.rateScaled),
+          format: FOREIGN_FORMAT,
+        });
       }
       return commit(
         setLineForeign(lines, String(lineId), { currency: code, amountMinor: amount, rateScaled: rate }, base),

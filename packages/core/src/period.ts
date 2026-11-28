@@ -1,4 +1,4 @@
-import { msg } from "./msg.js";
+import { periodMessages } from "./msg-period.js";
 
 export type PeriodGranularity = "year" | "month" | "vat-term";
 
@@ -53,7 +53,7 @@ export function yearPeriod(year: number): AccountingPeriod {
 
 export function monthPeriod(year: number, month: number): AccountingPeriod {
   if (month < 1 || month > 12) {
-    throw new RangeError(msg("period.invalid-month", { month: String(month) }));
+    throw new RangeError(periodMessages.msg("period.invalid-month", { month: String(month) }));
   }
   return {
     code: `${year}-${pad2(month)}`,
@@ -65,7 +65,7 @@ export function monthPeriod(year: number, month: number): AccountingPeriod {
 
 export function vatTermPeriod(year: number, term: number): AccountingPeriod {
   if (term < 1 || term > 6) {
-    throw new RangeError(msg("period.invalid-vat-term", { term: String(term) }));
+    throw new RangeError(periodMessages.msg("period.invalid-vat-term", { term: String(term) }));
   }
   return {
     code: `${year}-T${term}`,

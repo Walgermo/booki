@@ -1,5 +1,5 @@
 import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
-import { BookiError } from "@booki-aui/core/msg";
+import { chartMessages } from "@booki-aui/core/msg/chart";
 import { rankWithOther, type RankedRow } from "./chart-math.js";
 
 export type Details = { reason: string; source?: string; cancel?: () => void };
@@ -111,7 +111,7 @@ function barChartApi(context: PrimitiveContext<Options, BarChartState, string>) 
   function setLimit(value: unknown, event?: Event) {
     const limit = value === null || value === undefined ? null : Number(value);
     if (limit !== null && !validLimit(limit)) {
-      throw new BookiError("chart.bad-limit", { value: String(value) });
+      throw chartMessages.error("chart.bad-limit", { value: String(value) });
     }
     const before = context.store.get().limit;
     const ok = change("limit", limit, { reason: "set-limit", event });
@@ -135,15 +135,15 @@ function barChartApi(context: PrimitiveContext<Options, BarChartState, string>) 
     const id = String(value);
     const { rows, otherCount } = context.store.get();
     if (id === "other") {
-      throw new BookiError("chart.other-folds", { count: otherCount });
+      throw chartMessages.error("chart.other-folds", { count: otherCount });
     }
     if (!rows.some((row) => row.id === id)) {
       const all = check(context.options().items).items;
       const folded = all.some((item) => item.id === id);
       const listed = rows.filter((row) => row.id !== "other").map((row) => row.id);
       throw folded
-        ? new BookiError("chart.category-folded", { id })
-        : new BookiError("chart.no-category", {
+        ? chartMessages.error("chart.category-folded", { id })
+        : chartMessages.error("chart.no-category", {
             id,
             ids: `${listed.slice(0, 20).join(", ") || "none"}${listed.length > 20 ? `, … (${listed.length})` : ""}`,
           });
