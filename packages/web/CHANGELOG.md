@@ -1,5 +1,16 @@
 # @booki/web
 
+## 0.5.4
+
+### Patch Changes
+
+- [#213](https://github.com/Walgermo/booki/pull/213) [`d766ccd`](https://github.com/Walgermo/booki/commit/d766ccd4dcfffe6a78229b1c1d97074d37d30838) Thanks [@Walgermo](https://github.com/Walgermo)! - Smaller packages: the published files no longer include source maps (`dist` is plain ES2022 already), and `@booki-aui/styles` no longer ships its `src` folder, which nothing could import. The tarballs are about half the size. A `DataTable` now loads only the table's own sentences instead of the whole English catalogue, which cuts its first load from 39 KB to 23 KB gzipped. New entries `@booki-aui/core/msg/table` and `@booki-aui/core/msg/agent-input` hold those sentences.
+
+- [#210](https://github.com/Walgermo/booki/pull/210) [`d5692be`](https://github.com/Walgermo/booki/commit/d5692be2fd019e05b8f21abbc409f29bde853868) Thanks [@Walgermo](https://github.com/Walgermo)! - Require `@ui-sdk/*` 0.1.0-beta.19. Install it in the same command as Booki: the peer pins are exact. The new release leaves unreachable items out of an agent's snapshot, keeps a person's tab panel when an agent selects another, and sets up closed popovers and dialogs on first use. Booki's agent actions and parts are unchanged.
+- Updated dependencies [[`eb105e8`](https://github.com/Walgermo/booki/commit/eb105e8589c448b6f4043a0b5d7f91cc37c1fef4), [`eb105e8`](https://github.com/Walgermo/booki/commit/eb105e8589c448b6f4043a0b5d7f91cc37c1fef4), [`9e27d31`](https://github.com/Walgermo/booki/commit/9e27d31d959931a9fb0b42261e2292d7a762af20), [`48c0626`](https://github.com/Walgermo/booki/commit/48c062674f5d03664384f47ee17779f115441ad7), [`25715ea`](https://github.com/Walgermo/booki/commit/25715ea3c1e710e0f8498325767eef661ca04ee9), [`d766ccd`](https://github.com/Walgermo/booki/commit/d766ccd4dcfffe6a78229b1c1d97074d37d30838), [`d5692be`](https://github.com/Walgermo/booki/commit/d5692be2fd019e05b8f21abbc409f29bde853868)]:
+  - @booki-aui/core@0.5.4
+  - @booki-aui/primitives@0.5.4
+
 ## 0.5.3
 
 ### Patch Changes
