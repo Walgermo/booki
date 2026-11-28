@@ -1,6 +1,6 @@
 import { BookiError } from "@booki-aui/core/msg";
 import { layoutStack, type SheetPlacement, type StackSheet } from "@booki-aui/core/sheet-stack";
-import { createChange, definePrimitive } from "@ui-sdk/core";
+import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 
 export type Options = {
   sheets?: StackSheet[];
@@ -28,6 +28,48 @@ export function derive(sheets: StackSheet[], options: Options) {
   };
 }
 
+function sheetStackState(options: Options) {
+  const sheets = options.sheets ?? options.defaultSheets ?? [];
+  return { sheets, ...derive(sheets, options) };
+}
+
+/** What `sheetStack` keeps in its state: what its parts render and an agent reads. */
+export interface SheetStackState extends ReturnType<typeof sheetStackState> {}
+
+function sheetStackApi(context: PrimitiveContext<Options, SheetStackState, string>) {
+  const change = createChange(context);
+  context.onOptions((options) => context.store.set(derive(options.sheets ?? context.store.get().sheets, options)));
+  const commit = (next: StackSheet[], reason: string, event?: Event) => {
+    const ok = change("sheets", next, { reason, event });
+    if (ok && context.options().sheets === undefined) context.store.set(derive(next, context.options()));
+    return ok;
+  };
+  return {
+    /** Back to the sheet `key`: everything above it closes. */
+    back: (key: string, event?: Event) => {
+      const sheets = context.store.get().sheets;
+      const index = sheets.findIndex((sheet) => sheet.key === String(key));
+      if (index < 0) {
+        throw new BookiError("sheets.no-sheet", {
+          key: String(key),
+          keys: sheets.map((sheet) => sheet.key).join(", ") || "none",
+        });
+      }
+      if (index === sheets.length - 1) return false;
+      return commit(sheets.slice(0, index + 1), "back", event);
+    },
+    /** Close the top sheet. The first sheet (the page) stays. */
+    close: (event?: Event) => {
+      const sheets = context.store.get().sheets;
+      if (sheets.length <= 1) return false;
+      return commit(sheets.slice(0, -1), "close", event);
+    },
+  };
+}
+
+/** What `sheetStack`'s api offers: its parts, a controller and, through `agent.actions`, an agent. */
+export interface SheetStackApi extends ReturnType<typeof sheetStackApi> {}
+
 /**
  * Stacked sheets: a page, and what was opened from it, each over the last
  * (or a ledger docked beside it on a wide screen). The app opens sheets; a
@@ -45,41 +87,9 @@ export const sheetStack = definePrimitive({
     onSheetsChange: "callback",
   },
   controlled: ["open", "top", "docked"],
-  state: (options: Options) => {
-    const sheets = options.sheets ?? options.defaultSheets ?? [];
-    return { sheets, ...derive(sheets, options) };
-  },
+  state: (options: Options): SheetStackState => sheetStackState(options),
   sync: (options: Options) => (options.sheets === undefined ? {} : { sheets: options.sheets }),
-  api: (context) => {
-    const change = createChange(context);
-    context.onOptions((options) => context.store.set(derive(options.sheets ?? context.store.get().sheets, options)));
-    const commit = (next: StackSheet[], reason: string, event?: Event) => {
-      const ok = change("sheets", next, { reason, event });
-      if (ok && context.options().sheets === undefined) context.store.set(derive(next, context.options()));
-      return ok;
-    };
-    return {
-      /** Back to the sheet `key`: everything above it closes. */
-      back: (key: string, event?: Event) => {
-        const sheets = context.store.get().sheets;
-        const index = sheets.findIndex((sheet) => sheet.key === String(key));
-        if (index < 0) {
-          throw new BookiError("sheets.no-sheet", {
-            key: String(key),
-            keys: sheets.map((sheet) => sheet.key).join(", ") || "none",
-          });
-        }
-        if (index === sheets.length - 1) return false;
-        return commit(sheets.slice(0, index + 1), "back", event);
-      },
-      /** Close the top sheet. The first sheet (the page) stays. */
-      close: (event?: Event) => {
-        const sheets = context.store.get().sheets;
-        if (sheets.length <= 1) return false;
-        return commit(sheets.slice(0, -1), "close", event);
-      },
-    };
-  },
+  api: (context): SheetStackApi => sheetStackApi(context),
   slots: (slot) => ({
     root: slot({
       role: "region",

@@ -15,7 +15,7 @@ import {
   type RedactedFinding,
 } from "@booki-aui/core/findings";
 import { BookiError } from "@booki-aui/core/msg";
-import { createChange, definePrimitive } from "@ui-sdk/core";
+import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { refuseDenied } from "./access.js";
 import { checkFields, commitSecret, recordOf } from "./fields.js";
 import { personOnly } from "./person-only.js";
@@ -77,6 +77,154 @@ export function nextFindingId(findings: Finding[]): string {
   return `F-${n}`;
 }
 
+function auditFindingsState(options: Options) {
+  const findings = options.findings ?? options.defaultFindings ?? [];
+  return {
+    findings,
+    evidence: evidenceIds(options),
+    refusal: "",
+    findingFormat: FINDING_FORMAT,
+    drafts: {} as Record<string, string>,
+    ...derive(findings),
+  };
+}
+
+/** What `auditFindings` keeps in its state: what its parts render and an agent reads. */
+export interface AuditFindingsState extends ReturnType<typeof auditFindingsState> {}
+
+function auditFindingsApi(context: PrimitiveContext<Options, AuditFindingsState, string>) {
+  const change = createChange(context);
+  context.onOptions((options) => {
+    const next = evidenceIds(options);
+    if (next.join("\n") !== context.store.get().evidence.join("\n")) context.store.set({ evidence: next });
+  });
+  const now = () => new Date().toISOString();
+  const agent = () => context.options().agentActor ?? "agent";
+  const commit = (next: Finding[], reason: string, event?: Event) => {
+    // The bridge hears the findings redacted; the owner hears all of it.
+    const ok = commitSecret(context as never, change as never, "findings", next, next.map(redactFinding), {
+      reason,
+      event,
+    });
+    if (ok && context.options().findings === undefined) context.store.set({ refusal: "", ...derive(next) });
+    else if (ok) context.store.set({ refusal: "" });
+    return ok;
+  };
+  const find = (id: string) => {
+    const findings = context.store.get().findings;
+    const finding = findings.find((item) => item.id === String(id));
+    if (!finding) {
+      throw new BookiError("finding.no-finding", {
+        id: String(id),
+        ids: findings.map((item) => item.id).join(", ") || "none",
+      });
+    }
+    return finding;
+  };
+  const put = (next: Finding, reason: string, event?: Event) =>
+    commit(
+      context.store.get().findings.map((item) => (item.id === next.id ? next : item)),
+      reason,
+      event,
+    );
+  /** An agent cannot read a confidential finding, so it cannot change one either. */
+  const open = (id: string) => {
+    const finding = find(id);
+    if (finding.confidential) throw new BookiError("finding.confidential-agent", { id: finding.id });
+    return finding;
+  };
+  const shown = <T>(run: () => T): T => {
+    try {
+      return run();
+    } catch (error) {
+      context.store.set({ refusal: (error as Error).message });
+      throw error;
+    }
+  };
+  /** A person's button their role does not allow is refused before it runs. */
+  const gated = <T>(method: string, run: () => T): T =>
+    shown(() => {
+      refuseDenied(context.options(), method);
+      return run();
+    });
+  const person = (permission: string) => {
+    const actor = String(context.options().actor ?? "").trim();
+    if (actor === "") throw new BookiError("permissions.signed-out", { permission });
+    return actor;
+  };
+  return {
+    /** Agent: raise a draft finding. Returns its id. */
+    draftFinding: (input: {
+      title: string;
+      category: string;
+      basis: string;
+      description?: string;
+      amountMinor?: number;
+      currency?: string;
+    }) => {
+      const fields = checkFields("draftFinding", input, DRAFT_FIELDS, DRAFT_EXAMPLE);
+      const findings = context.store.get().findings;
+      const currency = fields.currency ?? (fields.amountMinor === undefined ? undefined : context.options().currency);
+      const finding = createFinding(
+        { ...(fields as Record<string, unknown>), id: nextFindingId(findings), currency } as never,
+        agent(),
+        now(),
+      );
+      return commit([...findings, finding], "draft-finding") ? { id: finding.id } : false;
+    },
+    /** Agent: change a draft's title, code, description, category or amount. */
+    editFinding: (id: string, patch: FindingPatch) => {
+      const finding = open(id);
+      const fields = checkFields("editFinding", patch, EDIT_FIELDS, EDIT_EXAMPLE);
+      const next = editFinding(finding, fields as FindingPatch, agent(), now());
+      return next === finding ? false : put(next, "edit-finding");
+    },
+    /** Agent: cite a piece of evidence by id. */
+    linkSource: (id: string, sourceId: string) => {
+      const finding = open(id);
+      const known = context.store.get().evidence;
+      if (known.length > 0 && !known.includes(String(sourceId))) {
+        throw new BookiError("finding.unknown-source", { source: String(sourceId), ids: known.join(", ") });
+      }
+      return put(linkSource(finding, String(sourceId), agent(), now()), "link-source");
+    },
+    /** Agent: say what the finding rests on: documented, reported or hypothesis. */
+    setBasis: (id: string, basis: FindingBasis) => {
+      const finding = open(id);
+      const next = setBasis(finding, basis, agent(), now());
+      return next === finding ? false : put(next, "set-basis");
+    },
+    /** Agent: throws with what a person should weigh before confirming, as one sentence. */
+    assertConfirmable: (id: string) => {
+      assertConfirmable(find(id));
+      return { confirmable: true };
+    },
+    // Everything below is for a person. It is not in `agent.actions`, so the
+    // bridge refuses a step that names it.
+    /** Person only. Warnings do not stop it. */
+    confirm: (id: string, event?: Event) =>
+      gated("confirm", () => put(confirmFinding(find(id), person("finding.confirm"), now()), "confirm-finding", event)),
+    /** Hold the withdrawal reason being typed. Not reported to the bridge. */
+    setReason: (id: string, text: string) => {
+      context.store.set({ drafts: { ...context.store.get().drafts, [String(id)]: String(text ?? "") } });
+    },
+    /** Person only. The reason is what was typed for this finding. */
+    withdraw: (id: string, event?: Event) =>
+      gated("withdraw", () => {
+        const { [String(id)]: reason = "", ...rest } = context.store.get().drafts;
+        const ok = put(withdrawFinding(find(id), person("finding.withdraw"), now(), reason), "withdraw-finding", event);
+        if (ok) context.store.set({ drafts: rest });
+        return ok;
+      }),
+    /** Person only. Back to draft; the log keeps who confirmed or withdrew it. */
+    reopen: (id: string, event?: Event) =>
+      gated("reopen", () => put(reopenFinding(find(id), person("finding.confirm"), now()), "reopen-finding", event)),
+  };
+}
+
+/** What `auditFindings`'s api offers: its parts, a controller and, through `agent.actions`, an agent. */
+export interface AuditFindingsApi extends ReturnType<typeof auditFindingsApi> {}
+
 /**
  * The register of audit findings on an engagement. An agent reads every
  * finding (a confidential one only as "[confidential]", with its counts), may
@@ -100,154 +248,10 @@ export const auditFindings = definePrimitive({
   },
   // `findings` itself is left out: it carries what confidential findings say.
   controlled: ["register", "issues", "evidence", "findingFormat"],
-  state: (options: Options) => {
-    const findings = options.findings ?? options.defaultFindings ?? [];
-    return {
-      findings,
-      evidence: evidenceIds(options),
-      refusal: "",
-      findingFormat: FINDING_FORMAT,
-      drafts: {} as Record<string, string>,
-      ...derive(findings),
-    };
-  },
+  state: (options: Options): AuditFindingsState => auditFindingsState(options),
   sync: (options: Options) =>
     options.findings === undefined ? {} : { findings: options.findings, ...derive(options.findings) },
-  api: (context) => {
-    const change = createChange(context);
-    context.onOptions((options) => {
-      const next = evidenceIds(options);
-      if (next.join("\n") !== context.store.get().evidence.join("\n")) context.store.set({ evidence: next });
-    });
-    const now = () => new Date().toISOString();
-    const agent = () => context.options().agentActor ?? "agent";
-    const commit = (next: Finding[], reason: string, event?: Event) => {
-      // The bridge hears the findings redacted; the owner hears all of it.
-      const ok = commitSecret(context as never, change as never, "findings", next, next.map(redactFinding), {
-        reason,
-        event,
-      });
-      if (ok && context.options().findings === undefined) context.store.set({ refusal: "", ...derive(next) });
-      else if (ok) context.store.set({ refusal: "" });
-      return ok;
-    };
-    const find = (id: string) => {
-      const findings = context.store.get().findings;
-      const finding = findings.find((item) => item.id === String(id));
-      if (!finding) {
-        throw new BookiError("finding.no-finding", {
-          id: String(id),
-          ids: findings.map((item) => item.id).join(", ") || "none",
-        });
-      }
-      return finding;
-    };
-    const put = (next: Finding, reason: string, event?: Event) =>
-      commit(
-        context.store.get().findings.map((item) => (item.id === next.id ? next : item)),
-        reason,
-        event,
-      );
-    /** An agent cannot read a confidential finding, so it cannot change one either. */
-    const open = (id: string) => {
-      const finding = find(id);
-      if (finding.confidential) throw new BookiError("finding.confidential-agent", { id: finding.id });
-      return finding;
-    };
-    const shown = <T>(run: () => T): T => {
-      try {
-        return run();
-      } catch (error) {
-        context.store.set({ refusal: (error as Error).message });
-        throw error;
-      }
-    };
-    /** A person's button their role does not allow is refused before it runs. */
-    const gated = <T>(method: string, run: () => T): T =>
-      shown(() => {
-        refuseDenied(context.options(), method);
-        return run();
-      });
-    const person = (permission: string) => {
-      const actor = String(context.options().actor ?? "").trim();
-      if (actor === "") throw new BookiError("permissions.signed-out", { permission });
-      return actor;
-    };
-    return {
-      /** Agent: raise a draft finding. Returns its id. */
-      draftFinding: (input: {
-        title: string;
-        category: string;
-        basis: string;
-        description?: string;
-        amountMinor?: number;
-        currency?: string;
-      }) => {
-        const fields = checkFields("draftFinding", input, DRAFT_FIELDS, DRAFT_EXAMPLE);
-        const findings = context.store.get().findings;
-        const currency = fields.currency ?? (fields.amountMinor === undefined ? undefined : context.options().currency);
-        const finding = createFinding(
-          { ...(fields as Record<string, unknown>), id: nextFindingId(findings), currency } as never,
-          agent(),
-          now(),
-        );
-        return commit([...findings, finding], "draft-finding") ? { id: finding.id } : false;
-      },
-      /** Agent: change a draft's title, code, description, category or amount. */
-      editFinding: (id: string, patch: FindingPatch) => {
-        const finding = open(id);
-        const fields = checkFields("editFinding", patch, EDIT_FIELDS, EDIT_EXAMPLE);
-        const next = editFinding(finding, fields as FindingPatch, agent(), now());
-        return next === finding ? false : put(next, "edit-finding");
-      },
-      /** Agent: cite a piece of evidence by id. */
-      linkSource: (id: string, sourceId: string) => {
-        const finding = open(id);
-        const known = context.store.get().evidence;
-        if (known.length > 0 && !known.includes(String(sourceId))) {
-          throw new BookiError("finding.unknown-source", { source: String(sourceId), ids: known.join(", ") });
-        }
-        return put(linkSource(finding, String(sourceId), agent(), now()), "link-source");
-      },
-      /** Agent: say what the finding rests on: documented, reported or hypothesis. */
-      setBasis: (id: string, basis: FindingBasis) => {
-        const finding = open(id);
-        const next = setBasis(finding, basis, agent(), now());
-        return next === finding ? false : put(next, "set-basis");
-      },
-      /** Agent: throws with what a person should weigh before confirming, as one sentence. */
-      assertConfirmable: (id: string) => {
-        assertConfirmable(find(id));
-        return { confirmable: true };
-      },
-      // Everything below is for a person. It is not in `agent.actions`, so the
-      // bridge refuses a step that names it.
-      /** Person only. Warnings do not stop it. */
-      confirm: (id: string, event?: Event) =>
-        gated("confirm", () =>
-          put(confirmFinding(find(id), person("finding.confirm"), now()), "confirm-finding", event),
-        ),
-      /** Hold the withdrawal reason being typed. Not reported to the bridge. */
-      setReason: (id: string, text: string) => {
-        context.store.set({ drafts: { ...context.store.get().drafts, [String(id)]: String(text ?? "") } });
-      },
-      /** Person only. The reason is what was typed for this finding. */
-      withdraw: (id: string, event?: Event) =>
-        gated("withdraw", () => {
-          const { [String(id)]: reason = "", ...rest } = context.store.get().drafts;
-          const ok = put(
-            withdrawFinding(find(id), person("finding.withdraw"), now(), reason),
-            "withdraw-finding",
-            event,
-          );
-          if (ok) context.store.set({ drafts: rest });
-          return ok;
-        }),
-      /** Person only. Back to draft; the log keeps who confirmed or withdrew it. */
-      reopen: (id: string, event?: Event) =>
-        gated("reopen", () => put(reopenFinding(find(id), person("finding.confirm"), now()), "reopen-finding", event)),
-    };
-  },
+  api: (context): AuditFindingsApi => auditFindingsApi(context),
   slots: (slot) => ({
     root: slot({
       role: "group",

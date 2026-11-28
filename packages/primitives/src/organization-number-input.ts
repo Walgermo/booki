@@ -4,7 +4,7 @@ import {
   normalizeOrganizationNumber,
   type OrganizationNumberKind,
 } from "@booki-aui/core/organization-number";
-import { createChange, definePrimitive, dispatch } from "@ui-sdk/core";
+import { createChange, definePrimitive, dispatch, type PrimitiveContext } from "@ui-sdk/core";
 import { bindInputValidity, asEvent } from "./fields.js";
 import { inputLockAttrs, isLocked, lockOptions, lockState } from "./lock.js";
 
@@ -44,6 +44,36 @@ export function deriveState(options: OrganizationNumberOptions): OrganizationNum
   };
 }
 
+function organizationNumberApi(context: PrimitiveContext<OrganizationNumberOptions, OrganizationNumberState, string>) {
+  const change = createChange(context);
+
+  function commit(raw: string, reason: string, event?: Event) {
+    const { kind } = context.store.get();
+    const digits = normalizeOrganizationNumber(String(raw), kind);
+    const formatted = formatOrganizationNumber(digits, kind);
+    const isValid = digits.length === 0 || isValidOrganizationNumber(digits, kind);
+    if (digits === context.store.get().digits) return false;
+    // The change is reported on `digits`; the app's onValueChange hears it
+    // first, with details, and may cancel it.
+    if (dispatch(context, "onValueChange", digits, { reason, event })) return false;
+    const ok = change("digits", digits, { reason, event });
+    if (!ok) return false;
+    context.store.set({ formatted, isValid });
+    return true;
+  }
+
+  return {
+    setOrganizationNumber: (raw: string, event?: unknown) =>
+      commit(String(raw), "set-organization-number", asEvent(event)),
+    /** Same as setOrganizationNumber; lets history / staging restore key `digits`. */
+    setDigits: (raw: string) => commit(String(raw ?? ""), "set-digits"),
+    clear: () => commit("", "clear"),
+  };
+}
+
+/** What `organizationNumber`'s api offers: its parts, a controller and, through `agent.actions`, an agent. */
+export interface OrganizationNumberApi extends ReturnType<typeof organizationNumberApi> {}
+
 /**
  * Agent-ready organization id: NO orgnr (mod11) or US EIN.
  * Actions: setOrganizationNumber / clear. Snapshot: kind, digits, formatted, isValid.
@@ -81,32 +111,7 @@ export const organizationNumber = definePrimitive({
     }
     return partial;
   },
-  api: (context) => {
-    const change = createChange(context);
-
-    function commit(raw: string, reason: string, event?: Event) {
-      const { kind } = context.store.get();
-      const digits = normalizeOrganizationNumber(String(raw), kind);
-      const formatted = formatOrganizationNumber(digits, kind);
-      const isValid = digits.length === 0 || isValidOrganizationNumber(digits, kind);
-      if (digits === context.store.get().digits) return false;
-      // The change is reported on `digits`; the app's onValueChange hears it
-      // first, with details, and may cancel it.
-      if (dispatch(context, "onValueChange", digits, { reason, event })) return false;
-      const ok = change("digits", digits, { reason, event });
-      if (!ok) return false;
-      context.store.set({ formatted, isValid });
-      return true;
-    }
-
-    return {
-      setOrganizationNumber: (raw: string, event?: unknown) =>
-        commit(String(raw), "set-organization-number", asEvent(event)),
-      /** Same as setOrganizationNumber; lets history / staging restore key `digits`. */
-      setDigits: (raw: string) => commit(String(raw ?? ""), "set-digits"),
-      clear: () => commit("", "clear"),
-    };
-  },
+  api: (context): OrganizationNumberApi => organizationNumberApi(context),
   slots: (slot) => ({
     root: slot({
       attrs: (state) => ({

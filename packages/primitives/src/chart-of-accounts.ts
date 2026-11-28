@@ -22,7 +22,7 @@ import {
 } from "@booki-aui/core/chart-of-accounts";
 import { BookiError } from "@booki-aui/core/msg";
 import { matchingRows, normalizeQuery, tableView, type TableColumn, type TableQuery } from "@booki-aui/core/table";
-import { createChange, definePrimitive } from "@ui-sdk/core";
+import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { refuseDenied } from "./access.js";
 import { QUERY_FORMAT, buttonKey, checkFields, recordOf, textOf } from "./fields.js";
 import { personOnly } from "./person-only.js";
@@ -215,6 +215,308 @@ export function derive(
   };
 }
 
+function chartOfAccountsState(options: Options) {
+  const accounts = options.accounts ?? options.defaultAccounts ?? [];
+  const proposal = options.proposal ?? options.defaultProposal ?? null;
+  const query =
+    options.query ?? freshQuery(chartColumns, wholeAbove(options.pageSize, DEFAULT_PAGE_SIZE), options.defaultQuery);
+  return {
+    accounts,
+    proposal,
+    query,
+    refusal: "",
+    drafts: {} as Record<string, string>,
+    collapsed: [] as string[],
+    queryFormat: QUERY_FORMAT,
+    proposeFormat: PROPOSE_FORMAT,
+    ...derive(options, accounts, query, proposal),
+  };
+}
+
+/** What `chartOfAccounts` keeps in its state: what its parts render and an agent reads. */
+export interface ChartOfAccountsState extends ReturnType<typeof chartOfAccountsState> {}
+
+function chartOfAccountsApi(context: PrimitiveContext<Options, ChartOfAccountsState, string>) {
+  const change = createChange(context);
+  const refresh = () => {
+    const options = context.options();
+    const state = context.store.get();
+    context.store.set(
+      derive(
+        options,
+        options.accounts ?? state.accounts,
+        options.query ?? state.query,
+        options.proposal === undefined ? state.proposal : options.proposal,
+      ),
+    );
+  };
+  context.onOptions(() => refresh());
+
+  const shown = <T>(run: () => T): T => {
+    try {
+      const out = run();
+      if (context.store.get().refusal !== "") context.store.set({ refusal: "" });
+      return out;
+    } catch (error) {
+      context.store.set({ refusal: (error as Error).message });
+      throw error;
+    }
+  };
+  /** A person's button their role does not allow is refused before it runs. */
+  const gated = <T>(method: string, run: () => T): T =>
+    shown(() => {
+      refuseDenied(context.options(), method);
+      return run();
+    });
+  const scheme = () => schemeOf(context.options());
+  const accounts = () => context.store.get().accounts;
+
+  const commitAccounts = (next: ChartAccount[], reason: string, event?: Event) => {
+    const ok = change("accounts", next, { reason, event });
+    if (ok) refresh();
+    return ok;
+  };
+  const setProposalValue = (next: ProposedChange[] | null, reason: string, event?: Event) => {
+    const ok = change("proposal", next && next.length ? next : null, { reason, event });
+    if (ok) refresh();
+    return ok;
+  };
+
+  function vatCodeOf(raw: unknown, action: string): string {
+    const code = textOf(raw, action).trim();
+    const list = context.options().taxCodes ?? [];
+    if (code !== "" && list.length > 0 && !list.some((item) => item.code === code)) {
+      throw new BookiError("chart.unknown-vat-code", { code, codes: list.map((item) => item.code).join(", ") });
+    }
+    return code;
+  }
+  function standardOf(raw: unknown, action: string): string {
+    const value = textOf(raw, action).trim();
+    if (value === "") return value;
+    if (!STANDARD_ACCOUNT.test(value)) throw new BookiError("chart.standard-format", { value });
+    const list = context.options().standardAccounts ?? [];
+    if (list.length > 0 && !list.some((item) => item.number === value)) {
+      const shared = (other: string) => (other.startsWith(value.slice(0, 2)) ? 0 : 1);
+      const closest = [...list]
+        .sort((a, b) => shared(a.number) - shared(b.number))
+        .slice(0, 30)
+        .map((item) => item.number);
+      throw new BookiError("chart.unknown-standard", { value, values: closest.join(", ") });
+    }
+    return value;
+  }
+
+  /** A person's row: its place in the chart. */
+  const rowAt = (raw: unknown) => {
+    const at = Number(raw);
+    const account = accounts()[at];
+    if (!Number.isInteger(at) || !account) {
+      throw new BookiError("chart.no-row", { row: String(raw), rows: accounts().length });
+    }
+    return at;
+  };
+  function setVatCodeAt(at: number, code: unknown, event?: Event) {
+    const account = accounts()[at]!;
+    const value = vatCodeOf(code, "setVatCode");
+    if ((account.vatCode ?? "") === value) return false;
+    return commitAccounts(editAccount(accounts(), at, { vatCode: value }), "set-vat-code", event);
+  }
+  function mapStandardAt(at: number, standard: unknown, event?: Event) {
+    const account = accounts()[at]!;
+    const value = standardOf(standard, "mapStandard");
+    if ((account.standardAccount ?? "") === value) return false;
+    return commitAccounts(editAccount(accounts(), at, { standardAccount: value }), "map-standard", event);
+  }
+  function renameAt(at: number, name: unknown, event?: Event) {
+    const account = accounts()[at]!;
+    const value = textOf(name, "rename").trim();
+    if (value === "") throw new BookiError("chart.name-empty", { number: account.number });
+    if (account.name === value) return false;
+    return commitAccounts(editAccount(accounts(), at, { name: value }), "rename-account", event);
+  }
+
+  /** Check changes one by one against the chart and what is already proposed. */
+  function checked(input: unknown, action: string, base: ProposedChange[]): ProposedChange[] {
+    const items = Array.isArray(input) ? input : [input];
+    if (items.length === 0) throw new BookiError("chart.nothing-proposed", { example: PROPOSE_EXAMPLE });
+    let pending = base;
+    const out: ProposedChange[] = [];
+    for (const raw of items) {
+      // A proposal read back from history or staging carries the `kind` it was checked with: worked out again here.
+      const item =
+        raw !== null && typeof raw === "object" && !Array.isArray(raw) && "kind" in raw
+          ? (({ kind: _kind, ...rest }) => rest)(raw as Record<string, unknown>)
+          : raw;
+      const fields = checkFields(action, item, ACCOUNT_CHANGE_FIELDS, PROPOSE_EXAMPLE);
+      if (fields.vatCode !== undefined) vatCodeOf(fields.vatCode, action);
+      if (fields.standardAccount !== undefined) standardOf(fields.standardAccount, action);
+      const next = checkChange(scheme(), accounts(), fields as AccountChange, pending);
+      out.push(next);
+      pending = mergeChanges(pending, [next]);
+    }
+    return out;
+  }
+
+  function applyQuery(next: TableQuery, reason: string, event?: Event) {
+    normalizeQuery(chartColumns, withoutExtras(next));
+    const ok = change("query", next, { reason, event });
+    if (ok) refresh();
+    return ok;
+  }
+
+  const table = queryMethods({
+    columns: () => chartColumns as TableColumn<never>[],
+    extraFilters: {
+      [CLASS_FILTER]: (text) => checkClass(scheme(), text).id,
+      [STATUS_FILTER]: (text) => checkStatus(text),
+    },
+    query: () => context.store.get().query,
+    pageCount: () => context.store.get().view.pageCount,
+    apply: (next, reason, event) => applyQuery(next, reason, event),
+    refuse: (message) => {
+      if (context.store.get().refusal !== message) context.store.set({ refusal: message });
+    },
+  });
+
+  /** The draft key of one cell: "<row>#name". */
+  const cellOf = (key: string) => {
+    const at = key.lastIndexOf("#");
+    return { row: key.slice(0, at), field: key.slice(at + 1) as EditableField };
+  };
+  function editCell(key: string, text: string, event?: Event) {
+    const { row, field } = cellOf(key);
+    const at = rowAt(row);
+    if (field === "name") return renameAt(at, text, event);
+    if (field === "vatCode") return setVatCodeAt(at, text, event);
+    if (field === "standardAccount") return mapStandardAt(at, text, event);
+    return false;
+  }
+
+  return {
+    /**
+     * Agent: search the chart by number or name ("" clears it). Returns how
+     * many match and the first ten, so one call answers "is there an account for…".
+     */
+    find: (text: string) => {
+      const search = textOf(text, "find");
+      table.setSearch(search);
+      const state = context.store.get();
+      const query = { ...(context.options().query ?? state.query), search, page: 1 };
+      const { kept, query: plain } = matchingAccounts(scheme(), accounts(), query);
+      // Every match, before paging: no page size of its own, so a chart of any size is searched.
+      const matches = matchingRows(kept, chartColumns, plain);
+      const places = placesOf(accounts());
+      return {
+        matching: matches.length,
+        accounts: matches.slice(0, 10).map((account) => rowOf(scheme(), account, places.get(account) ?? -1)),
+      };
+    },
+    /** Agent: show one class only, by its id (`classes` in the snapshot). "" shows every class. */
+    filterClass: (classId: string) => table.setFilter(CLASS_FILTER, textOf(classId, "filterClass")),
+    /**
+     * Agent: propose new accounts or edits, one object or a list. They wait on
+     * screen for a person to commit; nothing in the chart changes yet.
+     * Returns how many accounts the proposal touches and what is wrong with them.
+     */
+    propose: (changes: AccountChange | AccountChange[]) => {
+      const before = context.store.get().proposal ?? [];
+      const next = mergeChanges(before, checked(changes, "propose", before));
+      const ok = setProposalValue(next, "propose");
+      const issues = proposalIssues(scheme(), accounts(), next).map((issue) => issue.message);
+      return ok ? { proposed: next.length, issues } : false;
+    },
+    /** Agent: replace the whole proposal (null clears it). What staging and undo call. */
+    setProposal: (changes: AccountChange[] | null) => {
+      const next =
+        changes === null || (Array.isArray(changes) && changes.length === 0)
+          ? null
+          : checked(changes, "setProposal", []);
+      return setProposalValue(next, "set-proposal");
+    },
+    /** Agent: the account's default VAT code. "" clears it. */
+    setVatCode: (number: string, code: string) =>
+      setVatCodeAt(rowOfNumber(accounts(), textOf(number, "setVatCode")), code),
+    /** Agent: the SAF-T standard account an account maps to, 2 or 4 digits. "" clears it. */
+    mapStandard: (number: string, standardAccount: string) =>
+      mapStandardAt(rowOfNumber(accounts(), textOf(number, "mapStandard")), standardAccount),
+
+    // Everything below is for a person. It is not in `agent.actions`, so the
+    // bridge refuses a step that names it.
+    filterClassByPerson: (classId: string, event?: Event) =>
+      shown(() => table.filterByPerson(CLASS_FILTER, classId, event)),
+    statusByPerson: (status: string, event?: Event) => shown(() => table.filterByPerson(STATUS_FILTER, status, event)),
+    /** Person: the order of the list, "<column>:asc", "<column>:desc", or "" for chart order. */
+    orderByPerson: (value: string, event?: Event) =>
+      shown(() => {
+        const text = String(value ?? "");
+        if (text === "") return applyQuery({ ...context.store.get().query, sort: null }, "clear-sort", event);
+        const [column = "", direction = "asc"] = text.split(":");
+        if (direction !== "asc" && direction !== "desc") {
+          throw new BookiError("table.bad-direction", { direction });
+        }
+        return applyQuery({ ...context.store.get().query, sort: { column, direction }, page: 1 }, "set-sort", event);
+      }),
+    /** Person only. Puts the proposal into the chart. Refused while it has errors. */
+    commit: (event?: Event) =>
+      gated("commit", () => {
+        const { proposal } = context.store.get();
+        if (!proposal || proposal.length === 0) throw new BookiError("chart.no-proposal");
+        // The chart may have changed since it was proposed: check it again, in order.
+        checked(proposal, "commit", []);
+        const errors = proposalIssues(scheme(), accounts(), proposal).filter((issue) => issue.level === "error");
+        if (errors.length > 0) {
+          throw new BookiError("chart.proposal-blocked", { issues: errors.map((issue) => issue.message) });
+        }
+        const ok = commitAccounts(applyChanges(accounts(), proposal), "commit-plan", event);
+        if (ok) setProposalValue(null, "commit-plan", event);
+        return ok;
+      }),
+    /** Person only. Drops the proposal. */
+    discard: (event?: Event) => shown(() => setProposalValue(null, "discard-proposal", event)),
+    /** Person only. Activate an inactive account or deactivate an active one. */
+    toggleActive: (row: number | string, event?: Event) =>
+      gated("toggleActive", () => {
+        const at = rowAt(row);
+        const account = accounts()[at]!;
+        return commitAccounts(
+          editAccount(accounts(), at, { active: !account.active }),
+          account.active ? "deactivate-account" : "activate-account",
+          event,
+        );
+      }),
+    /** Person: collapse or open a class's heading. A view of the person's own, not reported. */
+    toggleClass: (classId: string) => {
+      const { collapsed } = context.store.get();
+      const id = String(classId);
+      context.store.set({
+        collapsed: collapsed.includes(id) ? collapsed.filter((item) => item !== id) : [...collapsed, id],
+      });
+    },
+    /** Hold what a person types in a cell, "<row>#name". */
+    setDraft: (key: string, text: string) => {
+      context.store.set({ drafts: { ...context.store.get().drafts, [key]: String(text ?? "") } });
+    },
+    /** Commit a typed cell. A refused value is shown and the cell keeps the text to fix. */
+    commitCell: (key: string, event?: Event) => {
+      const { drafts } = context.store.get();
+      if (!(key in drafts)) return false;
+      const text = drafts[key] ?? "";
+      const ok = shown(() => editCell(key, text, event));
+      const { [key]: _done, ...rest } = context.store.get().drafts;
+      context.store.set({ drafts: rest });
+      return ok;
+    },
+    /** A person picked a VAT code from the list. */
+    pickVatCode: (row: number | string, code: string, event?: Event) =>
+      shown(() => setVatCodeAt(rowAt(row), code, event)),
+    // Sort, search, filter and pages, like every list control (`@booki-aui/core/table`).
+    ...table,
+  };
+}
+
+/** What `chartOfAccounts`'s api offers: its parts, a controller and, through `agent.actions`, an agent. */
+export interface ChartOfAccountsApi extends ReturnType<typeof chartOfAccountsApi> {}
+
 /**
  * The chart of accounts: every account under its class (NS 4102 classes 1–8
  * in Norway, the common ranges in the US), with search, a class and a status
@@ -262,306 +564,13 @@ export const chartOfAccounts = definePrimitive({
     "queryFormat",
     "proposeFormat",
   ],
-  state: (options: Options) => {
-    const accounts = options.accounts ?? options.defaultAccounts ?? [];
-    const proposal = options.proposal ?? options.defaultProposal ?? null;
-    const query =
-      options.query ?? freshQuery(chartColumns, wholeAbove(options.pageSize, DEFAULT_PAGE_SIZE), options.defaultQuery);
-    return {
-      accounts,
-      proposal,
-      query,
-      refusal: "",
-      drafts: {} as Record<string, string>,
-      collapsed: [] as string[],
-      queryFormat: QUERY_FORMAT,
-      proposeFormat: PROPOSE_FORMAT,
-      ...derive(options, accounts, query, proposal),
-    };
-  },
+  state: (options: Options): ChartOfAccountsState => chartOfAccountsState(options),
   sync: (options: Options) => ({
     ...(options.accounts === undefined ? {} : { accounts: options.accounts }),
     ...(options.proposal === undefined ? {} : { proposal: options.proposal }),
     ...(options.query === undefined ? {} : { query: options.query }),
   }),
-  api: (context) => {
-    const change = createChange(context);
-    const refresh = () => {
-      const options = context.options();
-      const state = context.store.get();
-      context.store.set(
-        derive(
-          options,
-          options.accounts ?? state.accounts,
-          options.query ?? state.query,
-          options.proposal === undefined ? state.proposal : options.proposal,
-        ),
-      );
-    };
-    context.onOptions(() => refresh());
-
-    const shown = <T>(run: () => T): T => {
-      try {
-        const out = run();
-        if (context.store.get().refusal !== "") context.store.set({ refusal: "" });
-        return out;
-      } catch (error) {
-        context.store.set({ refusal: (error as Error).message });
-        throw error;
-      }
-    };
-    /** A person's button their role does not allow is refused before it runs. */
-    const gated = <T>(method: string, run: () => T): T =>
-      shown(() => {
-        refuseDenied(context.options(), method);
-        return run();
-      });
-    const scheme = () => schemeOf(context.options());
-    const accounts = () => context.store.get().accounts;
-
-    const commitAccounts = (next: ChartAccount[], reason: string, event?: Event) => {
-      const ok = change("accounts", next, { reason, event });
-      if (ok) refresh();
-      return ok;
-    };
-    const setProposalValue = (next: ProposedChange[] | null, reason: string, event?: Event) => {
-      const ok = change("proposal", next && next.length ? next : null, { reason, event });
-      if (ok) refresh();
-      return ok;
-    };
-
-    function vatCodeOf(raw: unknown, action: string): string {
-      const code = textOf(raw, action).trim();
-      const list = context.options().taxCodes ?? [];
-      if (code !== "" && list.length > 0 && !list.some((item) => item.code === code)) {
-        throw new BookiError("chart.unknown-vat-code", { code, codes: list.map((item) => item.code).join(", ") });
-      }
-      return code;
-    }
-    function standardOf(raw: unknown, action: string): string {
-      const value = textOf(raw, action).trim();
-      if (value === "") return value;
-      if (!STANDARD_ACCOUNT.test(value)) throw new BookiError("chart.standard-format", { value });
-      const list = context.options().standardAccounts ?? [];
-      if (list.length > 0 && !list.some((item) => item.number === value)) {
-        const shared = (other: string) => (other.startsWith(value.slice(0, 2)) ? 0 : 1);
-        const closest = [...list]
-          .sort((a, b) => shared(a.number) - shared(b.number))
-          .slice(0, 30)
-          .map((item) => item.number);
-        throw new BookiError("chart.unknown-standard", { value, values: closest.join(", ") });
-      }
-      return value;
-    }
-
-    /** A person's row: its place in the chart. */
-    const rowAt = (raw: unknown) => {
-      const at = Number(raw);
-      const account = accounts()[at];
-      if (!Number.isInteger(at) || !account) {
-        throw new BookiError("chart.no-row", { row: String(raw), rows: accounts().length });
-      }
-      return at;
-    };
-    function setVatCodeAt(at: number, code: unknown, event?: Event) {
-      const account = accounts()[at]!;
-      const value = vatCodeOf(code, "setVatCode");
-      if ((account.vatCode ?? "") === value) return false;
-      return commitAccounts(editAccount(accounts(), at, { vatCode: value }), "set-vat-code", event);
-    }
-    function mapStandardAt(at: number, standard: unknown, event?: Event) {
-      const account = accounts()[at]!;
-      const value = standardOf(standard, "mapStandard");
-      if ((account.standardAccount ?? "") === value) return false;
-      return commitAccounts(editAccount(accounts(), at, { standardAccount: value }), "map-standard", event);
-    }
-    function renameAt(at: number, name: unknown, event?: Event) {
-      const account = accounts()[at]!;
-      const value = textOf(name, "rename").trim();
-      if (value === "") throw new BookiError("chart.name-empty", { number: account.number });
-      if (account.name === value) return false;
-      return commitAccounts(editAccount(accounts(), at, { name: value }), "rename-account", event);
-    }
-
-    /** Check changes one by one against the chart and what is already proposed. */
-    function checked(input: unknown, action: string, base: ProposedChange[]): ProposedChange[] {
-      const items = Array.isArray(input) ? input : [input];
-      if (items.length === 0) throw new BookiError("chart.nothing-proposed", { example: PROPOSE_EXAMPLE });
-      let pending = base;
-      const out: ProposedChange[] = [];
-      for (const raw of items) {
-        // A proposal read back from history or staging carries the `kind` it was checked with: worked out again here.
-        const item =
-          raw !== null && typeof raw === "object" && !Array.isArray(raw) && "kind" in raw
-            ? (({ kind: _kind, ...rest }) => rest)(raw as Record<string, unknown>)
-            : raw;
-        const fields = checkFields(action, item, ACCOUNT_CHANGE_FIELDS, PROPOSE_EXAMPLE);
-        if (fields.vatCode !== undefined) vatCodeOf(fields.vatCode, action);
-        if (fields.standardAccount !== undefined) standardOf(fields.standardAccount, action);
-        const next = checkChange(scheme(), accounts(), fields as AccountChange, pending);
-        out.push(next);
-        pending = mergeChanges(pending, [next]);
-      }
-      return out;
-    }
-
-    function applyQuery(next: TableQuery, reason: string, event?: Event) {
-      normalizeQuery(chartColumns, withoutExtras(next));
-      const ok = change("query", next, { reason, event });
-      if (ok) refresh();
-      return ok;
-    }
-
-    const table = queryMethods({
-      columns: () => chartColumns as TableColumn<never>[],
-      extraFilters: {
-        [CLASS_FILTER]: (text) => checkClass(scheme(), text).id,
-        [STATUS_FILTER]: (text) => checkStatus(text),
-      },
-      query: () => context.store.get().query,
-      pageCount: () => context.store.get().view.pageCount,
-      apply: (next, reason, event) => applyQuery(next, reason, event),
-      refuse: (message) => {
-        if (context.store.get().refusal !== message) context.store.set({ refusal: message });
-      },
-    });
-
-    /** The draft key of one cell: "<row>#name". */
-    const cellOf = (key: string) => {
-      const at = key.lastIndexOf("#");
-      return { row: key.slice(0, at), field: key.slice(at + 1) as EditableField };
-    };
-    function editCell(key: string, text: string, event?: Event) {
-      const { row, field } = cellOf(key);
-      const at = rowAt(row);
-      if (field === "name") return renameAt(at, text, event);
-      if (field === "vatCode") return setVatCodeAt(at, text, event);
-      if (field === "standardAccount") return mapStandardAt(at, text, event);
-      return false;
-    }
-
-    return {
-      /**
-       * Agent: search the chart by number or name ("" clears it). Returns how
-       * many match and the first ten, so one call answers "is there an account for…".
-       */
-      find: (text: string) => {
-        const search = textOf(text, "find");
-        table.setSearch(search);
-        const state = context.store.get();
-        const query = { ...(context.options().query ?? state.query), search, page: 1 };
-        const { kept, query: plain } = matchingAccounts(scheme(), accounts(), query);
-        // Every match, before paging: no page size of its own, so a chart of any size is searched.
-        const matches = matchingRows(kept, chartColumns, plain);
-        const places = placesOf(accounts());
-        return {
-          matching: matches.length,
-          accounts: matches.slice(0, 10).map((account) => rowOf(scheme(), account, places.get(account) ?? -1)),
-        };
-      },
-      /** Agent: show one class only, by its id (`classes` in the snapshot). "" shows every class. */
-      filterClass: (classId: string) => table.setFilter(CLASS_FILTER, textOf(classId, "filterClass")),
-      /**
-       * Agent: propose new accounts or edits, one object or a list. They wait on
-       * screen for a person to commit; nothing in the chart changes yet.
-       * Returns how many accounts the proposal touches and what is wrong with them.
-       */
-      propose: (changes: AccountChange | AccountChange[]) => {
-        const before = context.store.get().proposal ?? [];
-        const next = mergeChanges(before, checked(changes, "propose", before));
-        const ok = setProposalValue(next, "propose");
-        const issues = proposalIssues(scheme(), accounts(), next).map((issue) => issue.message);
-        return ok ? { proposed: next.length, issues } : false;
-      },
-      /** Agent: replace the whole proposal (null clears it). What staging and undo call. */
-      setProposal: (changes: AccountChange[] | null) => {
-        const next =
-          changes === null || (Array.isArray(changes) && changes.length === 0)
-            ? null
-            : checked(changes, "setProposal", []);
-        return setProposalValue(next, "set-proposal");
-      },
-      /** Agent: the account's default VAT code. "" clears it. */
-      setVatCode: (number: string, code: string) =>
-        setVatCodeAt(rowOfNumber(accounts(), textOf(number, "setVatCode")), code),
-      /** Agent: the SAF-T standard account an account maps to, 2 or 4 digits. "" clears it. */
-      mapStandard: (number: string, standardAccount: string) =>
-        mapStandardAt(rowOfNumber(accounts(), textOf(number, "mapStandard")), standardAccount),
-
-      // Everything below is for a person. It is not in `agent.actions`, so the
-      // bridge refuses a step that names it.
-      filterClassByPerson: (classId: string, event?: Event) =>
-        shown(() => table.filterByPerson(CLASS_FILTER, classId, event)),
-      statusByPerson: (status: string, event?: Event) =>
-        shown(() => table.filterByPerson(STATUS_FILTER, status, event)),
-      /** Person: the order of the list, "<column>:asc", "<column>:desc", or "" for chart order. */
-      orderByPerson: (value: string, event?: Event) =>
-        shown(() => {
-          const text = String(value ?? "");
-          if (text === "") return applyQuery({ ...context.store.get().query, sort: null }, "clear-sort", event);
-          const [column = "", direction = "asc"] = text.split(":");
-          if (direction !== "asc" && direction !== "desc") {
-            throw new BookiError("table.bad-direction", { direction });
-          }
-          return applyQuery({ ...context.store.get().query, sort: { column, direction }, page: 1 }, "set-sort", event);
-        }),
-      /** Person only. Puts the proposal into the chart. Refused while it has errors. */
-      commit: (event?: Event) =>
-        gated("commit", () => {
-          const { proposal } = context.store.get();
-          if (!proposal || proposal.length === 0) throw new BookiError("chart.no-proposal");
-          // The chart may have changed since it was proposed: check it again, in order.
-          checked(proposal, "commit", []);
-          const errors = proposalIssues(scheme(), accounts(), proposal).filter((issue) => issue.level === "error");
-          if (errors.length > 0) {
-            throw new BookiError("chart.proposal-blocked", { issues: errors.map((issue) => issue.message) });
-          }
-          const ok = commitAccounts(applyChanges(accounts(), proposal), "commit-plan", event);
-          if (ok) setProposalValue(null, "commit-plan", event);
-          return ok;
-        }),
-      /** Person only. Drops the proposal. */
-      discard: (event?: Event) => shown(() => setProposalValue(null, "discard-proposal", event)),
-      /** Person only. Activate an inactive account or deactivate an active one. */
-      toggleActive: (row: number | string, event?: Event) =>
-        gated("toggleActive", () => {
-          const at = rowAt(row);
-          const account = accounts()[at]!;
-          return commitAccounts(
-            editAccount(accounts(), at, { active: !account.active }),
-            account.active ? "deactivate-account" : "activate-account",
-            event,
-          );
-        }),
-      /** Person: collapse or open a class's heading. A view of the person's own, not reported. */
-      toggleClass: (classId: string) => {
-        const { collapsed } = context.store.get();
-        const id = String(classId);
-        context.store.set({
-          collapsed: collapsed.includes(id) ? collapsed.filter((item) => item !== id) : [...collapsed, id],
-        });
-      },
-      /** Hold what a person types in a cell, "<row>#name". */
-      setDraft: (key: string, text: string) => {
-        context.store.set({ drafts: { ...context.store.get().drafts, [key]: String(text ?? "") } });
-      },
-      /** Commit a typed cell. A refused value is shown and the cell keeps the text to fix. */
-      commitCell: (key: string, event?: Event) => {
-        const { drafts } = context.store.get();
-        if (!(key in drafts)) return false;
-        const text = drafts[key] ?? "";
-        const ok = shown(() => editCell(key, text, event));
-        const { [key]: _done, ...rest } = context.store.get().drafts;
-        context.store.set({ drafts: rest });
-        return ok;
-      },
-      /** A person picked a VAT code from the list. */
-      pickVatCode: (row: number | string, code: string, event?: Event) =>
-        shown(() => setVatCodeAt(rowAt(row), code, event)),
-      // Sort, search, filter and pages, like every list control (`@booki-aui/core/table`).
-      ...table,
-    };
-  },
+  api: (context): ChartOfAccountsApi => chartOfAccountsApi(context),
   slots: (slot) => ({
     root: slot({
       role: "group",

@@ -13,7 +13,7 @@ import {
   type VatTransaction,
 } from "@booki-aui/core/vat-return";
 import { BookiError } from "@booki-aui/core/msg";
-import { createChange, definePrimitive, dispatch } from "@ui-sdk/core";
+import { createChange, definePrimitive, dispatch, type PrimitiveContext } from "@ui-sdk/core";
 import { refuseDenied } from "./access.js";
 
 export type Details = { reason: string; source?: string; cancel?: () => void };
@@ -113,6 +113,171 @@ export function derive(options: Options, filing: VatReturnFiling, box: string | 
   };
 }
 
+function vatReturnState(options: Options) {
+  const filing = options.filing ?? options.defaultFiling ?? DRAFT_VAT_FILING;
+  const box = options.box ?? options.defaultBox ?? null;
+  return { filing, box, refusal: "", ...derive(options, filing, box) };
+}
+
+/** What `vatReturn` keeps in its state: what its parts render and an agent reads. */
+export interface VatReturnState extends ReturnType<typeof vatReturnState> {}
+
+function vatReturnApi(context: PrimitiveContext<Options, VatReturnState, string>) {
+  const change = createChange(context);
+  const cap = () => wholeAbove(context.options().snapshotRows, DEFAULT_SNAPSHOT_ROWS);
+
+  context.onOptions((options) => {
+    const state = context.store.get();
+    const filing = options.filing === undefined ? state.filing : options.filing;
+    const box = options.box === undefined ? state.box : options.box;
+    // A submitted return is fixed: its figures no longer follow the transactions.
+    if (state.status === "submitted" && filing.status === "submitted") {
+      if (box !== state.box) context.store.set(drill(state.computation, box, cap()));
+      return;
+    }
+    context.store.set(derive(options, filing, box));
+  });
+
+  /** After a box was opened or left: the vouchers shown follow. */
+  const refresh = () => {
+    const { computation, box } = context.store.get();
+    context.store.set({ refusal: "", ...drill(computation, box, cap()) });
+  };
+  const shown = <T>(run: () => T): T => {
+    try {
+      return run();
+    } catch (error) {
+      context.store.set({ refusal: (error as Error).message });
+      throw error;
+    }
+  };
+  /** A person's button their role does not allow is refused before it runs. */
+  const gated = <T>(method: string, run: () => T): T =>
+    shown(() => {
+      refuseDenied(context.options(), method);
+      return run();
+    });
+  /** The figures, or the reason there are none. */
+  const figures = (): VatReturnComputation => {
+    const { computation, issues } = context.store.get();
+    if (!computation) throw new Error(issues[0] ?? "The VAT return could not be worked out.");
+    return computation;
+  };
+  // Focus follows a person in and out of a box: to Back, then to the box's button.
+  let focusNext: string | null = null;
+
+  function openBox(boxId: unknown, event?: Event) {
+    const id = String(boxId ?? "");
+    const computation = figures();
+    const box = computation.boxes.find((item) => item.id === id);
+    if (!box) {
+      throw new BookiError("vat.no-box", { id, boxes: computation.boxes.map((item) => item.id).join(", ") });
+    }
+    if (box.kind === "total") {
+      const adds = context.options().schema?.boxes.find((item) => item.id === id)?.formula ?? [];
+      throw new BookiError("vat.box-is-total", { id, boxes: adds.join(", ") });
+    }
+    const ok = change("box", id, { reason: "open-box", event });
+    if (ok) refresh();
+    return ok;
+  }
+  function back(event?: Event) {
+    const ok = change("box", null, { reason: "back", event });
+    if (ok) refresh();
+    return ok;
+  }
+  function commit(next: VatReturnFiling, reason: string, event?: Event) {
+    const ok = change("filing", next, { reason, event });
+    // A controlled filing is the owner's to accept: sync sets the status once it comes back.
+    if (ok)
+      context.store.set({ refusal: "", ...(context.options().filing === undefined ? { status: next.status } : {}) });
+    return ok;
+  }
+
+  return {
+    /** Agent: list the vouchers behind one box. */
+    openBox: (boxId: string) => openBox(boxId),
+    openBoxByPerson: (boxId: string, event?: Event) =>
+      shown(() => {
+        const ok = openBox(boxId, event);
+        if (ok) focusNext = "back";
+        return ok;
+      }),
+    /** Agent: return to the boxes. */
+    back: () => back(),
+    backByPerson: (event?: Event) =>
+      shown(() => {
+        const left = context.store.get().box;
+        const ok = back(event);
+        if (ok && left !== null) focusNext = `box|${left}`;
+        return ok;
+      }),
+    claimFocus: (el: HTMLElement, name: string) => {
+      if (focusNext !== name) return;
+      focusNext = null;
+      el.focus();
+    },
+    /** Agent: throws while unmapped transactions, the schema or the period block the return. */
+    assertReady: () => {
+      const computation = figures();
+      assertVatReturnReady(computation);
+      return {
+        ready: true,
+        status: context.store.get().status,
+        payableMinor: computation.payableMinor,
+        direction: computation.direction,
+      };
+    },
+    /** Person only: the figures have been looked over. */
+    markReady: (event?: Event) =>
+      gated("markReady", () =>
+        commit(
+          markVatReturnReady(
+            context.store.get().filing,
+            figures(),
+            String(context.options().actor ?? ""),
+            new Date().toISOString(),
+          ),
+          "mark-ready",
+          event,
+        ),
+      ),
+    /** Person only: fix the return and tell the app, which does the filing. */
+    submit: (event?: Event) =>
+      gated("submit", () => {
+        const computation = figures();
+        const options = context.options();
+        const next = submitVatReturn(
+          context.store.get().filing,
+          computation,
+          String(options.actor ?? ""),
+          new Date().toISOString(),
+          { requireSecondPerson: options.requireSecondPerson === true },
+        );
+        const ok = commit(next, "submit-return", event);
+        if (ok) {
+          dispatch(
+            context,
+            "onSubmit",
+            {
+              country: computation.country,
+              period: computation.period,
+              payableMinor: computation.payableMinor,
+              direction: computation.direction,
+              boxes: context.store.get().boxes,
+              filing: next,
+            },
+            { reason: "submit-return", event },
+          );
+        }
+        return ok;
+      }),
+  };
+}
+
+/** What `vatReturn`'s api offers: its parts, a controller and, through `agent.actions`, an agent. */
+export interface VatReturnApi extends ReturnType<typeof vatReturnApi> {}
+
 /**
  * A VAT return worked out from a schema the app supplies. The snapshot holds
  * the `period`, `status`, every box with its amount, the amount to pay or get
@@ -158,167 +323,12 @@ export const vatReturn = definePrimitive({
     "total",
     "truncated",
   ],
-  state: (options: Options) => {
-    const filing = options.filing ?? options.defaultFiling ?? DRAFT_VAT_FILING;
-    const box = options.box ?? options.defaultBox ?? null;
-    return { filing, box, refusal: "", ...derive(options, filing, box) };
-  },
+  state: (options: Options): VatReturnState => vatReturnState(options),
   sync: (options: Options) => ({
     ...(options.filing === undefined ? {} : { filing: options.filing, status: options.filing.status }),
     ...(options.box === undefined ? {} : { box: options.box }),
   }),
-  api: (context) => {
-    const change = createChange(context);
-    const cap = () => wholeAbove(context.options().snapshotRows, DEFAULT_SNAPSHOT_ROWS);
-
-    context.onOptions((options) => {
-      const state = context.store.get();
-      const filing = options.filing === undefined ? state.filing : options.filing;
-      const box = options.box === undefined ? state.box : options.box;
-      // A submitted return is fixed: its figures no longer follow the transactions.
-      if (state.status === "submitted" && filing.status === "submitted") {
-        if (box !== state.box) context.store.set(drill(state.computation, box, cap()));
-        return;
-      }
-      context.store.set(derive(options, filing, box));
-    });
-
-    /** After a box was opened or left: the vouchers shown follow. */
-    const refresh = () => {
-      const { computation, box } = context.store.get();
-      context.store.set({ refusal: "", ...drill(computation, box, cap()) });
-    };
-    const shown = <T>(run: () => T): T => {
-      try {
-        return run();
-      } catch (error) {
-        context.store.set({ refusal: (error as Error).message });
-        throw error;
-      }
-    };
-    /** A person's button their role does not allow is refused before it runs. */
-    const gated = <T>(method: string, run: () => T): T =>
-      shown(() => {
-        refuseDenied(context.options(), method);
-        return run();
-      });
-    /** The figures, or the reason there are none. */
-    const figures = (): VatReturnComputation => {
-      const { computation, issues } = context.store.get();
-      if (!computation) throw new Error(issues[0] ?? "The VAT return could not be worked out.");
-      return computation;
-    };
-    // Focus follows a person in and out of a box: to Back, then to the box's button.
-    let focusNext: string | null = null;
-
-    function openBox(boxId: unknown, event?: Event) {
-      const id = String(boxId ?? "");
-      const computation = figures();
-      const box = computation.boxes.find((item) => item.id === id);
-      if (!box) {
-        throw new BookiError("vat.no-box", { id, boxes: computation.boxes.map((item) => item.id).join(", ") });
-      }
-      if (box.kind === "total") {
-        const adds = context.options().schema?.boxes.find((item) => item.id === id)?.formula ?? [];
-        throw new BookiError("vat.box-is-total", { id, boxes: adds.join(", ") });
-      }
-      const ok = change("box", id, { reason: "open-box", event });
-      if (ok) refresh();
-      return ok;
-    }
-    function back(event?: Event) {
-      const ok = change("box", null, { reason: "back", event });
-      if (ok) refresh();
-      return ok;
-    }
-    function commit(next: VatReturnFiling, reason: string, event?: Event) {
-      const ok = change("filing", next, { reason, event });
-      // A controlled filing is the owner's to accept: sync sets the status once it comes back.
-      if (ok)
-        context.store.set({ refusal: "", ...(context.options().filing === undefined ? { status: next.status } : {}) });
-      return ok;
-    }
-
-    return {
-      /** Agent: list the vouchers behind one box. */
-      openBox: (boxId: string) => openBox(boxId),
-      openBoxByPerson: (boxId: string, event?: Event) =>
-        shown(() => {
-          const ok = openBox(boxId, event);
-          if (ok) focusNext = "back";
-          return ok;
-        }),
-      /** Agent: return to the boxes. */
-      back: () => back(),
-      backByPerson: (event?: Event) =>
-        shown(() => {
-          const left = context.store.get().box;
-          const ok = back(event);
-          if (ok && left !== null) focusNext = `box|${left}`;
-          return ok;
-        }),
-      claimFocus: (el: HTMLElement, name: string) => {
-        if (focusNext !== name) return;
-        focusNext = null;
-        el.focus();
-      },
-      /** Agent: throws while unmapped transactions, the schema or the period block the return. */
-      assertReady: () => {
-        const computation = figures();
-        assertVatReturnReady(computation);
-        return {
-          ready: true,
-          status: context.store.get().status,
-          payableMinor: computation.payableMinor,
-          direction: computation.direction,
-        };
-      },
-      /** Person only: the figures have been looked over. */
-      markReady: (event?: Event) =>
-        gated("markReady", () =>
-          commit(
-            markVatReturnReady(
-              context.store.get().filing,
-              figures(),
-              String(context.options().actor ?? ""),
-              new Date().toISOString(),
-            ),
-            "mark-ready",
-            event,
-          ),
-        ),
-      /** Person only: fix the return and tell the app, which does the filing. */
-      submit: (event?: Event) =>
-        gated("submit", () => {
-          const computation = figures();
-          const options = context.options();
-          const next = submitVatReturn(
-            context.store.get().filing,
-            computation,
-            String(options.actor ?? ""),
-            new Date().toISOString(),
-            { requireSecondPerson: options.requireSecondPerson === true },
-          );
-          const ok = commit(next, "submit-return", event);
-          if (ok) {
-            dispatch(
-              context,
-              "onSubmit",
-              {
-                country: computation.country,
-                period: computation.period,
-                payableMinor: computation.payableMinor,
-                direction: computation.direction,
-                boxes: context.store.get().boxes,
-                filing: next,
-              },
-              { reason: "submit-return", event },
-            );
-          }
-          return ok;
-        }),
-    };
-  },
+  api: (context): VatReturnApi => vatReturnApi(context),
   slots: (slot) => ({
     root: slot({
       role: "group",

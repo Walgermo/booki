@@ -14,7 +14,7 @@ import {
   type Activity,
   type ActivityKind,
 } from "@booki-aui/core/activity";
-import { createChange, definePrimitive } from "@ui-sdk/core";
+import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { refuseDenied } from "./access.js";
 import { asEvent, checkFields, recordOf } from "./fields.js";
 import { personOnly } from "./person-only.js";
@@ -83,6 +83,132 @@ export function nextId(activities: Activity[], prefix: "A" | "T"): string {
   return `${prefix}-${n}`;
 }
 
+function activityTimelineState(options: Options) {
+  const activities = options.activities ?? options.defaultActivities ?? [];
+  const today = todayOf(options);
+  return {
+    activities,
+    people: options.people ?? [],
+    today,
+    refusal: "",
+    activityFormat: ACTIVITY_FORMAT,
+    ...derive(activities, today),
+  };
+}
+
+/** What `activityTimeline` keeps in its state: what its parts render and an agent reads. */
+export interface ActivityTimelineState extends ReturnType<typeof activityTimelineState> {}
+
+function activityTimelineApi(context: PrimitiveContext<Options, ActivityTimelineState, string>) {
+  const change = createChange(context);
+  const rederive = () => {
+    const { activities, today } = context.store.get();
+    context.store.set(derive(activities, today));
+  };
+  context.onOptions((options) => {
+    const today = todayOf(options);
+    if (today !== context.store.get().today) {
+      context.store.set({ today });
+      rederive();
+    }
+  });
+  const now = () => new Date().toISOString();
+  const agent = () => context.options().agentActor ?? "agent";
+  const person = (permission: string) => {
+    const actor = String(context.options().actor ?? "").trim();
+    if (actor === "") throw new BookiError("permissions.signed-out", { permission });
+    return actor;
+  };
+  const commit = (next: Activity[], reason: string, event?: Event) => {
+    const ok = change("activities", next, { reason, event });
+    if (!ok) return false;
+    context.store.set({ refusal: "" });
+    rederive();
+    return true;
+  };
+  const put = (next: Activity, reason: string, event?: Event) =>
+    commit(
+      context.store.get().activities.map((item) => (item.id === next.id ? next : item)),
+      reason,
+      event,
+    );
+  const find = (id: unknown) => findActivity(context.store.get().activities, id);
+  const shown = <T>(run: () => T): T => {
+    try {
+      return run();
+    } catch (error) {
+      context.store.set({ refusal: (error as Error).message });
+      throw error;
+    }
+  };
+  const assignee = (taskId: string, raw: unknown): string | undefined => {
+    if (raw === undefined || raw === null || String(raw).trim() === "") return undefined;
+    const wanted = String(raw).trim();
+    const people = context.store.get().people;
+    if (people.length === 0) return wanted;
+    const found =
+      people.find((item) => item.id === wanted) ??
+      people.find((item) => item.name.trim().toLowerCase() === wanted.toLowerCase());
+    if (!found) {
+      throw new BookiError("activity.no-assignee", {
+        id: taskId,
+        assignee: wanted,
+        people: people.map((item) => `${item.id} (${item.name})`).join(", "),
+      });
+    }
+    return found.id;
+  };
+  return {
+    /** Agent: log a call, email, meeting or note that happened. `at` defaults to now. Returns its id. */
+    logActivity: (input: { kind: ActivityKind; subject: string; body?: string; at?: string; evidence?: string }) =>
+      shown(() => {
+        const fields = checkFields("logActivity", input, LOG_FIELDS, LOG_EXAMPLE) as typeof input;
+        const activities = context.store.get().activities;
+        const id = nextId(activities, "A");
+        const stamp = now();
+        // A date with no time is the person's day, not the UTC one.
+        const activity = logActivity({ ...fields, id, at: fields.at ?? stamp }, agent(), stamp, localToday());
+        return commit([...activities, activity], "log-activity") ? { id } : false;
+      }),
+    /** Agent: a task for later, with a due date. Returns its id. */
+    scheduleTask: (input: { subject: string; dueDate: string; body?: string; assigneeId?: string }) =>
+      shown(() => {
+        const fields = checkFields("scheduleTask", input, TASK_FIELDS, TASK_EXAMPLE) as typeof input;
+        const activities = context.store.get().activities;
+        const id = nextId(activities, "T");
+        const task = scheduleTask({ ...fields, id, assigneeId: assignee(id, fields.assigneeId) }, agent(), now());
+        return commit([...activities, task], "schedule-task") ? { id } : false;
+      }),
+    /** Agent and person: mark an open task done. */
+    completeTask: (id: string, event?: Event) =>
+      shown(() => {
+        const from = asEvent(event);
+        const by = from ? person("activity.complete") : agent();
+        return put(completeTask(find(id), by, now()), "complete-task", from);
+      }),
+    /** Agent: a new due date for an open task, YYYY-MM-DD. */
+    rescheduleTask: (id: string, dueDate: string) =>
+      shown(() => put(rescheduleTask(find(id), String(dueDate ?? "")), "reschedule-task")),
+    items: () => context.store.get().activities.map((item) => ({ value: item.id, label: item.subject })),
+    // For a person only: not in `agent.actions`, so the bridge refuses a step that names it.
+    /** Person only: take an entry out of the customer's history. */
+    remove: (id: string, event?: Event) =>
+      shown(() => {
+        refuseDenied(context.options(), "remove");
+        person("activity.remove");
+        const activity = find(id);
+        return commit(
+          context.store.get().activities.filter((item) => item !== activity),
+          "remove-activity",
+          event,
+        );
+      }),
+  };
+}
+
+/** What `activityTimeline`'s api offers: its parts, a controller and, through `agent.actions`, an agent. */
+export interface ActivityTimelineApi extends ReturnType<typeof activityTimelineApi> {}
+
 /**
  * A customer's history and what is to be done next. An agent logs calls,
  * emails, meetings and notes, schedules tasks, reschedules and completes
@@ -103,130 +229,14 @@ export const activityTimeline = definePrimitive({
     onActivitiesChange: "callback",
   },
   controlled: ["timeline", "openTasks", "nextTask", "overdue", "lastTouch", "issues", "people", "activityFormat"],
-  state: (options: Options) => {
-    const activities = options.activities ?? options.defaultActivities ?? [];
-    const today = todayOf(options);
-    return {
-      activities,
-      people: options.people ?? [],
-      today,
-      refusal: "",
-      activityFormat: ACTIVITY_FORMAT,
-      ...derive(activities, today),
-    };
-  },
+  state: (options: Options): ActivityTimelineState => activityTimelineState(options),
   sync: (options: Options) => ({
     ...(options.people !== undefined ? { people: options.people } : {}),
     ...(options.activities !== undefined
       ? { activities: options.activities, ...derive(options.activities, todayOf(options)) }
       : {}),
   }),
-  api: (context) => {
-    const change = createChange(context);
-    const rederive = () => {
-      const { activities, today } = context.store.get();
-      context.store.set(derive(activities, today));
-    };
-    context.onOptions((options) => {
-      const today = todayOf(options);
-      if (today !== context.store.get().today) {
-        context.store.set({ today });
-        rederive();
-      }
-    });
-    const now = () => new Date().toISOString();
-    const agent = () => context.options().agentActor ?? "agent";
-    const person = (permission: string) => {
-      const actor = String(context.options().actor ?? "").trim();
-      if (actor === "") throw new BookiError("permissions.signed-out", { permission });
-      return actor;
-    };
-    const commit = (next: Activity[], reason: string, event?: Event) => {
-      const ok = change("activities", next, { reason, event });
-      if (!ok) return false;
-      context.store.set({ refusal: "" });
-      rederive();
-      return true;
-    };
-    const put = (next: Activity, reason: string, event?: Event) =>
-      commit(
-        context.store.get().activities.map((item) => (item.id === next.id ? next : item)),
-        reason,
-        event,
-      );
-    const find = (id: unknown) => findActivity(context.store.get().activities, id);
-    const shown = <T>(run: () => T): T => {
-      try {
-        return run();
-      } catch (error) {
-        context.store.set({ refusal: (error as Error).message });
-        throw error;
-      }
-    };
-    const assignee = (taskId: string, raw: unknown): string | undefined => {
-      if (raw === undefined || raw === null || String(raw).trim() === "") return undefined;
-      const wanted = String(raw).trim();
-      const people = context.store.get().people;
-      if (people.length === 0) return wanted;
-      const found =
-        people.find((item) => item.id === wanted) ??
-        people.find((item) => item.name.trim().toLowerCase() === wanted.toLowerCase());
-      if (!found) {
-        throw new BookiError("activity.no-assignee", {
-          id: taskId,
-          assignee: wanted,
-          people: people.map((item) => `${item.id} (${item.name})`).join(", "),
-        });
-      }
-      return found.id;
-    };
-    return {
-      /** Agent: log a call, email, meeting or note that happened. `at` defaults to now. Returns its id. */
-      logActivity: (input: { kind: ActivityKind; subject: string; body?: string; at?: string; evidence?: string }) =>
-        shown(() => {
-          const fields = checkFields("logActivity", input, LOG_FIELDS, LOG_EXAMPLE) as typeof input;
-          const activities = context.store.get().activities;
-          const id = nextId(activities, "A");
-          const stamp = now();
-          // A date with no time is the person's day, not the UTC one.
-          const activity = logActivity({ ...fields, id, at: fields.at ?? stamp }, agent(), stamp, localToday());
-          return commit([...activities, activity], "log-activity") ? { id } : false;
-        }),
-      /** Agent: a task for later, with a due date. Returns its id. */
-      scheduleTask: (input: { subject: string; dueDate: string; body?: string; assigneeId?: string }) =>
-        shown(() => {
-          const fields = checkFields("scheduleTask", input, TASK_FIELDS, TASK_EXAMPLE) as typeof input;
-          const activities = context.store.get().activities;
-          const id = nextId(activities, "T");
-          const task = scheduleTask({ ...fields, id, assigneeId: assignee(id, fields.assigneeId) }, agent(), now());
-          return commit([...activities, task], "schedule-task") ? { id } : false;
-        }),
-      /** Agent and person: mark an open task done. */
-      completeTask: (id: string, event?: Event) =>
-        shown(() => {
-          const from = asEvent(event);
-          const by = from ? person("activity.complete") : agent();
-          return put(completeTask(find(id), by, now()), "complete-task", from);
-        }),
-      /** Agent: a new due date for an open task, YYYY-MM-DD. */
-      rescheduleTask: (id: string, dueDate: string) =>
-        shown(() => put(rescheduleTask(find(id), String(dueDate ?? "")), "reschedule-task")),
-      items: () => context.store.get().activities.map((item) => ({ value: item.id, label: item.subject })),
-      // For a person only: not in `agent.actions`, so the bridge refuses a step that names it.
-      /** Person only: take an entry out of the customer's history. */
-      remove: (id: string, event?: Event) =>
-        shown(() => {
-          refuseDenied(context.options(), "remove");
-          person("activity.remove");
-          const activity = find(id);
-          return commit(
-            context.store.get().activities.filter((item) => item !== activity),
-            "remove-activity",
-            event,
-          );
-        }),
-    };
-  },
+  api: (context): ActivityTimelineApi => activityTimelineApi(context),
   slots: (slot) => ({
     root: slot({
       role: "group",

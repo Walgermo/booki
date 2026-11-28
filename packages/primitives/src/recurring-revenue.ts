@@ -8,7 +8,7 @@ import {
   type RecurringAgreement,
   type RecurringMovement,
 } from "@booki-aui/core/recurring";
-import { createChange, definePrimitive } from "@ui-sdk/core";
+import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { createDrill, shownIn } from "./drill.js";
 
 export type Details = { reason: string; source?: string; cancel?: () => void };
@@ -61,6 +61,46 @@ export function derive(options: Options, view: RecurringView, drill: string | nu
   };
 }
 
+function recurringRevenueState(options: Options) {
+  const view = options.view ?? options.defaultView ?? "mrr";
+  const drill = options.drill ?? options.defaultDrill ?? null;
+  return { drill, refusal: "", ...derive(options, view, drill) };
+}
+
+/** What `recurringRevenue` keeps in its state: what its parts render and an agent reads. */
+export interface RecurringRevenueState extends ReturnType<typeof recurringRevenueState> {}
+
+function recurringRevenueApi(context: PrimitiveContext<Options, RecurringRevenueState, string>) {
+  const change = createChange(context);
+  const refresh = () => {
+    const { view, drill } = context.store.get();
+    context.store.set({ refusal: "", ...derive(context.options(), view, drill) });
+  };
+  context.onOptions((options) => {
+    const view = options.view ?? context.store.get().view;
+    const drill = options.drill === undefined ? context.store.get().drill : options.drill;
+    context.store.set(derive(options, view, drill));
+  });
+  const drill = createDrill(context as never, () => [...RECURRING_MOVEMENTS], "recurring.no-movement", refresh);
+  const setView = (value: unknown, event?: Event) => {
+    if (!VIEWS.includes(value as RecurringView)) throw new BookiError("recurring.bad-view", { value: String(value) });
+    const ok = change("view", value as RecurringView, { reason: "set-view", event });
+    if (ok) refresh();
+    return ok;
+  };
+  return {
+    /** Agent: "mrr" (per month) or "arr" (per year, MRR × 12). */
+    setView: (view: RecurringView) => setView(view),
+    /** Agent: drill into new, expansion, contraction or churn; null clears it. */
+    drill: (movement: RecurringMovement | null) => drill(movement),
+    setViewByPerson: (view: RecurringView, event?: Event) => shownIn(context as never, () => setView(view, event)),
+    drillByPerson: (movement: string | null, event?: Event) => shownIn(context as never, () => drill(movement, event)),
+  };
+}
+
+/** What `recurringRevenue`'s api offers: its parts, a controller and, through `agent.actions`, an agent. */
+export interface RecurringRevenueApi extends ReturnType<typeof recurringRevenueApi> {}
+
 /**
  * Recurring revenue from one date to another: opening MRR (or ARR), new,
  * expansion, contraction and churn, and closing, adding up exactly. ARR is
@@ -97,43 +137,12 @@ export const recurringRevenue = definePrimitive({
     "drill",
     "drilled",
   ],
-  state: (options: Options) => {
-    const view = options.view ?? options.defaultView ?? "mrr";
-    const drill = options.drill ?? options.defaultDrill ?? null;
-    return { drill, refusal: "", ...derive(options, view, drill) };
-  },
+  state: (options: Options): RecurringRevenueState => recurringRevenueState(options),
   sync: (options: Options) => ({
     ...(options.view === undefined ? {} : { view: options.view }),
     ...(options.drill === undefined ? {} : { drill: options.drill }),
   }),
-  api: (context) => {
-    const change = createChange(context);
-    const refresh = () => {
-      const { view, drill } = context.store.get();
-      context.store.set({ refusal: "", ...derive(context.options(), view, drill) });
-    };
-    context.onOptions((options) => {
-      const view = options.view ?? context.store.get().view;
-      const drill = options.drill === undefined ? context.store.get().drill : options.drill;
-      context.store.set(derive(options, view, drill));
-    });
-    const drill = createDrill(context as never, () => [...RECURRING_MOVEMENTS], "recurring.no-movement", refresh);
-    const setView = (value: unknown, event?: Event) => {
-      if (!VIEWS.includes(value as RecurringView)) throw new BookiError("recurring.bad-view", { value: String(value) });
-      const ok = change("view", value as RecurringView, { reason: "set-view", event });
-      if (ok) refresh();
-      return ok;
-    };
-    return {
-      /** Agent: "mrr" (per month) or "arr" (per year, MRR × 12). */
-      setView: (view: RecurringView) => setView(view),
-      /** Agent: drill into new, expansion, contraction or churn; null clears it. */
-      drill: (movement: RecurringMovement | null) => drill(movement),
-      setViewByPerson: (view: RecurringView, event?: Event) => shownIn(context as never, () => setView(view, event)),
-      drillByPerson: (movement: string | null, event?: Event) =>
-        shownIn(context as never, () => drill(movement, event)),
-    };
-  },
+  api: (context): RecurringRevenueApi => recurringRevenueApi(context),
   slots: (slot) => ({
     root: slot({
       role: "group",

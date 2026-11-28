@@ -8,7 +8,7 @@ import {
   type ForecastPeriod,
   type PipelineStage,
 } from "@booki-aui/core/pipeline";
-import { createChange, definePrimitive } from "@ui-sdk/core";
+import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { createDrill, shownIn } from "./drill.js";
 
 export type Details = { reason: string; source?: string; cancel?: () => void };
@@ -75,6 +75,58 @@ export function derive(options: Options, grouping: ForecastGrouping, drill: stri
   };
 }
 
+function forecastChartState(options: Options) {
+  const grouping = options.grouping ?? options.defaultGrouping ?? "month";
+  const drill = options.drill ?? options.defaultDrill ?? null;
+  return { drill, refusal: "", ...derive(options, grouping, drill) };
+}
+
+/** What `forecastChart` keeps in its state: what its parts render and an agent reads. */
+export interface ForecastChartState extends ReturnType<typeof forecastChartState> {}
+
+function forecastChartApi(context: PrimitiveContext<Options, ForecastChartState, string>) {
+  const change = createChange(context);
+  const refresh = () => {
+    const { grouping, drill } = context.store.get();
+    context.store.set({ refusal: "", ...derive(context.options(), grouping, drill) });
+  };
+  context.onOptions((options) => {
+    const grouping = options.grouping ?? context.store.get().grouping;
+    const drill = options.drill === undefined ? context.store.get().drill : options.drill;
+    context.store.set(derive(options, grouping, drill));
+  });
+  const drill = createDrill(
+    context as never,
+    () => context.store.get().periods.map((row) => row.period),
+    "pipeline.no-period",
+    refresh,
+  );
+  const setGrouping = (value: unknown, event?: Event) => {
+    if (!FORECAST_GROUPINGS.includes(value as ForecastGrouping)) {
+      throw new BookiError("pipeline.grouping", { value: String(value), groupings: FORECAST_GROUPINGS.join(", ") });
+    }
+    const ok = change("grouping", value as ForecastGrouping, { reason: "set-grouping", event });
+    if (ok) {
+      // A month's id is not a quarter's: the drill goes with the old grouping.
+      change("drill", null, { reason: "clear-drill", event });
+      refresh();
+    }
+    return ok;
+  };
+  return {
+    /** Agent: month or quarter. */
+    setGrouping: (grouping: ForecastGrouping) => setGrouping(grouping),
+    /** Agent: drill into one period by its id (2026-11 or 2026-Q4); null clears it. */
+    drill: (period: string | null) => drill(period),
+    setGroupingByPerson: (grouping: ForecastGrouping, event?: Event) =>
+      shownIn(context as never, () => setGrouping(grouping, event)),
+    drillByPerson: (period: string | null, event?: Event) => shownIn(context as never, () => drill(period, event)),
+  };
+}
+
+/** What `forecastChart`'s api offers: its parts, a controller and, through `agent.actions`, an agent. */
+export interface ForecastChartApi extends ReturnType<typeof forecastChartApi> {}
+
 /**
  * Won and expected revenue per month or quarter: what was won, what is
  * committed (open deals with a known value), the best case (estimates) and
@@ -112,54 +164,12 @@ export const forecastChart = definePrimitive({
     "drill",
     "drilled",
   ],
-  state: (options: Options) => {
-    const grouping = options.grouping ?? options.defaultGrouping ?? "month";
-    const drill = options.drill ?? options.defaultDrill ?? null;
-    return { drill, refusal: "", ...derive(options, grouping, drill) };
-  },
+  state: (options: Options): ForecastChartState => forecastChartState(options),
   sync: (options: Options) => ({
     ...(options.grouping === undefined ? {} : { grouping: options.grouping }),
     ...(options.drill === undefined ? {} : { drill: options.drill }),
   }),
-  api: (context) => {
-    const change = createChange(context);
-    const refresh = () => {
-      const { grouping, drill } = context.store.get();
-      context.store.set({ refusal: "", ...derive(context.options(), grouping, drill) });
-    };
-    context.onOptions((options) => {
-      const grouping = options.grouping ?? context.store.get().grouping;
-      const drill = options.drill === undefined ? context.store.get().drill : options.drill;
-      context.store.set(derive(options, grouping, drill));
-    });
-    const drill = createDrill(
-      context as never,
-      () => context.store.get().periods.map((row) => row.period),
-      "pipeline.no-period",
-      refresh,
-    );
-    const setGrouping = (value: unknown, event?: Event) => {
-      if (!FORECAST_GROUPINGS.includes(value as ForecastGrouping)) {
-        throw new BookiError("pipeline.grouping", { value: String(value), groupings: FORECAST_GROUPINGS.join(", ") });
-      }
-      const ok = change("grouping", value as ForecastGrouping, { reason: "set-grouping", event });
-      if (ok) {
-        // A month's id is not a quarter's: the drill goes with the old grouping.
-        change("drill", null, { reason: "clear-drill", event });
-        refresh();
-      }
-      return ok;
-    };
-    return {
-      /** Agent: month or quarter. */
-      setGrouping: (grouping: ForecastGrouping) => setGrouping(grouping),
-      /** Agent: drill into one period by its id (2026-11 or 2026-Q4); null clears it. */
-      drill: (period: string | null) => drill(period),
-      setGroupingByPerson: (grouping: ForecastGrouping, event?: Event) =>
-        shownIn(context as never, () => setGrouping(grouping, event)),
-      drillByPerson: (period: string | null, event?: Event) => shownIn(context as never, () => drill(period, event)),
-    };
-  },
+  api: (context): ForecastChartApi => forecastChartApi(context),
   slots: (slot) => ({
     root: slot({
       role: "group",

@@ -9,7 +9,7 @@ import {
   type SignoffMark,
 } from "@booki-aui/core/document-signoff";
 import { BookiError, msg } from "@booki-aui/core/msg";
-import { createChange, definePrimitive } from "@ui-sdk/core";
+import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { refuseDenied } from "./access.js";
 import { recordOf } from "./fields.js";
 import { personOnly } from "./person-only.js";
@@ -68,6 +68,94 @@ export function derive(document: SignableDocument, options: { blockOpenPoints?: 
 
 const EMPTY: SignableDocument = { id: "", version: 0, saveState: "saved", openPoints: [], signatures: [] };
 
+function documentSignoffState(options: Options) {
+  const document = options.document ?? options.defaultDocument ?? EMPTY;
+  return { document, refusal: "", drafts: {} as Record<string, string>, ...derive(document, options) };
+}
+
+/** What `documentSignoff` keeps in its state: what its parts render and an agent reads. */
+export interface DocumentSignoffState extends ReturnType<typeof documentSignoffState> {}
+
+function documentSignoffApi(context: PrimitiveContext<Options, DocumentSignoffState, string>) {
+  const change = createChange(context);
+  const now = () => new Date().toISOString();
+  const commit = (next: SignableDocument, reason: string, event?: Event) => {
+    const ok = change("document", next, { reason, event });
+    if (ok && context.options().document === undefined)
+      context.store.set({ refusal: "", ...derive(next, context.options()) });
+    else if (ok) context.store.set({ refusal: "" });
+    return ok;
+  };
+  const level = (raw: unknown): SignoffLevel => {
+    const value = String(raw) as SignoffLevel;
+    if (!SIGNOFF_LEVELS.includes(value)) {
+      throw new BookiError("signoff.unknown-level", { level: String(raw), levels: SIGNOFF_LEVELS.join(", ") });
+    }
+    return value;
+  };
+  const shown = <T>(run: () => T): T => {
+    try {
+      return run();
+    } catch (error) {
+      context.store.set({ refusal: (error as Error).message });
+      throw error;
+    }
+  };
+  const person = () => {
+    const actor = String(context.options().actor ?? "").trim();
+    if (actor === "") throw new BookiError("permissions.signed-out", { permission: "audit.sign-off" });
+    return actor;
+  };
+  return {
+    /** Agent: throws with what stops a signature now (technical facts only); open points do not. */
+    assertSignable: () => {
+      const document = context.store.get().document;
+      const [first] = signObstacles(document, { blockOpenPoints: context.options().blockOpenPoints });
+      if (first) throw new BookiError(first, { id: document.id, count: document.openPoints.length });
+      return { signable: true, openPoints: context.store.get().document.openPoints.length };
+    },
+    // Everything below is for a person. It is not in `agent.actions`, so the
+    // bridge refuses a step that names it.
+    /** Person only: sign a level on the version shown. */
+    sign: (raw: string, event?: Event) =>
+      shown(() => {
+        const which = level(raw);
+        refuseDenied(context.options(), `sign-${which}`);
+        const name = context.options().actorName;
+        return commit(
+          signDocument(context.store.get().document, which, { id: person(), ...(name ? { name } : {}) }, now(), {
+            blockOpenPoints: context.options().blockOpenPoints,
+          }),
+          `sign-${which}`,
+          event,
+        );
+      }),
+    /** Hold the withdrawal reason being typed. Not reported to the bridge. */
+    setReason: (raw: string, text: string) => {
+      context.store.set({ drafts: { ...context.store.get().drafts, [String(raw)]: String(text ?? "") } });
+    },
+    /** Person only: withdraw a level, and those resting on it, with the reason typed for it. */
+    withdraw: (raw: string, event?: Event) =>
+      shown(() => {
+        const which = level(raw);
+        refuseDenied(context.options(), `withdraw-${which}`);
+        const { [which]: reason = "", ...rest } = context.store.get().drafts;
+        const ok = commit(
+          withdrawSignature(context.store.get().document, which, person(), now(), reason, {
+            minReason: context.options().minReason,
+          }),
+          `withdraw-${which}`,
+          event,
+        );
+        if (ok) context.store.set({ drafts: rest });
+        return ok;
+      }),
+  };
+}
+
+/** What `documentSignoff`'s api offers: its parts, a controller and, through `agent.actions`, an agent. */
+export interface DocumentSignoffApi extends ReturnType<typeof documentSignoffApi> {}
+
 /**
  * The sign-off line that ends a document: performed, reviewed, approved, each
  * bound to the version signed. An agent reads every level, its mark ("changed
@@ -89,88 +177,10 @@ export const documentSignoff = definePrimitive({
     onDocumentChange: "callback",
   },
   controlled: ["version", "levels", "openPoints", "obstacles", "signable", "blockOpenPoints"],
-  state: (options: Options) => {
-    const document = options.document ?? options.defaultDocument ?? EMPTY;
-    return { document, refusal: "", drafts: {} as Record<string, string>, ...derive(document, options) };
-  },
+  state: (options: Options): DocumentSignoffState => documentSignoffState(options),
   sync: (options: Options) =>
     options.document === undefined ? {} : { document: options.document, ...derive(options.document, options) },
-  api: (context) => {
-    const change = createChange(context);
-    const now = () => new Date().toISOString();
-    const commit = (next: SignableDocument, reason: string, event?: Event) => {
-      const ok = change("document", next, { reason, event });
-      if (ok && context.options().document === undefined)
-        context.store.set({ refusal: "", ...derive(next, context.options()) });
-      else if (ok) context.store.set({ refusal: "" });
-      return ok;
-    };
-    const level = (raw: unknown): SignoffLevel => {
-      const value = String(raw) as SignoffLevel;
-      if (!SIGNOFF_LEVELS.includes(value)) {
-        throw new BookiError("signoff.unknown-level", { level: String(raw), levels: SIGNOFF_LEVELS.join(", ") });
-      }
-      return value;
-    };
-    const shown = <T>(run: () => T): T => {
-      try {
-        return run();
-      } catch (error) {
-        context.store.set({ refusal: (error as Error).message });
-        throw error;
-      }
-    };
-    const person = () => {
-      const actor = String(context.options().actor ?? "").trim();
-      if (actor === "") throw new BookiError("permissions.signed-out", { permission: "audit.sign-off" });
-      return actor;
-    };
-    return {
-      /** Agent: throws with what stops a signature now (technical facts only); open points do not. */
-      assertSignable: () => {
-        const document = context.store.get().document;
-        const [first] = signObstacles(document, { blockOpenPoints: context.options().blockOpenPoints });
-        if (first) throw new BookiError(first, { id: document.id, count: document.openPoints.length });
-        return { signable: true, openPoints: context.store.get().document.openPoints.length };
-      },
-      // Everything below is for a person. It is not in `agent.actions`, so the
-      // bridge refuses a step that names it.
-      /** Person only: sign a level on the version shown. */
-      sign: (raw: string, event?: Event) =>
-        shown(() => {
-          const which = level(raw);
-          refuseDenied(context.options(), `sign-${which}`);
-          const name = context.options().actorName;
-          return commit(
-            signDocument(context.store.get().document, which, { id: person(), ...(name ? { name } : {}) }, now(), {
-              blockOpenPoints: context.options().blockOpenPoints,
-            }),
-            `sign-${which}`,
-            event,
-          );
-        }),
-      /** Hold the withdrawal reason being typed. Not reported to the bridge. */
-      setReason: (raw: string, text: string) => {
-        context.store.set({ drafts: { ...context.store.get().drafts, [String(raw)]: String(text ?? "") } });
-      },
-      /** Person only: withdraw a level, and those resting on it, with the reason typed for it. */
-      withdraw: (raw: string, event?: Event) =>
-        shown(() => {
-          const which = level(raw);
-          refuseDenied(context.options(), `withdraw-${which}`);
-          const { [which]: reason = "", ...rest } = context.store.get().drafts;
-          const ok = commit(
-            withdrawSignature(context.store.get().document, which, person(), now(), reason, {
-              minReason: context.options().minReason,
-            }),
-            `withdraw-${which}`,
-            event,
-          );
-          if (ok) context.store.set({ drafts: rest });
-          return ok;
-        }),
-    };
-  },
+  api: (context): DocumentSignoffApi => documentSignoffApi(context),
   slots: (slot) => ({
     root: slot({
       role: "group",
