@@ -1,4 +1,5 @@
-import { BookiError, msg } from "./msg.js";
+import { chartMessages } from "./msg-chart.js";
+import { recurringMessages } from "./msg-recurring.js";
 
 /**
  * Recurring revenue from customer agreements: recurring revenue on a date,
@@ -75,7 +76,7 @@ function realDate(value: string): boolean {
 
 function checkDate(value: unknown): string {
   const date = String(value ?? "").trim();
-  if (!realDate(date)) throw new BookiError("recurring.date-format", { value: date });
+  if (!realDate(date)) throw recurringMessages.error("recurring.date-format", { value: date });
   return date;
 }
 
@@ -92,24 +93,24 @@ export function monthlyOf(annualMinor: number): number {
 export function annualMinorOf(agreement: RecurringAgreement): number {
   const id = String(agreement.id);
   if (agreement.mrrMinor !== undefined && agreement.amountMinor !== undefined) {
-    throw new BookiError("recurring.two-amounts", { id });
+    throw recurringMessages.error("recurring.two-amounts", { id });
   }
   if (agreement.amountMinor !== undefined) {
     const interval = agreement.interval ?? "month";
     if (!RECURRING_INTERVALS.includes(interval)) {
-      throw new BookiError("recurring.interval", {
+      throw recurringMessages.error("recurring.interval", {
         id,
         value: String(interval),
         intervals: RECURRING_INTERVALS.join(", "),
       });
     }
     if (!Number.isSafeInteger(agreement.amountMinor) || agreement.amountMinor < 0) {
-      throw new BookiError("recurring.amount-minor", { id, value: String(agreement.amountMinor) });
+      throw recurringMessages.error("recurring.amount-minor", { id, value: String(agreement.amountMinor) });
     }
     return agreement.amountMinor * PER_YEAR[interval];
   }
   if (!Number.isSafeInteger(agreement.mrrMinor) || (agreement.mrrMinor as number) < 0) {
-    throw new BookiError("recurring.mrr-minor", { id, value: String(agreement.mrrMinor) });
+    throw recurringMessages.error("recurring.mrr-minor", { id, value: String(agreement.mrrMinor) });
   }
   return (agreement.mrrMinor as number) * 12;
 }
@@ -120,7 +121,7 @@ export function assertAgreements(agreements: readonly RecurringAgreement[]): voi
     annualMinorOf(agreement);
     checkDate(agreement.start);
     if (agreement.end !== undefined && checkDate(agreement.end) < agreement.start) {
-      throw new BookiError("recurring.end-before-start", { id: agreement.id });
+      throw recurringMessages.error("recurring.end-before-start", { id: agreement.id });
     }
   }
 }
@@ -167,7 +168,7 @@ export function recurringBridge(
   to: string,
   currency: string,
 ): RecurringBridge {
-  if (checkDate(to) < checkDate(from)) throw new BookiError("recurring.range-order", { from, to });
+  if (checkDate(to) < checkDate(from)) throw recurringMessages.error("recurring.range-order", { from, to });
   const before = arrByCustomer(agreements, from, currency);
   const after = arrByCustomer(agreements, to, currency);
   const customers: Record<RecurringMovement, string[]> = { new: [], expansion: [], contraction: [], churn: [] };
@@ -239,7 +240,7 @@ export function mrrSeries(
   currency: string,
 ): { period: string; valueMinor: number }[] {
   const index = (month: string) => {
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new BookiError("chart.month-format", { value: month });
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw chartMessages.error("chart.month-format", { value: month });
     return Number(month.slice(0, 4)) * 12 + Number(month.slice(5)) - 1;
   };
   const out: { period: string; valueMinor: number }[] = [];
@@ -255,5 +256,7 @@ export function mrrSeries(
 /** What a person should know, as sentences. Warnings, never refusals. */
 export function recurringIssues(agreements: readonly RecurringAgreement[], currency: string): string[] {
   const others = recurringCurrencies(agreements).filter((code) => code !== currency);
-  return others.length ? [msg("recurring.issue.other-currencies", { currency, others: others.join(", ") })] : [];
+  return others.length
+    ? [recurringMessages.msg("recurring.issue.other-currencies", { currency, others: others.join(", ") })]
+    : [];
 }

@@ -10,7 +10,7 @@ import {
   type PaymentItem,
 } from "@booki-aui/core/payment-batch";
 import { isValidKid } from "@booki-aui/core/kid";
-import { BookiError } from "@booki-aui/core/msg";
+import { batchMessages } from "@booki-aui/core/msg/batch";
 import { normalizeQuery, tableView, type TableColumn, type TableQuery } from "@booki-aui/core/table";
 import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { refuseDenied } from "./access.js";
@@ -206,7 +206,7 @@ function paymentBatchApi(context: PrimitiveContext<Options, PaymentBatchState, s
   function remove(id: string, event?: Event) {
     const batch = context.store.get().batch;
     if (!batch.items.some((item) => item.id === String(id))) {
-      throw new BookiError("batch.no-payment", {
+      throw batchMessages.error("batch.no-payment", {
         id: String(id),
         ids: batch.items.map((item) => item.id).join(", ") || "none",
       });

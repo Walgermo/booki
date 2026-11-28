@@ -1,4 +1,4 @@
-import { BookiError } from "./msg.js";
+import { periodMessages } from "./msg-period.js";
 import { isIsoDate } from "./iso-date.js";
 import { parsePeriodCode, periodBounds } from "./period.js";
 
@@ -17,7 +17,7 @@ const RANK: Record<PeriodStatus, number> = { open: 0, "soft-closed": 1, "hard-cl
 function checkDate(date: string): string {
   const value = String(date ?? "").trim();
   if (!isIsoDate(value)) {
-    throw new BookiError("period.posting-date-format", { value: String(JSON.stringify(date)) });
+    throw periodMessages.error("period.posting-date-format", { value: String(JSON.stringify(date)) });
   }
   return value;
 }
@@ -32,10 +32,10 @@ export function periodStatusOn(states: PeriodState[], date: string): { status: P
   let found: { status: PeriodStatus; code?: string } = { status: "open" };
   for (const state of states) {
     const bounds = periodBounds(state.code);
-    if (!bounds) throw new BookiError("period.not-a-code", { code: String(state.code) });
+    if (!bounds) throw periodMessages.error("period.not-a-code", { code: String(state.code) });
     // Fail closed: a status Booki does not know ("closed", from a store) is refused, never read as open.
     if (!Object.hasOwn(RANK, state.status)) {
-      throw new BookiError("period.not-a-status", { status: String(state.status) });
+      throw periodMessages.error("period.not-a-status", { status: String(state.status) });
     }
     if (day < bounds.from || day > bounds.to) continue;
     if (RANK[state.status] > RANK[found.status]) found = { status: state.status, code: state.code };
@@ -51,10 +51,10 @@ export function assertPostingAllowed(
 ): void {
   const { status, code } = periodStatusOn(states, date);
   if (status === "hard-closed") {
-    throw new BookiError("period.hard-closed", { code: String(code), date: String(date) });
+    throw periodMessages.error("period.hard-closed", { code: String(code), date: String(date) });
   }
   if (status === "soft-closed" && !options.mayAdjustClosed) {
-    throw new BookiError("period.soft-closed", { code: String(code), date: String(date) });
+    throw periodMessages.error("period.soft-closed", { code: String(code), date: String(date) });
   }
 }
 
@@ -64,14 +64,14 @@ export function assertPostingAllowed(
  */
 export function setPeriodStatus(states: PeriodState[], code: string, status: PeriodStatus): PeriodState[] {
   const period = parsePeriodCode(String(code ?? ""));
-  if (!period) throw new BookiError("period.not-a-code", { code: String(code) });
+  if (!period) throw periodMessages.error("period.not-a-code", { code: String(code) });
   // Own keys only: "toString" is in every object.
   if (!Object.hasOwn(RANK, status)) {
-    throw new BookiError("period.not-a-status", { status: String(status) });
+    throw periodMessages.error("period.not-a-status", { status: String(status) });
   }
   const current = states.find((state) => state.code === period.code)?.status ?? "open";
   if (current === "hard-closed" && status !== "hard-closed") {
-    throw new BookiError("period.hard-closed-reopen", { code: period.code });
+    throw periodMessages.error("period.hard-closed-reopen", { code: period.code });
   }
   const rest = states.filter((state) => state.code !== period.code);
   return status === "open" ? rest : [...rest, { code: period.code, status }];

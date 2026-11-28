@@ -37,7 +37,7 @@ export type AgentClaims = {
   expiresAt: number;
 };
 
-import { BookiError } from "./msg.js";
+import { agentTokenMessages } from "./msg-agent-token.js";
 
 const PREFIX = "bk1";
 const encoder = new TextEncoder();
@@ -54,7 +54,7 @@ const fromBase64url = (text: string) => {
 
 async function keyFor(secret: string): Promise<CryptoKey> {
   if (typeof secret !== "string" || secret.length < 32) {
-    throw new BookiError("agent-token.secret-short");
+    throw agentTokenMessages.error("agent-token.secret-short");
   }
   return crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, [
     "sign",
@@ -66,9 +66,9 @@ async function keyFor(secret: string): Promise<CryptoKey> {
 export async function issueAgentToken(grant: AgentGrant, secret: string, now = Date.now()): Promise<string> {
   const ttl = grant.ttlSeconds ?? 900;
   if (!Number.isSafeInteger(ttl) || ttl < 1 || ttl > 86_400) {
-    throw new BookiError("agent-token.ttl", { value: String(ttl) });
+    throw agentTokenMessages.error("agent-token.ttl", { value: String(ttl) });
   }
-  if (!grant.agentId || !grant.onBehalfOf) throw new BookiError("agent-token.grant");
+  if (!grant.agentId || !grant.onBehalfOf) throw agentTokenMessages.error("agent-token.grant");
   const claims: AgentClaims = {
     id: grant.agentId,
     kind: "agent",

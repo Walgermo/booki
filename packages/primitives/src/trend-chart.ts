@@ -1,5 +1,5 @@
 import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
-import { BookiError } from "@booki-aui/core/msg";
+import { chartMessages } from "@booki-aui/core/msg/chart";
 import {
   CHART_RANGES,
   DEFAULT_SNAPSHOT_POINTS,
@@ -207,7 +207,7 @@ function trendChartApi(context: PrimitiveContext<Options, TrendChartState, strin
 
   function setRange(value: unknown, event?: Event) {
     if (!isChartRange(value)) {
-      throw new BookiError("chart.bad-range", { ranges: CHART_RANGES.join(", "), value: String(value) });
+      throw chartMessages.error("chart.bad-range", { ranges: CHART_RANGES.join(", "), value: String(value) });
     }
     const ok = change("range", value, { reason: "set-range", event });
     if (ok) {
@@ -232,7 +232,7 @@ function trendChartApi(context: PrimitiveContext<Options, TrendChartState, strin
       return ok;
     }
     const period = String(value).trim();
-    if (!isPeriod(period)) throw new BookiError("chart.month-format", { value: period });
+    if (!isPeriod(period)) throw chartMessages.error("chart.month-format", { value: period });
     const state = context.store.get();
     if (state.from === null || state.to === null) throw new Error("The chart has no points to drill into.");
     const inRange = monthIndex(period) >= monthIndex(state.from) && monthIndex(period) <= monthIndex(state.to);
@@ -244,8 +244,8 @@ function trendChartApi(context: PrimitiveContext<Options, TrendChartState, strin
         monthIndex(period) <= monthIndex(data.latest!);
       const where = { period, range: state.range, from: state.from, to: state.to };
       throw known
-        ? new BookiError("chart.month-outside-in-data", where)
-        : new BookiError("chart.month-outside-data", {
+        ? chartMessages.error("chart.month-outside-in-data", where)
+        : chartMessages.error("chart.month-outside-data", {
             ...where,
             earliest: String(data.earliest),
             latest: String(data.latest),

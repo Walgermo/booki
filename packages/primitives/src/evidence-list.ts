@@ -8,7 +8,7 @@ import {
   type AttachmentFile,
   type AttachmentKind,
 } from "@booki-aui/core/attachments";
-import { BookiError } from "@booki-aui/core/msg";
+import { attachmentMessages } from "@booki-aui/core/msg/attachment";
 import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { refuseDenied } from "./access.js";
 
@@ -92,8 +92,8 @@ function evidenceListApi(context: PrimitiveContext<Options, EvidenceListState, s
     const file = available.find((item) => item.id === String(id));
     if (!file) {
       throw attachments.some((item) => item.id === String(id))
-        ? new BookiError("attachment.already-linked", { id: String(id) })
-        : new BookiError("attachment.no-file", {
+        ? attachmentMessages.error("attachment.already-linked", { id: String(id) })
+        : attachmentMessages.error("attachment.no-file", {
             id: String(id),
             ids: available.map((item) => item.id).join(", ") || "none",
           });

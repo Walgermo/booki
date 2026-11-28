@@ -1,5 +1,5 @@
 import { isIsoDate } from "./iso-date.js";
-import { BookiError, msg } from "./msg.js";
+import { batchMessages } from "./msg-batch.js";
 
 /** One payment going out in a batch. */
 export type PaymentItem = {
@@ -75,27 +75,28 @@ export function currentApprovals(batch: PaymentBatch): BatchApproval[] {
 /** Everything that stops a batch from being approved, as sentences. */
 export function batchIssues(batch: PaymentBatch): string[] {
   const issues: string[] = [];
-  if (batch.items.length === 0) issues.push(msg("batch.no-payments"));
-  if (!isIsoDate(batch.valueDate)) issues.push(msg("batch.value-date-format", { value: String(batch.valueDate) }));
-  if (!batch.debitAccount.trim()) issues.push(msg("batch.no-debit-account"));
+  if (batch.items.length === 0) issues.push(batchMessages.msg("batch.no-payments"));
+  if (!isIsoDate(batch.valueDate))
+    issues.push(batchMessages.msg("batch.value-date-format", { value: String(batch.valueDate) }));
+  if (!batch.debitAccount.trim()) issues.push(batchMessages.msg("batch.no-debit-account"));
   const ids = new Set<string>();
   for (const item of batch.items) {
-    if (ids.has(item.id)) issues.push(msg("batch.duplicate-id", { id: item.id }));
+    if (ids.has(item.id)) issues.push(batchMessages.msg("batch.duplicate-id", { id: item.id }));
     ids.add(item.id);
     if (!Number.isSafeInteger(item.amountMinor) || item.amountMinor <= 0) {
-      issues.push(msg("batch.amount-format", { id: item.id, value: String(item.amountMinor) }));
+      issues.push(batchMessages.msg("batch.amount-format", { id: item.id, value: String(item.amountMinor) }));
     }
-    if (!item.creditorAccount.trim()) issues.push(msg("batch.no-creditor-account", { id: item.id }));
+    if (!item.creditorAccount.trim()) issues.push(batchMessages.msg("batch.no-creditor-account", { id: item.id }));
   }
   for (const group of duplicatePayments(batch.items)) {
-    issues.push(msg("batch.duplicate-payments", { idsAndList: group.map((item) => item.id) }));
+    issues.push(batchMessages.msg("batch.duplicate-payments", { idsAndList: group.map((item) => item.id) }));
   }
   return issues;
 }
 
 /** Replace the items of a draft. Every approval is dropped: nobody approved this version. */
 export function setBatchItems(batch: PaymentBatch, items: PaymentItem[]): PaymentBatch {
-  if (batch.status !== "draft") throw new BookiError("batch.released", { id: batch.id });
+  if (batch.status !== "draft") throw batchMessages.error("batch.released", { id: batch.id });
   return { ...batch, items, approvals: [] };
 }
 
@@ -105,17 +106,17 @@ export function setBatchItems(batch: PaymentBatch, items: PaymentItem[]): Paymen
  * batch has issues.
  */
 export function approveBatch(batch: PaymentBatch, approverId: string, at: string): PaymentBatch {
-  if (batch.status !== "draft") throw new BookiError("batch.already-released", { id: batch.id });
+  if (batch.status !== "draft") throw batchMessages.error("batch.already-released", { id: batch.id });
   const who = String(approverId ?? "").trim();
-  if (who === "") throw new BookiError("batch.approver-required");
+  if (who === "") throw batchMessages.error("batch.approver-required");
   if (who === batch.preparedBy) {
-    throw new BookiError("batch.preparer-cannot-approve", { who });
+    throw batchMessages.error("batch.preparer-cannot-approve", { who });
   }
   const issues = batchIssues(batch);
-  if (issues.length > 0) throw new BookiError("batch.not-approvable", { issues });
+  if (issues.length > 0) throw batchMessages.error("batch.not-approvable", { issues });
   const current = currentApprovals(batch);
   if (current.some((approval) => approval.approverId === who)) {
-    throw new BookiError("batch.already-approved-by", { who });
+    throw batchMessages.error("batch.already-approved-by", { who });
   }
   return {
     ...batch,
@@ -127,18 +128,18 @@ export function approveBatch(batch: PaymentBatch, approverId: string, at: string
 export function assertReleasable(batch: PaymentBatch, requiredApprovals = 2): void {
   // 0, a fraction or NaN would let a batch go with no one's approval.
   if (!Number.isSafeInteger(requiredApprovals) || requiredApprovals < 1) {
-    throw new BookiError("batch.required-approvals", { value: String(requiredApprovals) });
+    throw batchMessages.error("batch.required-approvals", { value: String(requiredApprovals) });
   }
-  if (batch.status !== "draft") throw new BookiError("batch.already-released", { id: batch.id });
+  if (batch.status !== "draft") throw batchMessages.error("batch.already-released", { id: batch.id });
   const issues = batchIssues(batch);
-  if (issues.length > 0) throw new BookiError("batch.not-releasable", { issues });
+  if (issues.length > 0) throw batchMessages.error("batch.not-releasable", { issues });
   const current = currentApprovals(batch);
   if (current.length < requiredApprovals) {
     const stale = batch.approvals.length - current.length;
-    throw new BookiError("batch.approvals-missing", {
+    throw batchMessages.error("batch.approvals-missing", {
       current: current.length,
       required: requiredApprovals,
-      stale: stale > 0 ? msg("batch.approvals-stale", { count: stale }) : "",
+      stale: stale > 0 ? batchMessages.msg("batch.approvals-stale", { count: stale }) : "",
     });
   }
 }

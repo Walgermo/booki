@@ -1,3 +1,4 @@
+import { pipelineMessages } from "@booki-aui/core/msg/pipeline";
 import { localToday } from "@booki-aui/core/financial-date";
 import { timeInStage, type PipelineStage, type StageDuration, type StageStay } from "@booki-aui/core/pipeline";
 import { definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
@@ -50,7 +51,7 @@ function stageDurationApi(context: PrimitiveContext<Options, StageDurationState,
   const drill = createDrill(
     context as never,
     () => context.store.get().rows.map((row) => row.stageId),
-    "pipeline.no-stage-row",
+    (params) => pipelineMessages.error("pipeline.no-stage-row", params),
     refresh,
   );
   return {

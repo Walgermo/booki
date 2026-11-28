@@ -1,4 +1,5 @@
-import { BookiError } from "@booki-aui/core/msg";
+import { activityMessages } from "@booki-aui/core/msg/activity";
+import { permissionsMessages } from "@booki-aui/core/msg/permissions";
 import { localToday } from "@booki-aui/core/financial-date";
 import {
   activityIssues,
@@ -116,7 +117,7 @@ function activityTimelineApi(context: PrimitiveContext<Options, ActivityTimeline
   const agent = () => context.options().agentActor ?? "agent";
   const person = (permission: string) => {
     const actor = String(context.options().actor ?? "").trim();
-    if (actor === "") throw new BookiError("permissions.signed-out", { permission });
+    if (actor === "") throw permissionsMessages.error("permissions.signed-out", { permission });
     return actor;
   };
   const commit = (next: Activity[], reason: string, event?: Event) => {
@@ -150,7 +151,7 @@ function activityTimelineApi(context: PrimitiveContext<Options, ActivityTimeline
       people.find((item) => item.id === wanted) ??
       people.find((item) => item.name.trim().toLowerCase() === wanted.toLowerCase());
     if (!found) {
-      throw new BookiError("activity.no-assignee", {
+      throw activityMessages.error("activity.no-assignee", {
         id: taskId,
         assignee: wanted,
         people: people.map((item) => `${item.id} (${item.name})`).join(", "),

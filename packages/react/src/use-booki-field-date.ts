@@ -1,4 +1,4 @@
-import { BookiError } from "@booki-aui/core/msg";
+import { dateMessages } from "@booki-aui/core/msg/date";
 import { lockOptions, lockState } from "@booki-aui/primitives/lock";
 import { createChange, definePrimitive, dispatch } from "@ui-sdk/core";
 
@@ -93,7 +93,7 @@ export const bookiFieldDate = definePrimitive({
        */
       setDate: (value: string | null, event?: Event): boolean => {
         if (context.store.get().allowEmpty && (value === null || value === "")) return commit("", "clear", event);
-        if (!isIsoDate(value)) throw new BookiError("date.invalid", { value: String(value).slice(0, 80) });
+        if (!isIsoDate(value)) throw dateMessages.error("date.invalid", { value: String(value).slice(0, 80) });
         return commit(value, "set-date", event);
       },
       showRefusal: (message: string | null) => context.store.set({ refusal: message }),

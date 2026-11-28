@@ -6,7 +6,7 @@ import {
   yearPeriod,
   type PeriodGranularity,
 } from "@booki-aui/core/period";
-import { BookiError } from "@booki-aui/core/msg";
+import { selectMessages } from "@booki-aui/core/msg/select";
 import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { asEvent } from "./fields.js";
 import { isLocked, lockOptions, lockState, restoreSelect, selectLockAttrs } from "./lock.js";
@@ -90,7 +90,7 @@ function accountingPeriodApi(context: PrimitiveContext<AccountingPeriodOptions, 
       const listed = items.find((i) => i.value === code || i.label.toLowerCase() === code.toLowerCase());
       if (!listed) {
         if (!isValidPeriodCode(code)) {
-          throw new BookiError("select.unknown-period", {
+          throw selectMessages.error("select.unknown-period", {
             value: String(raw),
             items: items.map((i) => `${i.value} (${i.label})`).join(", ") || "(none)",
           });
