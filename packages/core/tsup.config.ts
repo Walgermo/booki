@@ -44,6 +44,8 @@ export default defineConfig({
     "src/closest.ts",
     "src/msg.ts",
     "src/msg-amount.ts",
+    "src/msg-table.ts",
+    "src/msg-agent-input.ts",
     "src/msg-agent-status.ts",
     "src/table.ts",
     "src/intl.ts",
@@ -52,6 +54,7 @@ export default defineConfig({
   dts: true,
   splitting: true,
   clean: true,
-  sourcemap: true,
+  // No source maps in the package: they doubled its size, and dist is plain, readable ES2022 already.
+  sourcemap: false,
   target: "es2022",
 });
