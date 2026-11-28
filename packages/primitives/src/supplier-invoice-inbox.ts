@@ -1,6 +1,6 @@
 import { numberFormat } from "@booki-aui/core/intl";
 import { minorDigitsFor, parseToMinor } from "@booki-aui/core/money";
-import { BookiError } from "@booki-aui/core/msg";
+import { supplierInvoiceMessages } from "@booki-aui/core/msg/supplier-invoice";
 import {
   approveSupplierInvoice,
   assertApprovable,
@@ -243,7 +243,7 @@ function supplierInvoiceInboxApi(context: PrimitiveContext<Options, SupplierInvo
     const invoices = context.store.get().invoices;
     const invoice = invoices.find((item) => item.id === String(id));
     if (!invoice) {
-      throw new BookiError("supplier-invoice.no-invoice", {
+      throw supplierInvoiceMessages.error("supplier-invoice.no-invoice", {
         id: String(id),
         ids: invoices.map((item) => item.id).join(", ") || "none",
       });
@@ -295,13 +295,14 @@ function supplierInvoiceInboxApi(context: PrimitiveContext<Options, SupplierInvo
     approveUnderRule: (invoiceId: string) => {
       const options = context.options();
       const rule = options.rule;
-      if (typeof rule !== "function") throw new BookiError("supplier-invoice.no-rule", { id: String(invoiceId) });
+      if (typeof rule !== "function")
+        throw supplierInvoiceMessages.error("supplier-invoice.no-rule", { id: String(invoiceId) });
       const invoice = find(invoiceId);
       const ctx = contextOf(options, context.store.get().invoices);
       assertApprovable(invoice, ctx);
       const verdict = rule(invoice);
       if (verdict !== true) {
-        throw new BookiError("supplier-invoice.rule-says-no", {
+        throw supplierInvoiceMessages.error("supplier-invoice.rule-says-no", {
           id: invoice.id,
           reason: typeof verdict === "string" ? verdict : "",
         });
@@ -316,10 +317,10 @@ function supplierInvoiceInboxApi(context: PrimitiveContext<Options, SupplierInvo
     proposeRejection: (invoiceId: string, reason: string) => {
       const invoice = find(invoiceId);
       if (invoice.status !== "new" && invoice.status !== "coded") {
-        throw new BookiError("supplier-invoice.not-open", { id: invoice.id, status: invoice.status });
+        throw supplierInvoiceMessages.error("supplier-invoice.not-open", { id: invoice.id, status: invoice.status });
       }
       const text = String(reason ?? "").trim();
-      if (!text) throw new BookiError("supplier-invoice.reason-needed", { id: invoice.id });
+      if (!text) throw supplierInvoiceMessages.error("supplier-invoice.reason-needed", { id: invoice.id });
       return put(
         { ...invoice, proposedRejection: { reason: text, by: agent(), at: new Date().toISOString() } },
         "propose-rejection",

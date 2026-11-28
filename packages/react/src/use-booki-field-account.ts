@@ -1,5 +1,5 @@
 import { closest, LISTED_WHOLE } from "@booki-aui/core/closest";
-import { BookiError } from "@booki-aui/core/msg";
+import { fieldMessages } from "@booki-aui/core/msg/field";
 import { lockOptions, lockState } from "@booki-aui/primitives/lock";
 import { createChange, definePrimitive, dispatch } from "@ui-sdk/core";
 import { itemsHint, shownItems, type BookiFieldCodeItem } from "./use-booki-field-code.js";
@@ -140,28 +140,29 @@ export const bookiFieldAccount = definePrimitive({
           return commit("", "clear", event);
         }
         if (typeof raw !== "string" && typeof raw !== "number") {
-          throw new BookiError("field.account-not-text", {
+          throw fieldMessages.error("field.account-not-text", {
             got: Array.isArray(raw) ? "a list" : typeof raw,
           });
         }
         const text = String(raw).replace(/\s+/g, "");
         if (text === "") {
-          if (closed) throw new BookiError("field.account-empty-chart", { count: chart.length });
-          throw new BookiError("field.account-empty", { min: minLength, max: maxLength });
+          if (closed) throw fieldMessages.error("field.account-empty-chart", { count: chart.length });
+          throw fieldMessages.error("field.account-empty", { min: minLength, max: maxLength });
         }
-        if (!/^\d+$/.test(text)) throw new BookiError("field.account-not-digits", { value: String(raw).slice(0, 80) });
+        if (!/^\d+$/.test(text))
+          throw fieldMessages.error("field.account-not-digits", { value: String(raw).slice(0, 80) });
         // A chart given, even an empty one, is closed: only its accounts are allowed.
         if (closed) {
           const entry = chart.find((candidate) => candidate.number === text);
           if (!entry) {
             if (chart.length <= LISTED_WHOLE) {
-              throw new BookiError("field.unknown-account", {
+              throw fieldMessages.error("field.unknown-account", {
                 value: text,
                 items: chart.map(named).join(", ") || "(none)",
               });
             }
             const near = closest(chart, text, (candidate) => `${candidate.number} ${candidate.name}`, 8);
-            throw new BookiError("field.unknown-account-more", {
+            throw fieldMessages.error("field.unknown-account-more", {
               value: text,
               items: near.map(named).join(", "),
               count: chart.length,
@@ -169,9 +170,9 @@ export const bookiFieldAccount = definePrimitive({
           }
           return commit(entry.number, "set-account", event);
         }
-        if (minLength > maxLength) throw new BookiError("field.account-range", { min: minLength, max: maxLength });
+        if (minLength > maxLength) throw fieldMessages.error("field.account-range", { min: minLength, max: maxLength });
         if (text.length < minLength || text.length > maxLength) {
-          throw new BookiError("field.account-length", { value: text, min: minLength, max: maxLength });
+          throw fieldMessages.error("field.account-length", { value: text, min: minLength, max: maxLength });
         }
         return commit(text, "set-account", event);
       },

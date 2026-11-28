@@ -1,7 +1,9 @@
 import { taxBasisPoints, taxMinorAtBasisPoints, validateTaxBasisPoints } from "./tax-rate.js";
 import { closest, LISTED_WHOLE } from "./closest.js";
 import { assertForeignAmount, convertMinor, type ForeignAmount } from "./fx.js";
-import { BookiError, msg } from "./msg.js";
+import { moneyMessages } from "./msg-money.js";
+import { voucherMessages } from "./msg-voucher.js";
+import { wordMessages } from "./msg-word.js";
 import { sumMinorUnits } from "./money.js";
 import { assertPostingAllowed, type PeriodState } from "./period-lock.js";
 
@@ -42,9 +44,10 @@ export function sumVoucher(lines: VoucherLine[]): VoucherBalance {
   const debitMinor = sumMinorUnits(lines, (line) => amountOf(line.debitMinor));
   const creditMinor = sumMinorUnits(lines, (line) => amountOf(line.creditMinor));
   // Past the safe range a sum is rounded and two different totals can compare equal.
-  if (!Number.isSafeInteger(debitMinor)) throw new BookiError("money.not-safe-integer", { value: String(debitMinor) });
+  if (!Number.isSafeInteger(debitMinor))
+    throw moneyMessages.error("money.not-safe-integer", { value: String(debitMinor) });
   if (!Number.isSafeInteger(creditMinor))
-    throw new BookiError("money.not-safe-integer", { value: String(creditMinor) });
+    throw moneyMessages.error("money.not-safe-integer", { value: String(creditMinor) });
   return {
     debitMinor,
     creditMinor,
@@ -150,7 +153,7 @@ export function parseLineAmount(value: unknown, field: string): number {
     n = Number(value.trim());
   }
   if (n === undefined || !Number.isSafeInteger(n) || n < 0) {
-    throw new BookiError("voucher.amount-format", { field: String(field), value: describeValue(value) });
+    throw voucherMessages.error("voucher.amount-format", { field: String(field), value: describeValue(value) });
   }
   return n;
 }
@@ -162,12 +165,12 @@ export function parseLineAmount(value: unknown, field: string): number {
  */
 export function validateVoucherLine(line: { account: string; debitMinor: number; creditMinor: number }): void {
   if (typeof line.account !== "string" || line.account.trim() === "") {
-    throw new BookiError("voucher.account-required", { value: describeValue(line.account) });
+    throw voucherMessages.error("voucher.account-required", { value: describeValue(line.account) });
   }
   parseLineAmount(line.debitMinor, "debitMinor");
   parseLineAmount(line.creditMinor, "creditMinor");
   if (line.debitMinor > 0 && line.creditMinor > 0) {
-    throw new BookiError("voucher.debit-and-credit", {
+    throw voucherMessages.error("voucher.debit-and-credit", {
       account: line.account,
       debit: line.debitMinor,
       credit: line.creditMinor,
@@ -190,21 +193,21 @@ export function resolveChartAccount(chart: AccountOption[], account: string): Ac
     .map((option) => `${option.number} ${option.name}`)
     .join(", ");
   if (!number) {
-    throw new BookiError("voucher.account-needed", {
-      sample: sample || msg("word.none"),
+    throw voucherMessages.error("voucher.account-needed", {
+      sample: sample || wordMessages.msg("word.none"),
       more: chart.length > shown ? `, … (${chart.length})` : "",
     });
   }
   if (chart.length > shown) {
-    throw new BookiError("voucher.unknown-account-more", {
+    throw voucherMessages.error("voucher.unknown-account-more", {
       account: describeValue(account),
       sample,
       count: chart.length,
     });
   }
-  throw new BookiError("voucher.unknown-account", {
+  throw voucherMessages.error("voucher.unknown-account", {
     account: describeValue(account),
-    sample: sample || msg("word.none"),
+    sample: sample || wordMessages.msg("word.none"),
   });
 }
 
@@ -258,7 +261,7 @@ export function setLineAccount(
   accountName?: string,
 ): VoucherLine[] {
   if (typeof account !== "string" || account.trim() === "") {
-    throw new BookiError("voucher.account-required", { value: describeValue(account) });
+    throw voucherMessages.error("voucher.account-required", { value: describeValue(account) });
   }
   return lines.map((line) =>
     line.id === lineId
@@ -284,17 +287,17 @@ export function resolveVatCode(rules: VoucherRules, account: string, code: unkno
   const text = String(code ?? "").trim();
   if (text === "") return undefined;
   if (rules.vatCodes && !rules.vatCodes.includes(text)) {
-    throw new BookiError("voucher.unknown-vat-code", {
+    throw voucherMessages.error("voucher.unknown-vat-code", {
       code: describeValue(code),
-      codes: rules.vatCodes.join(", ") || msg("word.none"),
+      codes: rules.vatCodes.join(", ") || wordMessages.msg("word.none"),
     });
   }
   const allowed = accountOf(rules, account)?.vatCodes;
   if (allowed && !allowed.includes(text)) {
-    throw new BookiError("voucher.vat-code-not-allowed", {
+    throw voucherMessages.error("voucher.vat-code-not-allowed", {
       account: String(account),
       code: text,
-      codes: allowed.join(", ") || msg("word.none"),
+      codes: allowed.join(", ") || wordMessages.msg("word.none"),
     });
   }
   return text;
@@ -313,10 +316,10 @@ export function resolveDimension(rules: VoucherRules, kind: VoucherDimension, co
       .slice(0, 5)
       .map((option) => `${option.code} ${option.name}`)
       .join(", ");
-    const params = { kind: String(kind), code: describeValue(code), sample: sample || msg("word.none") };
-    if (kind === "department") throw new BookiError("voucher.unknown-department", params);
-    if (kind === "project") throw new BookiError("voucher.unknown-project", params);
-    throw new BookiError("voucher.unknown-dimension-kind", params);
+    const params = { kind: String(kind), code: describeValue(code), sample: sample || wordMessages.msg("word.none") };
+    if (kind === "department") throw voucherMessages.error("voucher.unknown-department", params);
+    if (kind === "project") throw voucherMessages.error("voucher.unknown-project", params);
+    throw voucherMessages.error("voucher.unknown-dimension-kind", params);
   }
   return text;
 }
@@ -363,7 +366,7 @@ export function setLineDimension(
 export function resolveCustomDimension(rules: VoucherRules, key: string, code: unknown): string | undefined {
   const definition = rules.dimensions?.find((item) => item.key === key);
   if (!definition) {
-    throw new BookiError("voucher.unknown-dimension", {
+    throw voucherMessages.error("voucher.unknown-dimension", {
       key: describeValue(key),
       keys: ["department", "project", ...(rules.dimensions ?? []).map((item) => item.key)].join(", "),
     });
@@ -375,10 +378,10 @@ export function resolveCustomDimension(rules: VoucherRules, key: string, code: u
       .slice(0, 5)
       .map((option) => `${option.code} ${option.name}`)
       .join(", ");
-    throw new BookiError("voucher.unknown-dimension-value", {
+    throw voucherMessages.error("voucher.unknown-dimension-value", {
       name: definition.name,
       code: describeValue(code),
-      sample: sample || msg("word.none"),
+      sample: sample || wordMessages.msg("word.none"),
     });
   }
   return text;
@@ -438,7 +441,7 @@ export function voucherIssues(lines: VoucherLine[], rules: VoucherRules = {}, po
       issues.push((error as Error).message);
     }
   }
-  if (lines.length === 0) issues.push(msg("voucher.no-lines"));
+  if (lines.length === 0) issues.push(voucherMessages.msg("voucher.no-lines"));
   // Each line on its own: whole, non-negative øre, an account, one side only.
   let valid = 0;
   for (const line of lines) {
@@ -450,7 +453,7 @@ export function voucherIssues(lines: VoucherLine[], rules: VoucherRules = {}, po
     }
   }
   if (lines.length > 0 && lines.every((line) => !line.debitMinor && !line.creditMinor)) {
-    issues.push(msg("voucher.no-amount"));
+    issues.push(voucherMessages.msg("voucher.no-amount"));
   }
   if (rules.taxCodes) {
     const vatAccount = new Set([
@@ -464,7 +467,7 @@ export function voucherIssues(lines: VoucherLine[], rules: VoucherRules = {}, po
     );
     if (byHand && coded) {
       issues.push(
-        msg("voucher.vat-twice", {
+        voucherMessages.msg("voucher.vat-twice", {
           id: coded.id,
           account: coded.account,
           code: coded.vatCode ?? "",
@@ -480,7 +483,7 @@ export function voucherIssues(lines: VoucherLine[], rules: VoucherRules = {}, po
     try {
       const balance = sumVoucher(lines);
       if (!balance.balanced) {
-        issues.push(msg("voucher.out-of-balance", { difference: balance.differenceMinor }));
+        issues.push(voucherMessages.msg("voucher.out-of-balance", { difference: balance.differenceMinor }));
       }
     } catch (error) {
       issues.push((error as Error).message);
@@ -491,30 +494,30 @@ export function voucherIssues(lines: VoucherLine[], rules: VoucherRules = {}, po
       try {
         assertForeignAmount(line.foreign, rules.baseCurrency, line.debitMinor || line.creditMinor);
       } catch (error) {
-        issues.push(msg("voucher.line-issue", { id: line.id, message: (error as Error).message }));
+        issues.push(voucherMessages.msg("voucher.line-issue", { id: line.id, message: (error as Error).message }));
       }
     }
     const account = accountOf(rules, line.account);
     if (!account) continue;
     if (account.requiresDepartment && !line.department) {
-      issues.push(msg("voucher.line-needs-department", { id: line.id, account: line.account }));
+      issues.push(voucherMessages.msg("voucher.line-needs-department", { id: line.id, account: line.account }));
     }
     if (account.requiresProject && !line.project) {
-      issues.push(msg("voucher.line-needs-project", { id: line.id, account: line.account }));
+      issues.push(voucherMessages.msg("voucher.line-needs-project", { id: line.id, account: line.account }));
     }
     for (const key of account.requiredDimensions ?? []) {
       if (!line.dimensions?.[key]) {
         const name = rules.dimensions?.find((item) => item.key === key)?.name ?? key;
-        issues.push(msg("voucher.line-needs-dimension", { id: line.id, account: line.account, name }));
+        issues.push(voucherMessages.msg("voucher.line-needs-dimension", { id: line.id, account: line.account, name }));
       }
     }
     if (account.vatCodes && line.vatCode !== undefined && !account.vatCodes.includes(line.vatCode)) {
       issues.push(
-        msg("voucher.line-vat-code", {
+        voucherMessages.msg("voucher.line-vat-code", {
           id: line.id,
           account: line.account,
           code: line.vatCode,
-          codes: account.vatCodes.join(", ") || msg("word.none"),
+          codes: account.vatCodes.join(", ") || wordMessages.msg("word.none"),
         }),
       );
     }
@@ -530,7 +533,7 @@ export function assertPostable(
 ): VoucherBalance {
   const issues = voucherIssues(lines, rules, posting);
   if (issues.length > 0) {
-    throw new BookiError("voucher.not-postable", { issues });
+    throw voucherMessages.error("voucher.not-postable", { issues });
   }
   return sumVoucher(lines);
 }
@@ -538,7 +541,7 @@ export function assertPostable(
 export function assertBalanced(lines: VoucherLine[]): VoucherBalance {
   const balance = sumVoucher(lines);
   if (!balance.balanced) {
-    throw new BookiError("voucher.unbalanced", { difference: balance.differenceMinor });
+    throw voucherMessages.error("voucher.unbalanced", { difference: balance.differenceMinor });
   }
   return balance;
 }
@@ -559,7 +562,7 @@ export function buildBalancedSalesVoucher(
 ): VoucherLine[] {
   const netMinor = input.amountMinor;
   if (!Number.isInteger(netMinor) || netMinor < 0) {
-    throw new BookiError("voucher.sales-amount-format", { value: String(netMinor) });
+    throw voucherMessages.error("voucher.sales-amount-format", { value: String(netMinor) });
   }
   const bp = taxBasisPoints(input.taxPercent);
   validateTaxBasisPoints(bp);

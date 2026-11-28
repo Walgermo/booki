@@ -1,4 +1,4 @@
-import { BookiError } from "@booki-aui/core/msg";
+import { sheetsMessages } from "@booki-aui/core/msg/sheets";
 import { layoutStack, type SheetPlacement, type StackSheet } from "@booki-aui/core/sheet-stack";
 import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 
@@ -50,7 +50,7 @@ function sheetStackApi(context: PrimitiveContext<Options, SheetStackState, strin
       const sheets = context.store.get().sheets;
       const index = sheets.findIndex((sheet) => sheet.key === String(key));
       if (index < 0) {
-        throw new BookiError("sheets.no-sheet", {
+        throw sheetsMessages.error("sheets.no-sheet", {
           key: String(key),
           keys: sheets.map((sheet) => sheet.key).join(", ") || "none",
         });

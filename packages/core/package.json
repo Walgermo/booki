@@ -183,6 +183,170 @@
       "types": "./dist/msg.d.ts",
       "default": "./dist/msg.js"
     },
+    "./msg/check": {
+      "types": "./dist/msg-check.d.ts",
+      "default": "./dist/msg-check.js"
+    },
+    "./msg/activity": {
+      "types": "./dist/msg-activity.d.ts",
+      "default": "./dist/msg-activity.js"
+    },
+    "./msg/agent": {
+      "types": "./dist/msg-agent.d.ts",
+      "default": "./dist/msg-agent.js"
+    },
+    "./msg/agent-log": {
+      "types": "./dist/msg-agent-log.d.ts",
+      "default": "./dist/msg-agent-log.js"
+    },
+    "./msg/agent-snapshot": {
+      "types": "./dist/msg-agent-snapshot.d.ts",
+      "default": "./dist/msg-agent-snapshot.js"
+    },
+    "./msg/agent-token": {
+      "types": "./dist/msg-agent-token.d.ts",
+      "default": "./dist/msg-agent-token.js"
+    },
+    "./msg/aging": {
+      "types": "./dist/msg-aging.d.ts",
+      "default": "./dist/msg-aging.js"
+    },
+    "./msg/approval": {
+      "types": "./dist/msg-approval.d.ts",
+      "default": "./dist/msg-approval.js"
+    },
+    "./msg/assets": {
+      "types": "./dist/msg-assets.d.ts",
+      "default": "./dist/msg-assets.js"
+    },
+    "./msg/attachment": {
+      "types": "./dist/msg-attachment.d.ts",
+      "default": "./dist/msg-attachment.js"
+    },
+    "./msg/attestation": {
+      "types": "./dist/msg-attestation.d.ts",
+      "default": "./dist/msg-attestation.js"
+    },
+    "./msg/audit": {
+      "types": "./dist/msg-audit.d.ts",
+      "default": "./dist/msg-audit.js"
+    },
+    "./msg/batch": {
+      "types": "./dist/msg-batch.d.ts",
+      "default": "./dist/msg-batch.js"
+    },
+    "./msg/bridge": {
+      "types": "./dist/msg-bridge.d.ts",
+      "default": "./dist/msg-bridge.js"
+    },
+    "./msg/chart": {
+      "types": "./dist/msg-chart.d.ts",
+      "default": "./dist/msg-chart.js"
+    },
+    "./msg/close": {
+      "types": "./dist/msg-close.d.ts",
+      "default": "./dist/msg-close.js"
+    },
+    "./msg/date": {
+      "types": "./dist/msg-date.d.ts",
+      "default": "./dist/msg-date.js"
+    },
+    "./msg/doc": {
+      "types": "./dist/msg-doc.d.ts",
+      "default": "./dist/msg-doc.js"
+    },
+    "./msg/expense": {
+      "types": "./dist/msg-expense.d.ts",
+      "default": "./dist/msg-expense.js"
+    },
+    "./msg/field": {
+      "types": "./dist/msg-field.d.ts",
+      "default": "./dist/msg-field.js"
+    },
+    "./msg/finding": {
+      "types": "./dist/msg-finding.d.ts",
+      "default": "./dist/msg-finding.js"
+    },
+    "./msg/funnel": {
+      "types": "./dist/msg-funnel.d.ts",
+      "default": "./dist/msg-funnel.js"
+    },
+    "./msg/fx": {
+      "types": "./dist/msg-fx.d.ts",
+      "default": "./dist/msg-fx.js"
+    },
+    "./msg/history": {
+      "types": "./dist/msg-history.d.ts",
+      "default": "./dist/msg-history.js"
+    },
+    "./msg/invoice": {
+      "types": "./dist/msg-invoice.d.ts",
+      "default": "./dist/msg-invoice.js"
+    },
+    "./msg/ledger": {
+      "types": "./dist/msg-ledger.d.ts",
+      "default": "./dist/msg-ledger.js"
+    },
+    "./msg/period": {
+      "types": "./dist/msg-period.d.ts",
+      "default": "./dist/msg-period.js"
+    },
+    "./msg/permissions": {
+      "types": "./dist/msg-permissions.d.ts",
+      "default": "./dist/msg-permissions.js"
+    },
+    "./msg/pipeline": {
+      "types": "./dist/msg-pipeline.d.ts",
+      "default": "./dist/msg-pipeline.js"
+    },
+    "./msg/reconciliation": {
+      "types": "./dist/msg-reconciliation.d.ts",
+      "default": "./dist/msg-reconciliation.js"
+    },
+    "./msg/recurring": {
+      "types": "./dist/msg-recurring.d.ts",
+      "default": "./dist/msg-recurring.js"
+    },
+    "./msg/reference": {
+      "types": "./dist/msg-reference.d.ts",
+      "default": "./dist/msg-reference.js"
+    },
+    "./msg/request": {
+      "types": "./dist/msg-request.d.ts",
+      "default": "./dist/msg-request.js"
+    },
+    "./msg/select": {
+      "types": "./dist/msg-select.d.ts",
+      "default": "./dist/msg-select.js"
+    },
+    "./msg/server": {
+      "types": "./dist/msg-server.d.ts",
+      "default": "./dist/msg-server.js"
+    },
+    "./msg/sheets": {
+      "types": "./dist/msg-sheets.d.ts",
+      "default": "./dist/msg-sheets.js"
+    },
+    "./msg/signoff": {
+      "types": "./dist/msg-signoff.d.ts",
+      "default": "./dist/msg-signoff.js"
+    },
+    "./msg/supplier-invoice": {
+      "types": "./dist/msg-supplier-invoice.d.ts",
+      "default": "./dist/msg-supplier-invoice.js"
+    },
+    "./msg/vat": {
+      "types": "./dist/msg-vat.d.ts",
+      "default": "./dist/msg-vat.js"
+    },
+    "./msg/voucher": {
+      "types": "./dist/msg-voucher.d.ts",
+      "default": "./dist/msg-voucher.js"
+    },
+    "./msg/word": {
+      "types": "./dist/msg-word.d.ts",
+      "default": "./dist/msg-word.js"
+    },
     "./msg/amount": {
       "types": "./dist/msg-amount.d.ts",
       "default": "./dist/msg-amount.js"

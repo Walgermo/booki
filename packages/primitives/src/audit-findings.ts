@@ -14,7 +14,8 @@ import {
   type FindingPatch,
   type RedactedFinding,
 } from "@booki-aui/core/findings";
-import { BookiError } from "@booki-aui/core/msg";
+import { findingMessages } from "@booki-aui/core/msg/finding";
+import { permissionsMessages } from "@booki-aui/core/msg/permissions";
 import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { refuseDenied } from "./access.js";
 import { checkFields, commitSecret, recordOf } from "./fields.js";
@@ -114,7 +115,7 @@ function auditFindingsApi(context: PrimitiveContext<Options, AuditFindingsState,
     const findings = context.store.get().findings;
     const finding = findings.find((item) => item.id === String(id));
     if (!finding) {
-      throw new BookiError("finding.no-finding", {
+      throw findingMessages.error("finding.no-finding", {
         id: String(id),
         ids: findings.map((item) => item.id).join(", ") || "none",
       });
@@ -130,7 +131,7 @@ function auditFindingsApi(context: PrimitiveContext<Options, AuditFindingsState,
   /** An agent cannot read a confidential finding, so it cannot change one either. */
   const open = (id: string) => {
     const finding = find(id);
-    if (finding.confidential) throw new BookiError("finding.confidential-agent", { id: finding.id });
+    if (finding.confidential) throw findingMessages.error("finding.confidential-agent", { id: finding.id });
     return finding;
   };
   const shown = <T>(run: () => T): T => {
@@ -149,7 +150,7 @@ function auditFindingsApi(context: PrimitiveContext<Options, AuditFindingsState,
     });
   const person = (permission: string) => {
     const actor = String(context.options().actor ?? "").trim();
-    if (actor === "") throw new BookiError("permissions.signed-out", { permission });
+    if (actor === "") throw permissionsMessages.error("permissions.signed-out", { permission });
     return actor;
   };
   return {
@@ -184,7 +185,7 @@ function auditFindingsApi(context: PrimitiveContext<Options, AuditFindingsState,
       const finding = open(id);
       const known = context.store.get().evidence;
       if (known.length > 0 && !known.includes(String(sourceId))) {
-        throw new BookiError("finding.unknown-source", { source: String(sourceId), ids: known.join(", ") });
+        throw findingMessages.error("finding.unknown-source", { source: String(sourceId), ids: known.join(", ") });
       }
       return put(linkSource(finding, String(sourceId), agent(), now()), "link-source");
     },

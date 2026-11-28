@@ -20,7 +20,8 @@ import {
   type ChartScheme,
   type ProposedChange,
 } from "@booki-aui/core/chart-of-accounts";
-import { BookiError } from "@booki-aui/core/msg";
+import { chartMessages } from "@booki-aui/core/msg/chart";
+import { tableMessages } from "@booki-aui/core/msg/table";
 import { matchingRows, normalizeQuery, tableView, type TableColumn, type TableQuery } from "@booki-aui/core/table";
 import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { refuseDenied } from "./access.js";
@@ -122,7 +123,7 @@ export const schemeOf = (options: Options) => options.scheme ?? chartSchemeFor(o
 /** "active", "inactive", or the refusal. */
 export function checkStatus(value: unknown): string {
   const text = String(value ?? "").trim();
-  if (text !== "active" && text !== "inactive") throw new BookiError("chart.bad-status", { value: text });
+  if (text !== "active" && text !== "inactive") throw chartMessages.error("chart.bad-status", { value: text });
   return text;
 }
 
@@ -286,14 +287,14 @@ function chartOfAccountsApi(context: PrimitiveContext<Options, ChartOfAccountsSt
     const code = textOf(raw, action).trim();
     const list = context.options().taxCodes ?? [];
     if (code !== "" && list.length > 0 && !list.some((item) => item.code === code)) {
-      throw new BookiError("chart.unknown-vat-code", { code, codes: list.map((item) => item.code).join(", ") });
+      throw chartMessages.error("chart.unknown-vat-code", { code, codes: list.map((item) => item.code).join(", ") });
     }
     return code;
   }
   function standardOf(raw: unknown, action: string): string {
     const value = textOf(raw, action).trim();
     if (value === "") return value;
-    if (!STANDARD_ACCOUNT.test(value)) throw new BookiError("chart.standard-format", { value });
+    if (!STANDARD_ACCOUNT.test(value)) throw chartMessages.error("chart.standard-format", { value });
     const list = context.options().standardAccounts ?? [];
     if (list.length > 0 && !list.some((item) => item.number === value)) {
       const shared = (other: string) => (other.startsWith(value.slice(0, 2)) ? 0 : 1);
@@ -301,7 +302,7 @@ function chartOfAccountsApi(context: PrimitiveContext<Options, ChartOfAccountsSt
         .sort((a, b) => shared(a.number) - shared(b.number))
         .slice(0, 30)
         .map((item) => item.number);
-      throw new BookiError("chart.unknown-standard", { value, values: closest.join(", ") });
+      throw chartMessages.error("chart.unknown-standard", { value, values: closest.join(", ") });
     }
     return value;
   }
@@ -311,7 +312,7 @@ function chartOfAccountsApi(context: PrimitiveContext<Options, ChartOfAccountsSt
     const at = Number(raw);
     const account = accounts()[at];
     if (!Number.isInteger(at) || !account) {
-      throw new BookiError("chart.no-row", { row: String(raw), rows: accounts().length });
+      throw chartMessages.error("chart.no-row", { row: String(raw), rows: accounts().length });
     }
     return at;
   };
@@ -330,7 +331,7 @@ function chartOfAccountsApi(context: PrimitiveContext<Options, ChartOfAccountsSt
   function renameAt(at: number, name: unknown, event?: Event) {
     const account = accounts()[at]!;
     const value = textOf(name, "rename").trim();
-    if (value === "") throw new BookiError("chart.name-empty", { number: account.number });
+    if (value === "") throw chartMessages.error("chart.name-empty", { number: account.number });
     if (account.name === value) return false;
     return commitAccounts(editAccount(accounts(), at, { name: value }), "rename-account", event);
   }
@@ -338,7 +339,7 @@ function chartOfAccountsApi(context: PrimitiveContext<Options, ChartOfAccountsSt
   /** Check changes one by one against the chart and what is already proposed. */
   function checked(input: unknown, action: string, base: ProposedChange[]): ProposedChange[] {
     const items = Array.isArray(input) ? input : [input];
-    if (items.length === 0) throw new BookiError("chart.nothing-proposed", { example: PROPOSE_EXAMPLE });
+    if (items.length === 0) throw chartMessages.error("chart.nothing-proposed", { example: PROPOSE_EXAMPLE });
     let pending = base;
     const out: ProposedChange[] = [];
     for (const raw of items) {
@@ -452,7 +453,7 @@ function chartOfAccountsApi(context: PrimitiveContext<Options, ChartOfAccountsSt
         if (text === "") return applyQuery({ ...context.store.get().query, sort: null }, "clear-sort", event);
         const [column = "", direction = "asc"] = text.split(":");
         if (direction !== "asc" && direction !== "desc") {
-          throw new BookiError("table.bad-direction", { direction });
+          throw tableMessages.error("table.bad-direction", { direction });
         }
         return applyQuery({ ...context.store.get().query, sort: { column, direction }, page: 1 }, "set-sort", event);
       }),
@@ -460,12 +461,12 @@ function chartOfAccountsApi(context: PrimitiveContext<Options, ChartOfAccountsSt
     commit: (event?: Event) =>
       gated("commit", () => {
         const { proposal } = context.store.get();
-        if (!proposal || proposal.length === 0) throw new BookiError("chart.no-proposal");
+        if (!proposal || proposal.length === 0) throw chartMessages.error("chart.no-proposal");
         // The chart may have changed since it was proposed: check it again, in order.
         checked(proposal, "commit", []);
         const errors = proposalIssues(scheme(), accounts(), proposal).filter((issue) => issue.level === "error");
         if (errors.length > 0) {
-          throw new BookiError("chart.proposal-blocked", { issues: errors.map((issue) => issue.message) });
+          throw chartMessages.error("chart.proposal-blocked", { issues: errors.map((issue) => issue.message) });
         }
         const ok = commitAccounts(applyChanges(accounts(), proposal), "commit-plan", event);
         if (ok) setProposalValue(null, "commit-plan", event);

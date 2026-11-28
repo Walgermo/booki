@@ -1,3 +1,4 @@
+import { funnelMessages } from "@booki-aui/core/msg/funnel";
 import { funnel, type FunnelStep, type FunnelStepInput } from "@booki-aui/core/funnel";
 import { definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { createDrill, shownIn } from "./drill.js";
@@ -42,7 +43,7 @@ function funnelChartApi(context: PrimitiveContext<Options, FunnelChartState, str
   const drill = createDrill(
     context as never,
     () => context.store.get().steps.map((step) => step.id),
-    "funnel.no-step",
+    (params) => funnelMessages.error("funnel.no-step", params),
     refresh,
   );
   return {

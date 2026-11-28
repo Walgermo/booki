@@ -1,4 +1,4 @@
-import { BookiError } from "@booki-aui/core/msg";
+import { amountMessages } from "@booki-aui/core/msg/amount";
 import { rangeError } from "@booki-aui/primitives/amount-field";
 import { lockOptions, lockState } from "@booki-aui/primitives/lock";
 import { createChange, definePrimitive, dispatch } from "@ui-sdk/core";
@@ -109,14 +109,14 @@ export const bookiFieldAmount = definePrimitive({
         }
         const n = typeof minor === "string" && /^\s*-?\d+\s*$/.test(minor) ? Number(minor) : minor;
         if (typeof n !== "number" || !Number.isSafeInteger(n)) {
-          throw new BookiError("amount.not-minor", {
+          throw amountMessages.error("amount.not-minor", {
             currency,
             value: typeof minor === "string" ? JSON.stringify(minor) : String(minor),
           });
         }
         if (rangeError(n, minMinor, maxMinor)) {
-          if (n < minMinor) throw new BookiError("amount.below-min", { minor: n, min: minMinor });
-          throw new BookiError("amount.above-max", { minor: n, max: maxMinor ?? "" });
+          if (n < minMinor) throw amountMessages.error("amount.below-min", { minor: n, min: minMinor });
+          throw amountMessages.error("amount.above-max", { minor: n, max: maxMinor ?? "" });
         }
         return commit(n, "set-minor", event);
       },

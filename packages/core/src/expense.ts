@@ -1,4 +1,5 @@
-import { BookiError, msg } from "./msg.js";
+import { expenseMessages } from "./msg-expense.js";
+import { wordMessages } from "./msg-word.js";
 
 /** What the company pays for, and on what terms. */
 export type ExpensePolicy = {
@@ -96,47 +97,47 @@ function isIsoDate(text: unknown): text is string {
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === text;
 }
 
-const list = (values: string[]) => values.join(", ") || msg("word.none");
+const list = (values: string[]) => values.join(", ") || wordMessages.msg("word.none");
 
 /** Throws unless the line is well formed and the policy can price it. */
 export function validateExpenseLine<T extends ExpenseLine>(line: T, policy: ExpensePolicy): T {
   const id = String(line?.id ?? "");
   if (!isIsoDate(line.date))
-    throw new BookiError("expense.line-date", { id, value: String(JSON.stringify(line.date)) });
-  if (typeof line.description !== "string") throw new BookiError("expense.line-description", { id });
+    throw expenseMessages.error("expense.line-date", { id, value: String(JSON.stringify(line.date)) });
+  if (typeof line.description !== "string") throw expenseMessages.error("expense.line-description", { id });
   if (line.kind === "expense") {
     if (!Object.hasOwn(policy.categories, line.category)) {
-      throw new BookiError("expense.unknown-category", {
+      throw expenseMessages.error("expense.unknown-category", {
         id,
         category: String(line.category),
         categories: list(Object.keys(policy.categories)),
       });
     }
     if (!Number.isSafeInteger(line.amountMinor) || line.amountMinor <= 0) {
-      throw new BookiError("expense.line-amount", { id, value: String(line.amountMinor) });
+      throw expenseMessages.error("expense.line-amount", { id, value: String(line.amountMinor) });
     }
     return line;
   }
   if ("amountMinor" in (line as object)) {
-    throw new BookiError("expense.amount-computed", { id, kind: String((line as ExpenseLine).kind) });
+    throw expenseMessages.error("expense.amount-computed", { id, kind: String((line as ExpenseLine).kind) });
   }
   if (line.kind === "mileage") {
     if (!Number.isSafeInteger(line.distanceMeters) || line.distanceMeters <= 0) {
-      throw new BookiError("expense.distance", { id, value: String(line.distanceMeters) });
+      throw expenseMessages.error("expense.distance", { id, value: String(line.distanceMeters) });
     }
     const rate = policy.mileageRateMinorPerKm;
     if (rate === undefined || !Number.isSafeInteger(rate) || rate < 0) {
-      throw new BookiError("expense.no-mileage-rate", { id });
+      throw expenseMessages.error("expense.no-mileage-rate", { id });
     }
     return line;
   }
   if (line.kind === "per-diem") {
     if (!Number.isSafeInteger(line.days) || line.days <= 0) {
-      throw new BookiError("expense.days", { id, value: String(line.days) });
+      throw expenseMessages.error("expense.days", { id, value: String(line.days) });
     }
     const rates = policy.perDiemRates ?? {};
     if (!Object.hasOwn(rates, line.rate)) {
-      throw new BookiError("expense.unknown-per-diem-rate", {
+      throw expenseMessages.error("expense.unknown-per-diem-rate", {
         id,
         rate: String(line.rate),
         rates: list(Object.keys(rates)),
@@ -144,7 +145,7 @@ export function validateExpenseLine<T extends ExpenseLine>(line: T, policy: Expe
     }
     return line;
   }
-  throw new BookiError("expense.unknown-kind", { id, value: String((line as { kind?: unknown }).kind) });
+  throw expenseMessages.error("expense.unknown-kind", { id, value: String((line as { kind?: unknown }).kind) });
 }
 
 /** What a line is worth in minor units. Mileage and per diem are priced from the policy. */
@@ -182,14 +183,14 @@ export function policyExceptions(claim: ExpenseClaim, policy: ExpensePolicy, tod
         found.push({
           lineId: line.id,
           rule: "missing-receipt",
-          message: msg("expense.missing-receipt", { id: line.id, category: line.category }),
+          message: expenseMessages.msg("expense.missing-receipt", { id: line.id, category: line.category }),
         });
       }
       if (rule?.maxMinor !== undefined && line.amountMinor > rule.maxMinor) {
         found.push({
           lineId: line.id,
           rule: "over-limit",
-          message: msg("expense.over-limit", {
+          message: expenseMessages.msg("expense.over-limit", {
             id: line.id,
             amount: line.amountMinor,
             category: line.category,
@@ -203,7 +204,7 @@ export function policyExceptions(claim: ExpenseClaim, policy: ExpensePolicy, tod
       found.push({
         lineId: line.id,
         rule: "outside-period",
-        message: msg("expense.outside-period", {
+        message: expenseMessages.msg("expense.outside-period", {
           id: line.id,
           date: line.date,
           start: String(claim.periodStart),
@@ -215,7 +216,7 @@ export function policyExceptions(claim: ExpenseClaim, policy: ExpensePolicy, tod
       found.push({
         lineId: line.id,
         rule: "future-date",
-        message: msg("expense.future-date", { id: line.id, date: line.date, today: String(today) }),
+        message: expenseMessages.msg("expense.future-date", { id: line.id, date: line.date, today: String(today) }),
       });
     }
   }
@@ -232,14 +233,16 @@ export function openExceptions(claim: ExpenseClaim, policy: ExpensePolicy, today
 /** What is wrong with the claim itself (not policy exceptions), as sentences. */
 export function claimIssues(claim: ExpenseClaim, policy: ExpensePolicy): string[] {
   const issues: string[] = [];
-  if (!String(claim.claimantId ?? "").trim()) issues.push(msg("expense.no-claimant"));
+  if (!String(claim.claimantId ?? "").trim()) issues.push(expenseMessages.msg("expense.no-claimant"));
   if (!isIsoDate(claim.periodStart) || !isIsoDate(claim.periodEnd) || claim.periodEnd < claim.periodStart) {
-    issues.push(msg("expense.period", { start: String(claim.periodStart), end: String(claim.periodEnd) }));
+    issues.push(
+      expenseMessages.msg("expense.period", { start: String(claim.periodStart), end: String(claim.periodEnd) }),
+    );
   }
-  if (claim.lines.length === 0) issues.push(msg("expense.no-lines"));
+  if (claim.lines.length === 0) issues.push(expenseMessages.msg("expense.no-lines"));
   const ids = new Set<string>();
   for (const line of claim.lines) {
-    if (ids.has(line.id)) issues.push(msg("expense.line-twice", { id: String(line.id) }));
+    if (ids.has(line.id)) issues.push(expenseMessages.msg("expense.line-twice", { id: String(line.id) }));
     ids.add(line.id);
     try {
       validateExpenseLine(line, policy);
@@ -252,14 +255,14 @@ export function claimIssues(claim: ExpenseClaim, policy: ExpensePolicy): string[
 
 function assertDraft(claim: ExpenseClaim): void {
   if (claim.status !== "draft") {
-    throw new BookiError("expense.locked", { id: String(claim.id), status: claim.status });
+    throw expenseMessages.error("expense.locked", { id: String(claim.id), status: claim.status });
   }
 }
 
 function lineOf(claim: ExpenseClaim, lineId: string): ExpenseLine {
   const line = claim.lines.find((item) => item.id === String(lineId));
   if (!line) {
-    throw new BookiError("expense.no-line", {
+    throw expenseMessages.error("expense.no-line", {
       id: String(lineId),
       claim: String(claim.id),
       lines: list(claim.lines.map((item) => item.id)),
@@ -297,13 +300,17 @@ export const EXPENSE_LINE_FIELDS = [
  */
 export function expenseLineFields(input: unknown, id = "new"): Record<string, unknown> {
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
-    throw new BookiError("expense.line-shape");
+    throw expenseMessages.error("expense.line-shape");
   }
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(input as Record<string, unknown>)) {
     if (key === "id" || value === undefined) continue;
     if (!(EXPENSE_LINE_FIELDS as readonly string[]).includes(key)) {
-      throw new BookiError("expense.line-unknown-field", { id, field: key, fields: EXPENSE_LINE_FIELDS.join(", ") });
+      throw expenseMessages.error("expense.line-unknown-field", {
+        id,
+        field: key,
+        fields: EXPENSE_LINE_FIELDS.join(", "),
+      });
     }
     if (key === "distanceKm") {
       const km = typeof value === "string" ? Number(value.trim().replace(",", ".")) : Number(value);
@@ -319,7 +326,7 @@ export function expenseLineFields(input: unknown, id = "new"): Record<string, un
 export function addExpenseLine(claim: ExpenseClaim, input: ExpenseLineInput, policy: ExpensePolicy): ExpenseClaim {
   assertDraft(claim);
   if (typeof input !== "object" || input === null) {
-    throw new BookiError("expense.line-shape");
+    throw expenseMessages.error("expense.line-shape");
   }
   const id = nextLineId(claim.lines);
   const line = validateExpenseLine({ ...expenseLineFields(input, id), id } as ExpenseLine, policy);
@@ -336,11 +343,11 @@ export function setExpenseLine(
   assertDraft(claim);
   const current = lineOf(claim, lineId);
   if (typeof patch !== "object" || patch === null) {
-    throw new BookiError("expense.set-line-shape");
+    throw expenseMessages.error("expense.set-line-shape");
   }
   patch = expenseLineFields(patch, String(current.id));
   if ("kind" in patch && patch.kind !== current.kind) {
-    throw new BookiError("expense.kind-change", {
+    throw expenseMessages.error("expense.kind-change", {
       id: String(current.id),
       kind: current.kind,
       next: String(patch.kind),
@@ -370,20 +377,20 @@ export function removeExpenseLine(claim: ExpenseClaim, lineId: string): ExpenseC
 /** Throws with every reason a draft cannot be submitted. Policy exceptions do not stop it. */
 export function assertSubmittable(claim: ExpenseClaim, policy: ExpensePolicy): void {
   if (claim.status !== "draft")
-    throw new BookiError("expense.already-submitted", { id: String(claim.id), status: claim.status });
+    throw expenseMessages.error("expense.already-submitted", { id: String(claim.id), status: claim.status });
   const issues = claimIssues(claim, policy);
-  if (issues.length > 0) throw new BookiError("expense.not-submittable", { id: String(claim.id), issues });
+  if (issues.length > 0) throw expenseMessages.error("expense.not-submittable", { id: String(claim.id), issues });
 }
 
 function person(actor: string, what: string): string {
   const id = String(actor ?? "").trim();
-  if (id === "") throw new BookiError("expense.actor-required", { what });
+  if (id === "") throw expenseMessages.error("expense.actor-required", { what });
   return id;
 }
 
 /** A person sends the draft for approval. */
 export function submitClaim(claim: ExpenseClaim, actor: string, at: string, policy: ExpensePolicy): ExpenseClaim {
-  person(actor, msg("expense.what.submit"));
+  person(actor, expenseMessages.msg("expense.what.submit"));
   assertSubmittable(claim, policy);
   return { ...claim, status: "submitted", submittedAt: at };
 }
@@ -403,19 +410,19 @@ export function acceptException(
   today: string,
 ): ExpenseClaim {
   if (claim.status !== "draft" && claim.status !== "submitted") {
-    throw new BookiError("expense.exceptions-closed", { id: String(claim.id), status: claim.status });
+    throw expenseMessages.error("expense.exceptions-closed", { id: String(claim.id), status: claim.status });
   }
-  const who = person(actor, msg("expense.what.accept-exception"));
+  const who = person(actor, expenseMessages.msg("expense.what.accept-exception"));
   if (who === claim.claimantId) {
-    throw new BookiError("expense.claimant-cannot-accept", { who });
+    throw expenseMessages.error("expense.claimant-cannot-accept", { who });
   }
   const line = lineOf(claim, lineId);
   if (!(EXPENSE_RULES as readonly string[]).includes(String(rule))) {
-    throw new BookiError("expense.unknown-rule", { rule: String(rule), rules: EXPENSE_RULES.join(", ") });
+    throw expenseMessages.error("expense.unknown-rule", { rule: String(rule), rules: EXPENSE_RULES.join(", ") });
   }
   const open = openExceptions(claim, policy, today);
   if (!open.some((exception) => exception.lineId === line.id && exception.rule === rule)) {
-    throw new BookiError("expense.no-open-exception", {
+    throw expenseMessages.error("expense.no-open-exception", {
       id: String(line.id),
       rule: String(rule),
       open: list(open.map((e) => `${e.lineId} ${e.rule}`)),
@@ -423,7 +430,7 @@ export function acceptException(
   }
   const why = String(reason ?? "").trim();
   if (why === "")
-    throw new BookiError("expense.exception-reason-required", { rule: String(rule), id: String(line.id) });
+    throw expenseMessages.error("expense.exception-reason-required", { rule: String(rule), id: String(line.id) });
   return {
     ...claim,
     acceptedExceptions: [...claim.acceptedExceptions, { lineId: line.id, rule, acceptedBy: who, reason: why, at }],
@@ -433,13 +440,13 @@ export function acceptException(
 /** Throws unless a submitted claim has every policy exception accepted. */
 export function assertClaimApprovable(claim: ExpenseClaim, policy: ExpensePolicy, today: string): void {
   if (claim.status !== "submitted") {
-    throw new BookiError("expense.not-approvable-status", { id: String(claim.id), status: claim.status });
+    throw expenseMessages.error("expense.not-approvable-status", { id: String(claim.id), status: claim.status });
   }
   const issues = claimIssues(claim, policy);
-  if (issues.length > 0) throw new BookiError("expense.not-approvable", { id: String(claim.id), issues });
+  if (issues.length > 0) throw expenseMessages.error("expense.not-approvable", { id: String(claim.id), issues });
   const open = openExceptions(claim, policy, today);
   if (open.length > 0) {
-    throw new BookiError("expense.open-exceptions", {
+    throw expenseMessages.error("expense.open-exceptions", {
       id: String(claim.id),
       count: open.length,
       exceptions: open.map((e) => e.message),
@@ -455,9 +462,9 @@ export function approveClaim(
   policy: ExpensePolicy,
   today: string,
 ): ExpenseClaim {
-  const who = person(actor, msg("expense.what.approve"));
+  const who = person(actor, expenseMessages.msg("expense.what.approve"));
   if (who === claim.claimantId) {
-    throw new BookiError("expense.claimant-cannot-approve", { who });
+    throw expenseMessages.error("expense.claimant-cannot-approve", { who });
   }
   assertClaimApprovable(claim, policy, today);
   return { ...claim, status: "approved", decidedBy: who, decidedAt: at };
@@ -465,14 +472,14 @@ export function approveClaim(
 
 /** Someone other than the claimant turns a submitted claim down, with a reason. */
 export function rejectClaim(claim: ExpenseClaim, actor: string, reason: string, at: string): ExpenseClaim {
-  const who = person(actor, msg("expense.what.reject"));
+  const who = person(actor, expenseMessages.msg("expense.what.reject"));
   if (claim.status !== "submitted") {
-    throw new BookiError("expense.not-rejectable-status", { id: String(claim.id), status: claim.status });
+    throw expenseMessages.error("expense.not-rejectable-status", { id: String(claim.id), status: claim.status });
   }
   if (who === claim.claimantId) {
-    throw new BookiError("expense.claimant-cannot-reject", { who });
+    throw expenseMessages.error("expense.claimant-cannot-reject", { who });
   }
   const why = String(reason ?? "").trim();
-  if (why === "") throw new BookiError("expense.reject-reason-required", { id: String(claim.id) });
+  if (why === "") throw expenseMessages.error("expense.reject-reason-required", { id: String(claim.id) });
   return { ...claim, status: "rejected", decidedBy: who, decidedAt: at, rejectionReason: why };
 }

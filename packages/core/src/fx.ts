@@ -1,4 +1,5 @@
-import { BookiError } from "./msg.js";
+import { fxMessages } from "./msg-fx.js";
+import { moneyMessages } from "./msg-money.js";
 import { minorDigitsFor } from "./money.js";
 
 /** Rates are whole numbers of millionths, so 11.2345 NOK per EUR is 11_234_500. */
@@ -15,7 +16,7 @@ export type ExchangeRate = {
 
 function checkRate(rateScaled: number): void {
   if (!Number.isSafeInteger(rateScaled) || rateScaled <= 0) {
-    throw new BookiError("fx.rate-format", { value: String(rateScaled) });
+    throw fxMessages.error("fx.rate-format", { value: String(rateScaled) });
   }
 }
 
@@ -26,7 +27,7 @@ function divRound(numerator: bigint, denominator: bigint): number {
   const result = negative ? -rounded : rounded;
   // A converted amount past the safe range cannot be held exactly in minor units.
   if (result > BigInt(Number.MAX_SAFE_INTEGER) || result < BigInt(Number.MIN_SAFE_INTEGER)) {
-    throw new BookiError("money.not-safe-integer", { value: String(result) });
+    throw moneyMessages.error("money.not-safe-integer", { value: String(result) });
   }
   return Number(result);
 }
@@ -38,7 +39,7 @@ function divRound(numerator: bigint, denominator: bigint): number {
  */
 export function convertMinor(amountMinor: number, from: string, to: string, rateScaled: number): number {
   if (!Number.isSafeInteger(amountMinor)) {
-    throw new BookiError("fx.amount-format", { value: String(amountMinor) });
+    throw fxMessages.error("fx.amount-format", { value: String(amountMinor) });
   }
   checkRate(rateScaled);
   const shift = minorDigitsFor(to) - minorDigitsFor(from);
@@ -68,7 +69,7 @@ export function findRate(rates: ExchangeRate[], from: string, to: string, date: 
     .sort((x, y) => (x.date < y.date ? 1 : x.date > y.date ? -1 : 0));
   const found = usable[0];
   if (!found) {
-    throw new BookiError("fx.no-rate", { from: String(a), to: String(b), date: String(date) });
+    throw fxMessages.error("fx.no-rate", { from: String(a), to: String(b), date: String(date) });
   }
   checkRate(found.rateScaled);
   if (found.from.toUpperCase() === a) return { ...found, from: a, to: b };
@@ -92,7 +93,7 @@ export type ForeignAmount = {
 export function assertForeignAmount(foreign: ForeignAmount, baseCurrency: string, baseMinor: number): void {
   const expected = convertMinor(foreign.amountMinor, foreign.currency, baseCurrency, foreign.rateScaled);
   if (Math.abs(expected) !== Math.abs(baseMinor)) {
-    throw new BookiError("fx.amount-mismatch", {
+    throw fxMessages.error("fx.amount-mismatch", {
       amount: String(foreign.amountMinor),
       currency: String(foreign.currency),
       rate: foreign.rateScaled / RATE_SCALE,
