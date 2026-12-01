@@ -55,6 +55,9 @@ for (const control of controls) {
   const base = `booki-${control.stem}`;
   const entries = control.parts.map(({ slot, element }) => {
     const tag = slot === "root" ? base : `${base}-${kebab(slot)}`;
+    // Keep the controlled proposal as a property on the custom element.
+    if (slot === "root" && control.stem === "chart-of-accounts")
+      return `  root: { tag: "${tag}", kinds: { proposal: "value" } },`;
     if (FIELD.has(element))
       return `  ${slot}: { tag: "${tag}", target: wrappedChild("${element}"), display: "contents" },`;
     if (element === "button") return `  ${slot}: { tag: "${tag}", target: wrappedButton, display: "contents" },`;

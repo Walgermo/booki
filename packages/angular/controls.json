@@ -1,0 +1,558 @@
+[
+  {
+    "stem": "account-picker",
+    "module": "account-picker",
+    "definition": "accountPicker",
+    "slots": [
+      "root",
+      "input",
+      "list",
+      "option",
+      "empty",
+      "select"
+    ]
+  },
+  {
+    "stem": "accounting-period-select",
+    "module": "accounting-period-select",
+    "definition": "accountingPeriod",
+    "slots": [
+      "root",
+      "trigger",
+      "list",
+      "option",
+      "select"
+    ]
+  },
+  {
+    "stem": "activity-timeline",
+    "module": "activity-timeline",
+    "definition": "activityTimeline",
+    "slots": [
+      "root",
+      "complete",
+      "remove"
+    ]
+  },
+  {
+    "stem": "aged-balances",
+    "module": "aged-balances",
+    "definition": "agedBalances",
+    "slots": [
+      "root",
+      "date",
+      "party",
+      "back",
+      "search",
+      "bucket",
+      "sort",
+      "prev",
+      "next"
+    ]
+  },
+  {
+    "stem": "aging-chart",
+    "module": "aging-chart",
+    "definition": "agingChart",
+    "slots": [
+      "root",
+      "bucket",
+      "clear"
+    ]
+  },
+  {
+    "stem": "amount-field",
+    "module": "amount-field",
+    "definition": "amountField",
+    "slots": [
+      "root",
+      "currency",
+      "input"
+    ]
+  },
+  {
+    "stem": "approval-chain",
+    "module": "approval-chain",
+    "definition": "approvalChain",
+    "slots": [
+      "root",
+      "approve",
+      "reject",
+      "escalate"
+    ]
+  },
+  {
+    "stem": "attestation-status",
+    "module": "attestation-status",
+    "definition": "attestationStatus",
+    "slots": [
+      "root",
+      "badge",
+      "approve",
+      "reject",
+      "escalate"
+    ]
+  },
+  {
+    "stem": "audit-findings",
+    "module": "audit-findings",
+    "definition": "auditFindings",
+    "slots": [
+      "root",
+      "confirm",
+      "reason",
+      "withdraw",
+      "reopen"
+    ]
+  },
+  {
+    "stem": "audit-workpaper",
+    "module": "audit-workpaper",
+    "definition": "auditWorkpaper",
+    "slots": [
+      "root",
+      "result",
+      "tick",
+      "cell",
+      "conclusion",
+      "method",
+      "sampler",
+      "draw",
+      "prepare",
+      "review",
+      "withdraw"
+    ]
+  },
+  {
+    "stem": "bank-account-input",
+    "module": "bank-account-input",
+    "definition": "bankAccount",
+    "slots": [
+      "root",
+      "kontonummer",
+      "routing",
+      "account"
+    ]
+  },
+  {
+    "stem": "bank-reconciliation",
+    "module": "bank-reconciliation",
+    "definition": "bankReconciliation",
+    "slots": [
+      "root",
+      "match",
+      "approve",
+      "reject"
+    ]
+  },
+  {
+    "stem": "bar-chart",
+    "module": "bar-chart",
+    "definition": "barChart",
+    "slots": [
+      "root",
+      "bar",
+      "more"
+    ]
+  },
+  {
+    "stem": "cashflow-waterfall",
+    "module": "cashflow-waterfall",
+    "definition": "cashflowWaterfall",
+    "slots": [
+      "root",
+      "step"
+    ]
+  },
+  {
+    "stem": "chart-of-accounts",
+    "module": "chart-of-accounts",
+    "definition": "chartOfAccounts",
+    "slots": [
+      "root",
+      "search",
+      "classes",
+      "status",
+      "order",
+      "sort",
+      "heading",
+      "cell",
+      "vat",
+      "active",
+      "commit",
+      "discard",
+      "prev",
+      "next"
+    ]
+  },
+  {
+    "stem": "client-requests",
+    "module": "client-requests",
+    "definition": "clientRequests",
+    "slots": [
+      "root",
+      "send",
+      "remind",
+      "accept",
+      "reason",
+      "reject"
+    ]
+  },
+  {
+    "stem": "close-checklist",
+    "module": "close-checklist",
+    "definition": "closeChecklist",
+    "slots": [
+      "root",
+      "complete",
+      "signOff",
+      "reopen"
+    ]
+  },
+  {
+    "stem": "currency-select",
+    "module": "currency-select",
+    "definition": "currencySelect",
+    "slots": [
+      "root",
+      "trigger",
+      "list",
+      "option",
+      "select"
+    ]
+  },
+  {
+    "stem": "data-table",
+    "module": "data-table",
+    "definition": "dataTable",
+    "slots": [
+      "root",
+      "search",
+      "column",
+      "sort",
+      "select",
+      "selectpage",
+      "prev",
+      "next",
+      "pagesize"
+    ]
+  },
+  {
+    "stem": "deal-pipeline",
+    "module": "deal-pipeline",
+    "definition": "dealPipeline",
+    "slots": [
+      "root",
+      "move",
+      "won",
+      "reason",
+      "lost",
+      "reopen"
+    ]
+  },
+  {
+    "stem": "document-editor",
+    "module": "document-editor",
+    "definition": "documentEditor",
+    "slots": [
+      "root",
+      "block",
+      "check",
+      "menu",
+      "option",
+      "accept",
+      "reject",
+      "add",
+      "undo",
+      "redo"
+    ]
+  },
+  {
+    "stem": "document-signoff",
+    "module": "document-signoff",
+    "definition": "documentSignoff",
+    "slots": [
+      "root",
+      "sign",
+      "reason",
+      "withdraw"
+    ]
+  },
+  {
+    "stem": "evidence-list",
+    "module": "evidence-list",
+    "definition": "evidenceList",
+    "slots": [
+      "root",
+      "link",
+      "kind",
+      "remove"
+    ]
+  },
+  {
+    "stem": "expense-claim",
+    "module": "expense-claim",
+    "definition": "expenseClaim",
+    "slots": [
+      "root",
+      "cell",
+      "pick",
+      "add",
+      "remove",
+      "accept",
+      "submit",
+      "approve",
+      "reject"
+    ]
+  },
+  {
+    "stem": "financial-date-field",
+    "module": "financial-date-field",
+    "definition": "financialDate",
+    "slots": [
+      "root",
+      "input"
+    ]
+  },
+  {
+    "stem": "fixed-asset-register",
+    "module": "fixed-asset-register",
+    "definition": "fixedAssetRegister",
+    "slots": [
+      "root",
+      "period",
+      "open",
+      "back",
+      "propose",
+      "confirm",
+      "discard",
+      "cell",
+      "dispose"
+    ]
+  },
+  {
+    "stem": "forecast-chart",
+    "module": "forecast-chart",
+    "definition": "forecastChart",
+    "slots": [
+      "root",
+      "grouping",
+      "period"
+    ]
+  },
+  {
+    "stem": "funnel-chart",
+    "module": "funnel-chart",
+    "definition": "funnelChart",
+    "slots": [
+      "root",
+      "step"
+    ]
+  },
+  {
+    "stem": "iban-input",
+    "module": "iban-input",
+    "definition": "ibanInput",
+    "slots": [
+      "root",
+      "input"
+    ]
+  },
+  {
+    "stem": "invoice-editor",
+    "module": "invoice-editor",
+    "definition": "invoiceEditor",
+    "slots": [
+      "root",
+      "cell",
+      "tax",
+      "add",
+      "remove",
+      "finalize"
+    ]
+  },
+  {
+    "stem": "invoice-number-input",
+    "module": "invoice-number-input",
+    "definition": "invoiceNumber",
+    "slots": [
+      "root",
+      "input"
+    ]
+  },
+  {
+    "stem": "kpi-stat",
+    "module": "kpi-stat",
+    "definition": "kpiStat",
+    "slots": [
+      "root"
+    ]
+  },
+  {
+    "stem": "ledger-table",
+    "module": "ledger-table",
+    "definition": "ledgerTable",
+    "slots": [
+      "root",
+      "from",
+      "to",
+      "list",
+      "row",
+      "back",
+      "voucher",
+      "lineaccount",
+      "document",
+      "crumb",
+      "previous",
+      "next",
+      "search",
+      "sort"
+    ]
+  },
+  {
+    "stem": "organization-number-input",
+    "module": "organization-number-input",
+    "definition": "organizationNumber",
+    "slots": [
+      "root",
+      "input"
+    ]
+  },
+  {
+    "stem": "payment-batch",
+    "module": "payment-batch",
+    "definition": "paymentBatch",
+    "slots": [
+      "root",
+      "remove",
+      "approve",
+      "release",
+      "search",
+      "sort",
+      "prev",
+      "next"
+    ]
+  },
+  {
+    "stem": "payment-reference-input",
+    "module": "payment-reference-input",
+    "definition": "paymentReference",
+    "slots": [
+      "root",
+      "input"
+    ]
+  },
+  {
+    "stem": "period-lock",
+    "module": "period-lock",
+    "definition": "periodLock",
+    "slots": [
+      "root",
+      "set"
+    ]
+  },
+  {
+    "stem": "recurring-revenue",
+    "module": "recurring-revenue",
+    "definition": "recurringRevenue",
+    "slots": [
+      "root",
+      "view",
+      "movement"
+    ]
+  },
+  {
+    "stem": "sheet-stack",
+    "module": "sheet-stack",
+    "definition": "sheetStack",
+    "slots": [
+      "root",
+      "back",
+      "crumb",
+      "close"
+    ]
+  },
+  {
+    "stem": "stage-duration",
+    "module": "stage-duration",
+    "definition": "stageDuration",
+    "slots": [
+      "root",
+      "stage"
+    ]
+  },
+  {
+    "stem": "supplier-invoice-inbox",
+    "module": "supplier-invoice-inbox",
+    "definition": "supplierInvoiceInbox",
+    "slots": [
+      "root",
+      "select",
+      "cell",
+      "account",
+      "confirm",
+      "approve",
+      "reject",
+      "search",
+      "statusfilter",
+      "sort",
+      "prev",
+      "next"
+    ]
+  },
+  {
+    "stem": "tax-code-select",
+    "module": "tax-code-select",
+    "definition": "taxCodeSelect",
+    "slots": [
+      "root",
+      "trigger",
+      "list",
+      "option",
+      "select"
+    ]
+  },
+  {
+    "stem": "trend-chart",
+    "module": "trend-chart",
+    "definition": "trendChart",
+    "slots": [
+      "root",
+      "range",
+      "point"
+    ]
+  },
+  {
+    "stem": "vat-return",
+    "module": "vat-return",
+    "definition": "vatReturn",
+    "slots": [
+      "root",
+      "box",
+      "back",
+      "ready",
+      "submit"
+    ]
+  },
+  {
+    "stem": "voucher-composer",
+    "module": "voucher-composer",
+    "definition": "voucherComposer",
+    "slots": [
+      "root",
+      "accountSelect",
+      "accountInput",
+      "nameInput",
+      "vat",
+      "department",
+      "project",
+      "dimension",
+      "debit",
+      "credit",
+      "remove",
+      "newAccountSelect",
+      "newAccountInput",
+      "add"
+    ]
+  }
+]

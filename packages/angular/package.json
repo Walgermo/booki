@@ -1,0 +1,65 @@
+{
+  "name": "@booki-aui/angular",
+  "version": "0.1.0",
+  "description": "Booki for Angular (experimental) — agent-first UI for your app, with Angular directives for people and AI agents: the same rules, state and agent actions as @booki-aui/react.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Walgermo/booki.git",
+    "directory": "packages/angular"
+  },
+  "homepage": "https://github.com/Walgermo/booki#readme",
+  "keywords": [
+    "accounting",
+    "agents",
+    "angular",
+    "voucher",
+    "invoice"
+  ],
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "main": "./dist/generated/index.js",
+  "types": "./dist/generated/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/generated/index.d.ts",
+      "default": "./dist/generated/index.js"
+    },
+    "./agent": {
+      "types": "./dist/agent.d.ts",
+      "default": "./dist/agent.js"
+    },
+    "./*": {
+      "types": "./dist/generated/*.d.ts",
+      "default": "./dist/generated/*.js"
+    }
+  },
+  "scripts": {
+    "build": "node scripts/generate.mjs && ngc -p tsconfig.json",
+    "typecheck": "ngc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@booki-aui/core": "workspace:*",
+    "@booki-aui/primitives": "workspace:*"
+  },
+  "peerDependencies": {
+    "@ui-sdk/core": "0.1.0-beta.23",
+    "@ui-sdk/angular": "0.1.0-beta.23",
+    "@angular/core": "^21.0.0 || ^22.0.0"
+  },
+  "devDependencies": {
+    "@ui-sdk/core": "0.1.0-beta.23",
+    "@ui-sdk/angular": "0.1.0-beta.23",
+    "@angular/core": "21.2.26",
+    "@angular/compiler": "21.2.26",
+    "@angular/compiler-cli": "21.2.26",
+    "typescript": "^5.9.3"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

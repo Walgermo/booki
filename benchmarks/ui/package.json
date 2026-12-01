@@ -9,8 +9,8 @@
   },
   "dependencies": {
     "@booki-aui/react": "workspace:*",
-    "@ui-sdk/core": "0.1.0-beta.19",
-    "@ui-sdk/react": "0.1.0-beta.19",
+    "@ui-sdk/core": "0.1.0-beta.23",
+    "@ui-sdk/react": "0.1.0-beta.23",
     "esbuild": "0.27.7",
     "playwright-core": "^1.65.1",
     "react": "^19.2.0",

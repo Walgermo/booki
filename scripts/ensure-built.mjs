@@ -23,10 +23,11 @@ const PACKAGES = [
   { name: "vue", after: ["core", "primitives", "react"] },
   { name: "svelte", after: ["core", "primitives", "react"] },
   { name: "solid", after: ["core", "primitives", "react"] },
+  { name: "angular", after: ["core", "primitives", "react"] },
   { name: "readiness", after: [] },
 ];
 
-// vue, svelte and solid are generated from react's sources, web from the primitives'.
+// vue, svelte, solid and angular are generated from react's sources, web from the primitives'.
 const GENERATED_FROM = new Set(["primitives", "react"]);
 
 function newest(path) {
@@ -55,6 +56,8 @@ for (const pkg of PACKAGES) {
     newest(join(dir, "src")),
     newest(join(dir, "scripts")),
     newest(join(dir, "package.json")),
+    newest(join(dir, "controls.json")),
+    newest(join(dir, "tsconfig.json")),
     newest(join(dir, "tsup.config.ts")),
   );
   if (oldestOutput(join(dir, "dist")) < inputs || pkg.after.some((dep) => stale.has(dep))) stale.add(pkg.name);

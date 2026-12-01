@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import "./amount-field.js";
+import "./chart-of-accounts.js";
 import { personOnly } from "@booki-aui/primitives/person-only";
 import "./voucher-composer.js";
 import { createBookiAgent } from "./agent.js";
@@ -39,6 +40,21 @@ describe("@booki-aui/web", () => {
     const ref = agent.snapshot().find((c) => c.component === "amount-field")!.ref;
     const refused = (await agent.act({ steps: [{ ref, action: "setMinor", args: [12.5] }] })) as { ok: boolean };
     expect(refused.ok).toBe(false);
+  });
+
+  it("keeps a chart's controlled proposal as a custom element property", async () => {
+    const agent = createBookiAgent({ agentId: "test" });
+    const chart = document.createElement("booki-chart-of-accounts") as HTMLElement & { proposal?: unknown };
+    const proposal = [{ kind: "add", number: "6810", name: "Software", type: "expense" }];
+    document.body.append(chart);
+    chart.proposal = proposal;
+    await settle();
+
+    const entry = () => agent.snapshot().find((item) => item.component === "chart-of-accounts");
+    expect(entry()).toMatchObject({ proposal });
+    chart.proposal = null;
+    await settle();
+    expect(entry()).toMatchObject({ proposal: null });
   });
 
   it("keeps a person's decision from an agent, whatever the app's allow says", async () => {

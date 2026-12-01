@@ -5,7 +5,7 @@
 **Booki** (Accounting UI-SDK) is an **agent-first** design system for **accounting and auditing**:
 
 - Distribution = **npm packages** (`@booki-aui/core`, `@booki-aui/react`, `@booki-aui/styles`)
-- Behavior = **UI SDK** primitives/behaviors (`@ui-sdk/core` / `@ui-sdk/react` `0.1.0-beta.19`)
+- Behavior = **UI SDK** primitives/behaviors (`@ui-sdk/core` / `@ui-sdk/react` `0.1.0-beta.23`)
 - Scope = **global** with **country profiles** (Norway `NO`, United States `US`)
 - Domain = money, vouchers, bank/payment refs, attestation, audit trail
 
@@ -25,7 +25,7 @@ Before using ui-sdk locally:
 6. Mark irreversible steps with `data-agent-confirm`; gate them in `allow`. Bank/KID/IBAN are secret. Attestation approve/reject/escalate need a person.
 7. Booki skill: `skills/booki/SKILL.md` (`npx skills add Walgermo/booki --skill booki`). Catalog: `packages/react/docs/llms.txt`.
 
-Requires React 19+ for `@booki-aui/react`. Every control is defined once in `packages/primitives` (framework-free); `@booki-aui/web`, `@booki-aui/vue`, `@booki-aui/svelte` and `@booki-aui/solid` are generated from it with `node packages/web/scripts/generate.mjs` and `node scripts/generate-frameworks.mjs`. Change a control in primitives, then regenerate.
+Requires React 19+ for `@booki-aui/react`. Every control is defined once in `packages/primitives` (framework-free); `@booki-aui/web`, `@booki-aui/vue`, `@booki-aui/svelte`, `@booki-aui/solid` and `@booki-aui/angular` are generated from it with `node packages/web/scripts/generate.mjs` and `node scripts/generate-frameworks.mjs`. Change a control in primitives, then regenerate. The Angular 21 and 22 adapter emits standalone directives from the built primitive schemas during its package build.
 
 ## Install
 

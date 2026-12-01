@@ -12,7 +12,8 @@
       "@booki-aui/web",
       "@booki-aui/vue",
       "@booki-aui/svelte",
-      "@booki-aui/solid"
+      "@booki-aui/solid",
+      "@booki-aui/angular"
     ]
   ],
   "linked": [],

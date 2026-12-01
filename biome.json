@@ -10,6 +10,8 @@
       "!packages/vue",
       "!packages/svelte",
       "!packages/solid",
+      "!packages/angular/controls.json",
+      "!packages/angular/src/agent.ts",
       "!apps/www/public",
       "!apps/www/src/data/public-documents.json",
       "!benchmarks/agent/results",

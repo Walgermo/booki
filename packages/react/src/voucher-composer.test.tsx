@@ -128,7 +128,7 @@ describe("VoucherComposer setLines", () => {
     expect(linesOf(agent)).toEqual(next);
 
     for (const [bad, message] of [
-      ["nope", /list of voucher lines/],
+      ["nope", /string id/],
       [[{ ...next[0], debitMinor: 1.5 }], /debitMinor/],
       [[{ ...next[0], creditMinor: 5 }], /not both/],
       [[next[0], next[0]], /appears twice/],
