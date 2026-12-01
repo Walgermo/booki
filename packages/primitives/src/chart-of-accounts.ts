@@ -537,7 +537,9 @@ export const chartOfAccounts = definePrimitive({
     accounts: "value",
     defaultAccounts: "value",
     onAccountsChange: "callback",
-    proposal: "value",
+    // A custom option parser bypasses UI SDK's list coercion so setProposal
+    // can restore null. Strings still go through the primitive's validation.
+    proposal: (value) => value,
     defaultProposal: "value",
     onProposalChange: "callback",
     country: "string",

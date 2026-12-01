@@ -12,7 +12,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const KNOWN = ["core", "primitives", "react", "styles", "web", "vue", "svelte", "solid"];
+const KNOWN = ["core", "primitives", "react", "styles", "web", "vue", "svelte", "solid", "angular"];
 const args = process.argv.slice(2).filter((arg) => arg !== "--");
 const at = args.indexOf("--out");
 const out = resolve(at < 0 ? join(root, ".packed") : (args[at + 1] ?? ""));

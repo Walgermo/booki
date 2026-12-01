@@ -50,13 +50,16 @@ jobs:
         run: pnpm check:bundle-size
       - name: Generated framework packages are up to date
         # The generators also write each package's package.json, README and LICENSE.
-        run: pnpm generate:frameworks && git diff --exit-code -- packages/web/src packages/vue packages/svelte packages/solid
+        run: pnpm generate:frameworks && git diff --exit-code -- packages/web/src packages/vue packages/svelte packages/solid packages/angular
 
       - name: Typecheck
         run: pnpm typecheck
 
       - name: Test
         run: pnpm test
+
+      - name: Angular 21 and 22 consumer smoke tests
+        run: pnpm test:angular
 
       - name: Coverage
         run: pnpm coverage

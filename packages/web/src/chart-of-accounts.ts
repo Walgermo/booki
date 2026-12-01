@@ -7,7 +7,7 @@ import { chartOfAccounts } from "@booki-aui/primitives/chart-of-accounts";
  * state, actions and agent bridge as the React control.
  */
 export const ChartOfAccountsElements: Record<string, CustomElementConstructor | undefined> = createParts(chartOfAccounts, {
-  root: "booki-chart-of-accounts",
+  root: { tag: "booki-chart-of-accounts", kinds: { proposal: "value" } },
   search: { tag: "booki-chart-of-accounts-search", target: wrappedChild("input"), display: "contents" },
   classes: { tag: "booki-chart-of-accounts-classes", target: wrappedChild("select"), display: "contents" },
   status: { tag: "booki-chart-of-accounts-status", target: wrappedChild("select"), display: "contents" },
