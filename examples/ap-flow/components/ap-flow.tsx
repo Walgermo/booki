@@ -8,10 +8,11 @@ import {
   BookiLocaleProvider,
   PaymentBatch,
   SupplierInvoiceInbox,
+  VoucherComposer,
 } from "@booki-aui/react";
 import { Button } from "@ui-sdk/react/button";
 import { useCallback, useEffect, useState } from "react";
-import { cursor, listenToDecisions } from "@/lib/agent";
+import { cursor, listenToDecisions, pageAgent } from "@/lib/agent";
 import { openPosts, type Answer, type Books, type Write } from "@/lib/books";
 import { CHART } from "@/lib/data";
 import { PEOPLE, ROLES, nameOf, type PersonId } from "@/lib/people";
@@ -144,6 +145,43 @@ export function ApFlow({ initial }: { initial: Books }) {
                   </Button>
                 </div>
               )}
+            </section>
+
+            <section aria-labelledby="voucher-practice" className="grid gap-3">
+              <h2 id="voucher-practice" className="text-lg font-semibold">
+                Øv på bilagslinjer
+              </h2>
+              <p>Dette øvingsbilaget er adskilt fra fakturaene og lagres bare i nettleseren.</p>
+              <VoucherComposer
+                editable
+                defaultLines={[
+                  {
+                    id: "practice-debit",
+                    account: "6800",
+                    accountName: "Kontorrekvisita",
+                    debitMinor: 10000,
+                    creditMinor: 0,
+                  },
+                  {
+                    id: "practice-credit",
+                    account: "2400",
+                    accountName: "Leverandørgjeld",
+                    debitMinor: 0,
+                    creditMinor: 10000,
+                  },
+                ]}
+                aria-label="Øvingsbilag"
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  void pageAgent().act({
+                    steps: [{ ref: "Øvingsbilag", action: "setCredit", args: ["practice-credit", 12500] }],
+                  })
+                }
+              >
+                La agenten endre kredit
+              </button>
             </section>
 
             <section aria-labelledby="step-bank" className="grid gap-3">

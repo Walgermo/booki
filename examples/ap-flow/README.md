@@ -62,6 +62,13 @@ secret field is never the agent's to confirm.
   Claude through `snapshot`, `query` and `act` (`app/api/agent/route.ts` is a
   fixed-purpose proxy; the tools run in the browser).
 
+## Practice editing a voucher
+
+The practice voucher is separate from the server-backed invoice flow. Edit a
+debit or credit cell, press Escape to discard a draft, or use Alt+Up and
+Alt+Down to move between matching cells. The agent button changes the credit
+through the page bridge while the voucher shows the resulting balance.
+
 ## Tests
 
 ```bash
