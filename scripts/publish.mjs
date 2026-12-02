@@ -99,7 +99,9 @@ if (deferred) {
   }
   console.log(`Deferring npm publication of ${deferred}`);
 }
-const pending = packages.filter(({ manifest }) => manifest.name !== deferred && !known(manifest.name, manifest.version));
+const pending = packages.filter(
+  ({ manifest }) => manifest.name !== deferred && !known(manifest.name, manifest.version),
+);
 
 if (check) {
   for (const { manifest } of pending) console.log(`Not on npm yet: ${manifest.name}@${manifest.version}`);
