@@ -30,7 +30,7 @@ import {
   type PostingContext,
 } from "@booki-aui/core/voucher";
 import type { PeriodState } from "@booki-aui/core/period-lock";
-import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
+import { createChange, createFocusRecovery, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { voucherMessages } from "@booki-aui/core/msg/voucher";
 import { checkFields } from "./fields.js";
 import { restoreSelect } from "./lock.js";
@@ -226,6 +226,44 @@ export interface VoucherComposerState extends ReturnType<typeof voucherComposerS
 
 function voucherComposerApi(context: PrimitiveContext<VoucherComposerOptions, VoucherComposerState, string>) {
   const change = createChange(context);
+  let focusedLineIndex = 0;
+  const recovery = createFocusRecovery({
+    fallback: ({ key, el }) => {
+      const lines = context.store.get().lines;
+      if (lines.some((line) => line.id === key)) return null;
+      const next = lines[focusedLineIndex] ?? lines[focusedLineIndex - 1];
+      const slot = el.dataset.slot;
+      const slotNames: Record<string, string> = {
+        "voucher-line-account": "accountInput",
+        "voucher-line-name": "nameInput",
+        "voucher-line-vat": "vat",
+        "voucher-line-department": "department",
+        "voucher-line-project": "project",
+        "voucher-line-debit": "debit",
+        "voucher-line-credit": "credit",
+        "voucher-line-remove": "remove",
+      };
+      const part = slot ? slotNames[slot] : undefined;
+      return (
+        (next && part && context.element(part, next.id)) ||
+        (next && slot === "voucher-line-account" && context.element("accountSelect", next.id)) ||
+        context.element("newAccountInput") ||
+        context.element("newAccountSelect") ||
+        context.element("add")
+      );
+    },
+  });
+  const recoverFocus = (el: HTMLElement, part: { key: string; props: unknown }) => {
+    const remember = () => {
+      focusedLineIndex = context.store.get().lines.findIndex((line) => line.id === part.key);
+    };
+    el.addEventListener("focusin", remember);
+    const release = recovery.bind(el, part);
+    return () => {
+      el.removeEventListener("focusin", remember);
+      release();
+    };
+  };
 
   const rules = () => rulesOf(context.options());
 
@@ -536,6 +574,13 @@ function voucherComposerApi(context: PrimitiveContext<VoucherComposerOptions, Vo
 
   return {
     ...actions,
+    recoverFocus,
+    moveCell: (slot: string, lineId: string, direction: number) => {
+      const lines = context.store.get().lines;
+      const index = lines.findIndex((line) => line.id === lineId);
+      const target = lines[index + direction];
+      if (index >= 0 && target) context.element(slot, target.id)?.focus();
+    },
     // Everything below is for a person using the editable table. It is not
     // in `agent.actions`, so the bridge refuses a step that names it.
     /** Change one field of a line. Never throws. */
@@ -549,6 +594,14 @@ function voucherComposerApi(context: PrimitiveContext<VoucherComposerOptions, Vo
       context.store.set({
         drafts: { ...drafts, [draftKey(lineId, field)]: text },
       });
+    },
+    /** Discard the text being edited and restore the current line value. */
+    cancelDraft: (lineId: string, field: LineField) => {
+      const key = draftKey(lineId, field);
+      const { drafts } = context.store.get();
+      if (!(key in drafts)) return;
+      const { [key]: _discarded, ...rest } = drafts;
+      context.store.set({ drafts: rest });
     },
     /** Commit a typed cell. Refused text is dropped and the cell shows the line again. */
     commitDraft: (lineId: string, field: LineField, event?: Event) => {
@@ -617,6 +670,7 @@ export const voucherComposer = definePrimitive({
     const lineSelect = (field: LineField, name: string, read: (line: VoucherLine) => string | undefined) =>
       slot<Line>({
         props: keyed,
+        bind: (el, part) => part.api.recoverFocus(el, part),
         attrs: (state, part) => {
           const line = lineOf(state, String(part.key));
           return {
@@ -645,6 +699,7 @@ export const voucherComposer = definePrimitive({
     ) =>
       slot<Line>({
         props: keyed,
+        bind: (el, part) => part.api.recoverFocus(el, part),
         attrs: (state, part) => {
           const lineId = String(part.key);
           const line = lineOf(state, lineId);
@@ -664,6 +719,23 @@ export const voucherComposer = definePrimitive({
             api.commitDraft(String(key), field, event);
           },
           keydown: (event, { api, key }) => {
+            const keyboard = event as KeyboardEvent;
+            if (keyboard.altKey && (keyboard.key === "ArrowUp" || keyboard.key === "ArrowDown")) {
+              event.preventDefault();
+              const slots: Record<string, string> = {
+                account: "accountInput",
+                accountName: "nameInput",
+                debit: "debit",
+                credit: "credit",
+              };
+              api.moveCell(slots[field]!, String(key), keyboard.key === "ArrowUp" ? -1 : 1);
+              return;
+            }
+            if (keyboard.key === "Escape") {
+              event.preventDefault();
+              api.cancelDraft(String(key), field);
+              return;
+            }
             if ((event as KeyboardEvent).key !== "Enter") return;
             // Enter commits the cell; it must not submit a surrounding form.
             event.preventDefault();
@@ -729,6 +801,7 @@ export const voucherComposer = definePrimitive({
       ),
       remove: slot<Line>({
         props: keyed,
+        bind: (el, part) => part.api.recoverFocus(el, part),
         attrs: () => ({
           "data-slot": "voucher-line-remove",
           type: "button",

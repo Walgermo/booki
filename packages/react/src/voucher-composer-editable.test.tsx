@@ -87,6 +87,43 @@ describe("VoucherComposer is read-only unless editable", () => {
 });
 
 describe("a person edits each field of a voucher line", () => {
+  it("moves vertically between matching cells with Alt and an arrow key", () => {
+    setup();
+    const first = cell("Debet", 1);
+    first.focus();
+    fireEvent.keyDown(first, { key: "ArrowDown", altKey: true });
+    expect(document.activeElement).toBe(cell("Debet", 2));
+  });
+
+  it("recovers focus after an agent removes the focused row", async () => {
+    const { agent } = setup();
+    const first = cell("Debet", 1);
+    first.focus();
+    await agent.act({ steps: [{ ref: "Voucher lines", action: "removeLine", args: ["recv"] }] });
+    await vi.waitFor(() => expect(document.activeElement).toBe(cell("Debet", 1)));
+  });
+
+  it("leaves focus outside the voucher when an agent removes a row", async () => {
+    const { agent } = setup();
+    const outside = document.createElement("button");
+    document.body.append(outside);
+    outside.focus();
+    await agent.act({ steps: [{ ref: "Voucher lines", action: "removeLine", args: ["recv"] }] });
+    expect(document.activeElement).toBe(outside);
+    outside.remove();
+  });
+
+  it("discards a draft on Escape without changing the voucher", () => {
+    const { line, onLinesChange } = setup();
+    const debit = cell("Debet", 1);
+    type(debit, "200,00");
+    fireEvent.keyDown(debit, { key: "Escape" });
+    fireEvent.blur(debit);
+    expect(debit.value).toBe("125,00");
+    expect(line("recv")?.debitMinor).toBe(12_500);
+    expect(onLinesChange).not.toHaveBeenCalled();
+  });
+
   it("account: picks from the chart, and the name follows the chart", () => {
     const { line, onLinesChange } = setup();
     pick(cell<HTMLSelectElement>("Konto", 1), "2701");
