@@ -97,6 +97,8 @@ jobs:
       - name: Any package version not on npm yet?
         id: check
         run: node scripts/publish.mjs --check
+        env:
+          NPM_PUBLISH_DEFER: ${{ vars.NPM_PUBLISH_DEFER }}
 
   publish:
     needs: plan
@@ -131,3 +133,4 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NPM_CONFIG_PROVENANCE: "true"
           NPM_PUBLISH_MODE: ${{ vars.NPM_PUBLISH_MODE }}
+          NPM_PUBLISH_DEFER: ${{ vars.NPM_PUBLISH_DEFER }}
