@@ -1,6 +1,6 @@
 {
   "name": "@booki-aui/angular",
-  "version": "0.5.5",
+  "version": "0.5.6",
   "description": "Booki for Angular (experimental) — agent-first UI for your app, with Angular directives for people and AI agents: the same rules, state and agent actions as @booki-aui/react.",
   "type": "module",
   "license": "MIT",
