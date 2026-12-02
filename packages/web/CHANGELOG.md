@@ -1,5 +1,16 @@
 # @booki/web
 
+## 0.5.5
+
+### Patch Changes
+
+- [#222](https://github.com/Walgermo/booki/pull/222) [`1c2affe`](https://github.com/Walgermo/booki/commit/1c2affee2642bffcc7a8fb56a13ff868557d6f20) Thanks [@Walgermo](https://github.com/Walgermo)! - Require UI SDK 0.1.0-beta.23. Install Booki and its UI SDK peer dependencies together so the exact versions match.
+  
+  Chart of Accounts keeps support for clearing a proposal with `setProposal(null)`, including when reverting or undoing a staged change.
+- Updated dependencies [[`1c2affe`](https://github.com/Walgermo/booki/commit/1c2affee2642bffcc7a8fb56a13ff868557d6f20)]:
+  - @booki-aui/primitives@0.5.5
+  - @booki-aui/core@0.5.5
+
 ## 0.5.4
 
 ### Patch Changes

@@ -110,7 +110,9 @@ this while a package's trusted publisher still allows only staging.
 A new package has no page on npm yet, so it cannot trust the workflow: publish
 its first version by hand (`pnpm pack`, then `npm publish <tarball>` from an
 account in the `booki-aui` organization), then add the trusted publisher on
-its Settings page.
+its Settings page. To release the other packages while that first publication
+is pending, set the repository variable `NPM_PUBLISH_DEFER` to the exact npm
+package name. Clear the variable once the first version exists on npm.
 
 Check what a release would contain with:
 

@@ -91,11 +91,21 @@ const packages = readdirSync(join(root, "packages"))
   })
   .filter(({ manifest }) => !manifest.private);
 
-const pending = packages.filter(({ manifest }) => !known(manifest.name, manifest.version));
+// A new package can wait for its first manual publish while trusted packages release.
+const deferred = process.env.NPM_PUBLISH_DEFER?.trim();
+if (deferred) {
+  if (!packages.some(({ manifest }) => manifest.name === deferred)) {
+    throw new Error(`NPM_PUBLISH_DEFER names an unknown package: ${deferred}`);
+  }
+  console.log(`Deferring npm publication of ${deferred}`);
+}
+const pending = packages.filter(
+  ({ manifest }) => manifest.name !== deferred && !known(manifest.name, manifest.version),
+);
 
 if (check) {
   for (const { manifest } of pending) console.log(`Not on npm yet: ${manifest.name}@${manifest.version}`);
-  if (!pending.length) console.log("Every package version is on npm.");
+  if (!pending.length) console.log("No eligible package versions are pending.");
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `pending=${pending.length > 0}\n`);
   process.exit(0);
 }
