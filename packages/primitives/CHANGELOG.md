@@ -1,5 +1,13 @@
 # @booki/primitives
 
+## 0.5.6
+
+### Patch Changes
+
+- [#227](https://github.com/Walgermo/booki/pull/227) [`32f459a`](https://github.com/Walgermo/booki/commit/32f459ad5417526d319af77d2da68a74597a7f59) Thanks [@Walgermo](https://github.com/Walgermo)! - Recover focus when a voucher line is removed, move between matching text cells with Alt and arrow keys, and discard a draft with Escape.
+- Updated dependencies []:
+  - @booki-aui/core@0.5.6
+
 ## 0.5.5
 
 ### Patch Changes

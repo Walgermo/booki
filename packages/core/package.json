@@ -1,6 +1,6 @@
 {
   "name": "@booki-aui/core",
-  "version": "0.5.5",
+  "version": "0.5.6",
   "description": "Framework-free Booki utilities for application state and validation, including tables, documents, money, localization, and accounting rules.",
   "type": "module",
   "license": "MIT",
