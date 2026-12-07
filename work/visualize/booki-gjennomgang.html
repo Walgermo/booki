@@ -1,0 +1,69 @@
+<div id="booki-review-nb" lang="nb">
+  <style>
+    #booki-review-nb { overflow-wrap: anywhere; }
+    #booki-review-nb section + section { margin-block-start: calc(var(--font-size-base) * 1.5); }
+    #booki-review-nb h2 { margin-block-end: calc(var(--font-size-base) * .5); }
+    #booki-review-nb details { border-bottom: 1px solid var(--border); padding-block: calc(var(--font-size-base) * .4); }
+    #booki-review-nb summary { padding-block: calc(var(--font-size-base) * .35); font-weight: 500; }
+    #booki-review-nb details p { margin-block: calc(var(--font-size-base) * .45); }
+    @media (pointer:coarse) { #booki-review-nb summary { min-height:44px; align-content:center; } }
+  </style>
+  <section aria-labelledby="booki-first"><h2 id="booki-first">Rett først</h2>
+    <details open><summary class="cursor-interaction">1. Et ugyldig beløp sender den gamle verdien</summary>
+      <p>I et skjema med <code>AmountField</code> stod det 3 125,00 kr. Jeg erstattet beløpet med <code>abc</code> og trykket Enter. Nettleseren anså feltet som gyldig, og skjemaet sendte <code>312500</code> øre. Brukeren kan dermed lagre en faktura med et annet beløp enn det som står i feltet.</p>
+      <p><b>Rettelse.</b> Behold den ugyldige teksten, vis hva som må rettes og blokker innsending til det synlige feltet og skjemaverdien stemmer. Test både Enter og klikk på Lagre. <a href="https://github.com/Walgermo/booki/blob/6b4ef6d240399bfbec426cabcfe37fbafcdbebbc/packages/primitives/src/amount-field.ts#L217">AmountField i 0.3.2</a></p>
+    </details>
+    <details><summary class="cursor-interaction">2. En kreditnota på 100 USD godtas mot en faktura på 100 NOK</summary>
+      <p>Med samme antall minor units og ulik valuta returnerte <code>invoiceIssues</code> en tom liste. <code>finalizeInvoice</code> satte kreditnotaen til <code>finalized</code>. Sammenligningen av beløp tar dermed feil av dollarcent og øre.</p>
+      <p><b>Rettelse.</b> Krev samme valuta som originalen ved validering, ferdigstilling og beregning av restbeløpet. Test også originaler med tidligere kreditnotaer. <a href="https://github.com/Walgermo/booki/blob/6b4ef6d240399bfbec426cabcfe37fbafcdbebbc/packages/core/src/invoice.ts#L152">Kreditnotakontrollen</a></p>
+    </details>
+    <details><summary class="cursor-interaction">3. Agenten ser et beløpsfelt som har forsvunnet fra siden</summary>
+      <p>På AmountField-siden byttet jeg fra norsk til engelsk. Siden viste ett USD-felt. Etter over ett sekund listet <code>window.agent.snapshot()</code> både USD-feltet og det gamle NOK-feltet. Ved to nye språkbytter viste broen fortsatt to felt, mens siden hadde ett.</p>
+      <p><b>Rettelse.</b> Spor registrering og avregistrering ved språkbytte. Legg inn en nettlesertest som krever at en gammel referanse forsvinner og at snapshotet inneholder nøyaktig det monterte feltet. Observert på booki.dev. <a href="https://booki.dev/docs/amount-field">Live-eksempelet</a></p>
+    </details>
+    <details><summary class="cursor-interaction">4. Valutakoder kan gi feil enhet uten feilmelding</summary>
+      <p><code>fromMajor(1, "CLP")</code> ga 100 minor units, selv om én chilensk peso er én minor unit. For BHD ga samme kall 100 i stedet for 1 000. API-et tar en valutakode som tekst og faller tilbake til to desimaler.</p>
+      <p><b>Rettelse.</b> Bruk ISO 4217-data eller avvis valutaer uten definert presisjon. Test parsing, formatering og konvertering med null, to og tre desimaler. <a href="https://github.com/Walgermo/booki/blob/6b4ef6d240399bfbec426cabcfe37fbafcdbebbc/packages/core/src/money.ts#L25">Bookis valutatabell</a> · <a href="https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml">ISO 4217-listen fra SIX</a></p>
+    </details>
+  </section>
+  <section aria-labelledby="booki-integrate"><h2 id="booki-integrate">npm og integrasjon</h2>
+    <details><summary class="cursor-interaction">5. Installasjonsguiden kobler samme godkjenning til to sjekker</summary>
+      <p>Guiden sender <code>allow</code> både til <code>createBookiAgent</code> og <code>registerTools</code>. Pakkens egen agentkatalog forklarer at dette spør personen to ganger når et bekreftelsesmerket steg kommer via WebMCP.</p>
+      <p><b>Rettelse.</b> Bruk <code>registerTools(agent, { allow: "bridge" })</code> i guiden. Vis én bekreftelse for et tillatt steg og bruk et eget eksempel for en avgjørelse bare en person kan ta. <a href="https://booki.dev/docs/installation">Installasjonsguiden</a> · <a href="https://github.com/Walgermo/booki/blob/6b4ef6d240399bfbec426cabcfe37fbafcdbebbc/packages/react/docs/llms.txt#L66">Agentkatalogen i 0.3.2</a></p>
+    </details>
+    <details><summary class="cursor-interaction">6. Store fakturalinjer kan miste én minor unit uten varsel</summary>
+      <p>Tre enheter til 3 002 399 751 580 331 minor units skal gi 9 007 199 254 740 993. <code>invoiceTotals</code> returnerte 9 007 199 254 740 992. Inndataene er gyldige heltall, men produktet overskrider JavaScripts eksakte heltallsområde. Dette er et grensetilfelle.</p>
+      <p><b>Rettelse.</b> Behold <code>bigint</code> gjennom summeringen og avvis resultat utenfor det sikre området før retur som <code>number</code>. Test både én stor linje og summen av flere mindre. <a href="https://github.com/Walgermo/booki/blob/6b4ef6d240399bfbec426cabcfe37fbafcdbebbc/packages/core/src/invoice.ts#L100">Linjer og fakturatotaler</a></p>
+    </details>
+    <details><summary class="cursor-interaction">7. Standardstilene kan endre temaet i hele vertsappen</summary>
+      <p>I en testside med <code>:root { color-scheme: dark }</code> endret den beregnede verdien seg til <code>light</code> da jeg importerte Bookis CSS etter appens CSS. Det skjedde selv uten en Booki-komponent på siden. Nettleserens egne skjemakontroller kan dermed få lyst tema i en mørk app.</p>
+      <p><b>Rettelse.</b> Sett <code>color-scheme</code> på Bookis temawrapper. Test at et vanlig felt utenfor wrapperen beholder vertsappens tema. <a href="https://github.com/Walgermo/booki/blob/6b4ef6d240399bfbec426cabcfe37fbafcdbebbc/packages/styles/src/booki.css#L11">Standardtemaet</a></p>
+    </details>
+    <details><summary class="cursor-interaction">8. Ett beløpsfelt trekker inn hele den engelske meldingskatalogen</summary>
+      <p>En produksjonslignende esbuild-bygging av bare <code>@booki-aui/react/amount-field</code> ga 96,5 KiB minifisert JavaScript, omtrent 31,5 KiB med gzip. React og React DOM var eksterne. Modulen med engelske meldinger og meldingshjelpere stod for 56 889 byte før gzip.</p>
+      <p><b>Rettelse.</b> Del katalogen etter fagområde og sett et størrelsesbudsjett for én importert kontroll. Dette gir et målbart mål for team som vil ta i bruk ett felt først. <a href="https://github.com/Walgermo/booki/blob/6b4ef6d240399bfbec426cabcfe37fbafcdbebbc/packages/core/src/messages-en.ts">Meldingskatalogen</a></p>
+    </details>
+  </section>
+  <section aria-labelledby="booki-site"><h2 id="booki-site">booki.dev og dokumentasjonen</h2>
+    <details><summary class="cursor-interaction">9. Benchmarken åpner med en oppgave der modellkjøringene er trukket tilbake</summary>
+      <p>Forsiden fremhever blant annet «12× billigere». Lenger ned åpnes sammenligningen på bilag med tre kvitteringer og et kostnadstall. Først nedenfor kvitteringene står det at modellkjøringene for bilag ble trukket fordi et hint røpet svaret. Det gjør det krevende å skille modellresultater fra det skriptede eksempelet.</p>
+      <p><b>Rettelse.</b> Åpne på leverandørfaktura eller dashboard, oppgi at testen bruker gjenskapte skjermer ved hovedtallene, og merk hver kvittering med metoden før tallene vises. <a href="https://booki.dev/#race-title">Sammenligningen på forsiden</a></p>
+    </details>
+    <details><summary class="cursor-interaction">10. Første mobilskjerm sier lite om hva Booki gjør for en regnskapsfører</summary>
+      <p>Ved 390 × 844 piksler dominerer «Få agentisk UI» og fire ytelsestall. Nederst ser man så vidt toppen av eksempelet. En ny besøkende må allerede forstå uttrykket «agentisk UI» for å vite hvorfor de skal gå videre.</p>
+      <p><b>Rettelse.</b> Bruk én arbeidsoppgave som inngang, for eksempel «La agenten fylle ut bilaget. Du bestemmer hva som bokføres.» Vis handlingen eller lenk direkte til den før måltallene. <a href="https://booki.dev/">Forsiden</a></p>
+    </details>
+    <details><summary class="cursor-interaction">11. «Installer» kopierer en agentinstruksjon</summary>
+      <p>Hovedknappen heter «Installer». Den kopierer tekst som skal gis til en agent. Den synlige etiketten forteller førstegangsbrukeren lite om hva som havner på utklippstavlen eller hvor selve npm-kommandoen finnes.</p>
+      <p><b>Rettelse.</b> Kall knappen «Kopier agentinstruksjon», og legg «Installer med npm» ved siden av med direkte vei til kommandoen. La også npm-pakkens hjemmeside peke til installasjonsguiden. <a href="https://booki.dev/">Forsiden</a> · <a href="https://www.npmjs.com/package/@booki-aui/react">React-pakken</a></p>
+    </details>
+    <details><summary class="cursor-interaction">12. Markdown-sidene gir agenten for lite til å bruke API-et</summary>
+      <p><code>amount-field.md</code> nevner <code>setMinor</code>, men viser verken et kall eller et eksempel på snapshotet. <code>money.md</code> beskriver kjernehjelperne som en React-kontroll, uten å vise hvordan man importerer og bruker en pengehjelper. Begge ber leseren åpne en nettleser for å se mer.</p>
+      <p><b>Rettelse.</b> Generer ett kjørbart eksempel per side. For en kontroll bør det vise argument, enhet og resultat. For Money holder det med import, innverdi og returverdi. <a href="https://booki.dev/docs/amount-field.md">AmountField som Markdown</a> · <a href="https://booki.dev/docs/money.md">Money som Markdown</a></p>
+    </details>
+    <details><summary class="cursor-interaction">13. Alle åtte kodeeksemplene i mobilguiden krever siderulling</summary>
+      <p>På en 390 px bred skjerm hadde kodeblokkene 350 px tilgjengelig. Innholdet var mellom 419 og 595 px bredt. Selv den første installasjonskommandoen måtte rulles for å leses i sin helhet. Tabulatorfokus fungerte i Chrome.</p>
+      <p><b>Rettelse.</b> Bryt installasjonskommandoen over flere linjer og formater eksemplene for smal skjerm. La kopieringsknappen levere en kjørbar kommando. <a href="https://booki.dev/docs/installation">Mobilguiden</a></p>
+    </details>
+  </section>
+</div>
