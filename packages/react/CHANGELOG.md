@@ -1,5 +1,22 @@
 # @booki/react
 
+## 0.6.2
+
+### Patch Changes
+
+- [#246](https://github.com/Walgermo/booki/pull/246) [`3c65923`](https://github.com/Walgermo/booki/commit/3c659233c035adae2e93dfb14404d842d8203509) Thanks [@Walgermo](https://github.com/Walgermo)! - `useBookiField` has a fifth kind, `period`, for a range picker that sets a start and an end date in one gesture. `value` is `{ start, end }`, the agent's action is `setPeriod(start, end)`, and a person's pick is one `change(start, end, event)`. The agent sees one field, with `start`, `end` and `value` as `"2026-01-01/2026-03-31"`, which is what `expect` takes. An end before the start, or one date without the other, is refused and neither date changes.
+
+- [#245](https://github.com/Walgermo/booki/pull/245) [`eafa7c6`](https://github.com/Walgermo/booki/commit/eafa7c624b6968ad35c69c83081120fae5f9ed9c) Thanks [@Walgermo](https://github.com/Walgermo)! - The screen's language can be chosen apart from the country: `<BookiLocaleProvider country="NO" language="en">` is an English screen for a company in Norway. Labels, help lines, refusals, `why()` and month names change; money, numbers, VAT and account formats stay the country's. Without `language` the words are as before: Norwegian for `NO`, English elsewhere.
+  
+  - `useBookiLocale()` also gives `language`.
+  - `@booki-aui/core` adds `inLanguage(profile, language)`, `profileLanguage(profile)`, the `BookiLanguage` type, and an optional `language` on profiles, `completeProfile` and `defineProfile`.
+  - `AmountField`, `BankAccountInput`, `PaymentReferenceInput`, `OrganizationNumberInput` and `IbanInput`'s primitives take `language` for the words they say themselves.
+  - A wrong date in `FinancialDateField` and a wrong IBAN in `IbanInput` are now refused in Norwegian on a Norwegian screen. They were in English.
+- Updated dependencies [[`3c65923`](https://github.com/Walgermo/booki/commit/3c659233c035adae2e93dfb14404d842d8203509), [`eafa7c6`](https://github.com/Walgermo/booki/commit/eafa7c624b6968ad35c69c83081120fae5f9ed9c)]:
+  - @booki-aui/core@0.6.2
+  - @booki-aui/primitives@0.6.2
+  - @booki-aui/icons@0.6.2
+
 ## 0.6.1
 
 ### Patch Changes

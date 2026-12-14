@@ -1,5 +1,13 @@
 # @booki/web
 
+## 0.6.2
+
+### Patch Changes
+
+- Updated dependencies [[`3c65923`](https://github.com/Walgermo/booki/commit/3c659233c035adae2e93dfb14404d842d8203509), [`eafa7c6`](https://github.com/Walgermo/booki/commit/eafa7c624b6968ad35c69c83081120fae5f9ed9c)]:
+  - @booki-aui/core@0.6.2
+  - @booki-aui/primitives@0.6.2
+
 ## 0.6.1
 
 ### Patch Changes
