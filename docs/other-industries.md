@@ -6,7 +6,9 @@ industry. Accounting, auditing and sales are layers on top. Take the base, and
 declare your own rules the way Booki declares accounting's.
 
 The code below is tested in `packages/react/src/other-industries.test.tsx`.
-Keep the two in sync.
+Keep the two in sync. A whole app built this way, with a screen, an agent and a
+server, is in [`examples/workshop`](../examples/workshop): a car repair workshop
+on the base alone.
 
 ## Import the layer you need
 
@@ -86,6 +88,12 @@ export const bookingPolicy = combinePolicies(basePolicy, booking)
   `auditingPolicy` or `salesPolicy` from their own layers when the app does that
   work too.
 
+A policy holds one language: the `confirm` sentences and the role names, which a
+refusal from the guard names. For a screen in two languages, declare the policy
+once per language with the same permissions. Give the guard and
+`BookiAccessProvider` the one for the language in use, and the agent's bridge both,
+joined with `combinePolicies`: it keeps every sentence.
+
 `combinePolicies` takes the stricter answer when two policies declare the same
 permission. A policy can make more decisions a person's, never fewer: Booki's own
 person-only decisions, such as `payment.release`, stay a person's whatever a
@@ -107,10 +115,14 @@ controls' words you want in your own wording.
 </BookiLocaleProvider>
 ```
 
-`completeProfile` from `@booki-aui/core/locale` fills in the rest from Booki's
+`completeProfile` from `@booki-aui/core` fills in the rest from Booki's
 profile for the same country, or from the US one. That includes the words you
 leave out, which are then in English for a country Booki does not ship. The base
 controls read only the base of a profile (`BookiBaseLocale`).
+
+Booki's own controls choose their words by the country code: Norwegian for `NO`,
+English for every other. An English screen for a company in Norway is therefore a
+profile for another code, such as `GB`, with `currency: "NOK"`.
 
 ## Mark the buttons on the screen
 
@@ -150,8 +162,26 @@ createBookiAgent({ policy: bookingPolicy, allow: () => true })
 </BookiAccessProvider>
 ```
 
+`createBookiAgent({ policy })` registers the policy's sentences, and
+`personOnlyFor` registers the one it returns, so a React app does not call
+`registerPolicy`. Call it yourself, from `@booki-aui/primitives/person-only`, when
+the agent's bridge is not made with `createBookiAgent`.
+
 The agent can press "Hold 14:00". "Confirm booking" is refused with "Confirming a
 booking needs a person", and `allow` is not asked.
+
+The same press can come from a person or the agent, and the server must know
+which. `Button` says who pressed it in the second argument of `onClick`: send the
+write with the agent's own credential when `source` is `"agent"`, as the workshop
+example does.
+
+```tsx
+<Button onClick={(event, { source }) => save(source === "agent" ? "agent" : "person")}>Hold 14:00</Button>
+```
+
+For a question before an irreversible step, `ConfirmDialog` is already a person's
+to answer. Give it the policy's sentence:
+`personOnly={personOnlyFor(bookingPolicy, "booking.refund")}`.
 
 Without `roles`, the access provider uses Booki's standard roles, which are
 accounting's, auditing's and sales'. Pass your policy's.
@@ -181,6 +211,10 @@ An agent gets 403 and a sentence it can act on:
   "message": "An agent may not do \"booking.confirm\": it is a person's decision. Ask someone with one of these roles: Reception, Manager."
 }
 ```
+
+To refuse with a rule of your own, throw `RuleRefusal` from
+`@booki-aui/core/server` inside the guard: the answer is 422 with your sentence. Any
+other error is thrown on, so a database message never reaches the caller.
 
 For the duty rules, pass what has been done to the item as `deeds`. A manager who
 confirmed the booking is then refused the refund with your own sentence:

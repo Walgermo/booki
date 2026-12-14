@@ -164,6 +164,9 @@ same definitions, but has less testing and may change without notice.
   its own credential and a server guard on every write.
 - **[A sales CRM](examples/crm)** (Next.js): pipeline, activities, forecast and
   recurring revenue, with a server that keeps closing a deal for a person.
+- **[A car repair workshop](examples/workshop)** (Next.js): an industry Booki
+  has no layer for, built on the base alone. An agent drafts and prices extra
+  work; approving it for the customer and cancelling a booking stay a person's.
 - **[The demo company](https://booki.dev/demo)**: an accounting product built
   only from Booki controls (`apps/www`).
 
