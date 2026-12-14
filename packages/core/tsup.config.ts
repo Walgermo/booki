@@ -3,6 +3,10 @@ import { defineConfig } from "tsup";
 export default defineConfig({
   entry: [
     "src/index.ts",
+    "src/base.ts",
+    "src/accounting.ts",
+    "src/auditing.ts",
+    "src/sales.ts",
     "src/money.ts",
     "src/locale/index.ts",
     "src/kontonummer.ts",
