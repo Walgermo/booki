@@ -122,9 +122,9 @@ function DocumentSignoff({
   className,
   "aria-label": ariaLabel,
 }: DocumentSignoffProps) {
-  const { country } = useBookiLocaleOptional();
+  const { language } = useBookiLocaleOptional();
   const say = useSay();
-  const copy = COPY[country === "NO" ? "NO" : "EN"];
+  const copy = COPY[language === "nb" ? "NO" : "EN"];
   const access = useAccessFor(
     Object.fromEntries(
       used.flatMap((level) => [

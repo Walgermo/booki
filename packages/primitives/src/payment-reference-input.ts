@@ -1,12 +1,16 @@
 import { formatKid, generateKid, isValidKid } from "@booki-aui/core/kid";
 import { referenceMessages } from "@booki-aui/core/msg/reference";
+import type { MessageLanguage } from "@booki-aui/core/msg";
 import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { bindInputValidity, asEvent, textOf } from "./fields.js";
+import { fieldWord } from "./field-words.js";
 import { inputLockAttrs, isLocked, lockOptions, lockState } from "./lock.js";
 
 export type RefKind = "kid" | "memo";
 
 export type PaymentReferenceOptions = {
+  /** The language of the field's own words, such as why a number is refused. */
+  language?: MessageLanguage;
   kind?: RefKind;
   value?: string;
   defaultValue?: string;
@@ -20,6 +24,7 @@ export type PaymentReferenceOptions = {
 };
 
 export type PaymentReferenceState = {
+  language: MessageLanguage | undefined;
   kind: RefKind;
   value: string;
   isValid: boolean;
@@ -56,6 +61,7 @@ export function deriveState(options: PaymentReferenceOptions): PaymentReferenceS
     label: options.label ?? (kind === "kid" ? "KID" : "Payment memo"),
     description: options.description ?? (kind === "kid" ? "4–25 digits, mod 10" : "Invoice or remittance reference"),
     secretReference: Boolean(options.secretReference),
+    language: options.language,
     ...lockState(options),
   };
 }
@@ -106,6 +112,7 @@ export interface PaymentReferenceApi extends ReturnType<typeof paymentReferenceA
 export const paymentReference = definePrimitive({
   name: "payment-reference",
   options: {
+    language: "string",
     kind: "string",
     value: "string",
     defaultValue: "string",
@@ -118,7 +125,7 @@ export const paymentReference = definePrimitive({
   controlled: ["kind", "value", "isValid"],
   state: (options: PaymentReferenceOptions): PaymentReferenceState => deriveState(options),
   sync: (options: PaymentReferenceOptions): Partial<PaymentReferenceState> => {
-    const partial: Partial<PaymentReferenceState> = { ...lockState(options) };
+    const partial: Partial<PaymentReferenceState> = { language: options.language, ...lockState(options) };
     if (options.kind !== undefined) partial.kind = options.kind;
     if (options.label !== undefined) partial.label = options.label;
     if (options.secretReference !== undefined) partial.secretReference = options.secretReference;
@@ -161,7 +168,7 @@ export const paymentReference = definePrimitive({
         };
       },
       bind: bindInputValidity<PaymentReferenceState>((s) =>
-        s.kind === "kid" && s.value && !isValidKid(s.value, 10) ? "Ugyldig KID" : "",
+        s.kind === "kid" && s.value && !isValidKid(s.value, 10) ? fieldWord("kid", s.language) : "",
       ),
       on: {
         input: (event, { api, store }) => {

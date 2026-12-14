@@ -200,8 +200,8 @@ type RootState = {
 
 /** The default "/" commands in the reader's language. */
 export function useDefaultCommands(): SlashCommand[] {
-  const { country } = useBookiLocaleOptional();
-  const copy = COPY[country === "NO" ? "NO" : "EN"];
+  const { language } = useBookiLocaleOptional();
+  const copy = COPY[language === "nb" ? "NO" : "EN"];
   return DEFAULT_COMMANDS.map((command) => ({
     ...command,
     label: copy.commands[command.id] ?? command.label,
@@ -258,9 +258,9 @@ function DocumentEditor({
   className,
   "aria-label": ariaLabel,
 }: DocumentEditorProps) {
-  const { country } = useBookiLocaleOptional();
+  const { language } = useBookiLocaleOptional();
   const say = useSay();
-  const copy = COPY[country === "NO" ? "NO" : "EN"];
+  const copy = COPY[language === "nb" ? "NO" : "EN"];
   const defaults = useDefaultCommands();
   const access = useAccessFor({ edit: "audit.prepare", accept: "audit.prepare", reject: "audit.prepare" }, actor);
   const chip =

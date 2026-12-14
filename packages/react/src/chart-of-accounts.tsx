@@ -237,10 +237,10 @@ function ChartOfAccounts({
   className,
   "aria-label": ariaLabel,
 }: ChartOfAccountsProps) {
-  const { country, profile } = useBookiLocaleOptional();
+  const { country, language, profile } = useBookiLocaleOptional();
   const say = useSay();
   const access = useAccessFor({ commit: "chart.maintain", toggleActive: "chart.maintain" });
-  const nb = country === "NO";
+  const nb = language === "nb";
   const copy = nb ? COPY.NO : COPY.EN;
   const rules = scheme ?? chartSchemeFor(profile.country);
   const classTitle = (cls: AccountClass) => (nb ? cls.names.nb : cls.names.en);

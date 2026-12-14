@@ -5,7 +5,7 @@ import { actAndRecord, type AgentBridge } from "@booki-aui/react";
 import { logDecision } from "./agent";
 import { COPY, type Lang } from "./copy";
 import { operationName, type WorkOrder } from "./data";
-import { PROFILES, COUNTRY } from "./locale";
+import { PROFILES } from "./locale";
 import { AGENT_ID } from "./people";
 import { settled } from "./writes";
 
@@ -57,7 +57,7 @@ export async function runTask(agent: AgentBridge, task: TaskId, order: WorkOrder
       ]);
       if (refused) report.waiting.push(`${name}: ${refused}`);
       else {
-        const { locale } = PROFILES[COUNTRY[lang]];
+        const { locale } = PROFILES.NO;
         report.did.push(copy.report.drafted(name, formatMoney({ minor: row.price, currency: "NOK" }, { locale })));
         report.waiting.push(copy.report.ask(name));
       }

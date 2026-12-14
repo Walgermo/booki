@@ -217,7 +217,7 @@ function SortHeader({
       value={id}
       aria-description={
         as === "span" && sorted
-          ? profile.locale.startsWith("nb")
+          ? (profile.language ?? profile.locale).toLowerCase().startsWith("nb")
             ? sorted === "asc"
               ? "Sortert stigende"
               : "Sortert synkende"
@@ -360,9 +360,9 @@ function VoucherView({
 }
 
 function LedgerBody({ entries, state }: { entries: LedgerEntry[]; state: RootState }) {
-  const { country, profile } = useBookiLocaleOptional();
+  const { country, language, profile } = useBookiLocaleOptional();
   const say = useSay();
-  const copy = COPY[country === "NO" ? "NO" : "EN"];
+  const copy = COPY[language === "nb" ? "NO" : "EN"];
   const fmt = (minor: number) => formatMoney(money(minor, profile.currency), { locale: profile.locale });
   // Worked out once per ledger and range, not per page.
   const summary = useMemo(() => summarizeLedger(entries, range(state.from, state.to)), [entries, state.from, state.to]);
@@ -630,8 +630,8 @@ function LedgerTable({
   className,
   "aria-label": ariaLabel,
 }: LedgerTableProps) {
-  const { country } = useBookiLocaleOptional();
-  const copy = COPY[country === "NO" ? "NO" : "EN"];
+  const { language } = useBookiLocaleOptional();
+  const copy = COPY[language === "nb" ? "NO" : "EN"];
   return (
     <LedgerTableRoot
       entries={entries}

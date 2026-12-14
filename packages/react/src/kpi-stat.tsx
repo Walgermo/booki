@@ -2,7 +2,7 @@ import { formatMoney, money } from "@booki-aui/core/money";
 import { createParts, type Parts } from "@ui-sdk/react/primitive";
 import { useId } from "react";
 import { formatPercent, linePath, linearScale, periodName, type Direction, type PeriodValue } from "./chart-math.js";
-import { useBookiLocaleOptional } from "./locale.js";
+import { useBookiLocaleOptional, wordLocale } from "./locale.js";
 import { type KpiGood, derive, kpiStat } from "@booki-aui/primitives/kpi-stat";
 
 const TAGS = { root: "div" } as const;
@@ -71,10 +71,11 @@ function KpiStat({
   trimZeroFraction = true,
   className,
 }: KpiStatProps) {
-  const { country, profile } = useBookiLocaleOptional();
-  const copy = COPY[country === "NO" ? "NO" : "EN"];
+  const { language, profile } = useBookiLocaleOptional();
+  const copy = COPY[language === "nb" ? "NO" : "EN"];
   const code = currency ?? profile.currency;
   const locale = profile.locale;
+  const words = wordLocale(profile);
   const fmt = (minor: number) => formatMoney(money(minor, code), { locale, trimZeroFraction });
   const id = useId();
 
@@ -143,7 +144,7 @@ function KpiStat({
               <svg
                 data-slot="kpi-stat-spark"
                 role="img"
-                aria-label={`${copy.trend}: ${spark.map(([period, value]) => `${periodName(period, locale)} ${fmt(value)}`).join(", ")}`}
+                aria-label={`${copy.trend}: ${spark.map(([period, value]) => `${periodName(period, words)} ${fmt(value)}`).join(", ")}`}
                 width={SPARK_W}
                 height={SPARK_H}
                 viewBox={`0 0 ${SPARK_W} ${SPARK_H}`}

@@ -74,9 +74,9 @@ function FunnelChart({
   className,
   "aria-label": ariaLabel,
 }: FunnelChartProps) {
-  const { country, profile } = useBookiLocaleOptional();
+  const { language, profile } = useBookiLocaleOptional();
   const say = useSay();
-  const copy = COPY[country === "NO" ? "NO" : "EN"];
+  const copy = COPY[language === "nb" ? "NO" : "EN"];
   const code = currency ?? profile.currency;
   const locale = profile.locale;
   const count = (n: number) => numberFormat(locale).format(n);

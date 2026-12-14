@@ -124,8 +124,8 @@ const NO: typeof EN = {
 
 export type WorkflowCopy = typeof EN;
 
-/** Labels for the workflow controls, in the active country's language. */
+/** Labels for the workflow controls, in the screen's language. */
 export function useWorkflowCopy(): WorkflowCopy {
-  const { country } = useBookiLocaleOptional();
-  return country === "NO" ? NO : EN;
+  const { language } = useBookiLocaleOptional();
+  return language === "nb" ? NO : EN;
 }

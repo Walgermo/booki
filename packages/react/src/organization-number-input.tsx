@@ -1,3 +1,4 @@
+import { fieldWord } from "@booki-aui/primitives/field-words";
 import { isValidOrganizationNumber, type OrganizationNumberKind } from "@booki-aui/core/organization-number";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@ui-sdk/react/field";
 import { createParts, type Parts } from "@ui-sdk/react/primitive";
@@ -39,12 +40,13 @@ function OrganizationNumberInput({
   ...props
 }: OrganizationNumberInputProps) {
   const { field, rest } = splitFieldAria(props);
-  const { profile } = useBookiLocaleOptional();
+  const { language, profile } = useBookiLocaleOptional();
   const kind = profile.organizationNumber.kind;
 
   return (
     <OrganizationNumberRoot
       kind={kind}
+      language={language}
       {...(value !== undefined ? { value } : { defaultValue })}
       label={profile.organizationNumber.label}
       description={profile.organizationNumber.description}
@@ -71,7 +73,7 @@ function OrganizationNumberInput({
             />
             {invalid ? (
               <FieldError>
-                {profile.organizationNumber.invalid ?? (kind === "ein" ? "Invalid EIN" : "Ugyldig organisasjonsnummer")}
+                {profile.organizationNumber.invalid ?? fieldWord(kind === "ein" ? "ein" : "orgnr", language)}
               </FieldError>
             ) : null}
           </Field>

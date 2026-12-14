@@ -10,6 +10,7 @@ export default defineConfig({
     "src/lock.ts",
     "src/picker.ts",
     "src/access.ts",
+    "src/field-words.ts",
     "src/chart-math.ts",
     "src/agent-cursor.ts",
     "src/account-picker.ts",

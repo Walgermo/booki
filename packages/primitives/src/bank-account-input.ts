@@ -5,8 +5,10 @@ import {
   isValidRoutingNumber,
   isValidUsAccountNumber,
 } from "@booki-aui/core/routing-number";
+import type { MessageLanguage } from "@booki-aui/core/msg";
 import { createChange, definePrimitive, dispatch, type PrimitiveContext } from "@ui-sdk/core";
 import { bindInputValidity, asEvent, textOf } from "./fields.js";
+import { fieldWord } from "./field-words.js";
 import { inputLockAttrs, isLocked, lockOptions, lockState } from "./lock.js";
 
 export type BankAccountValue =
@@ -27,6 +29,8 @@ export type BankAccountValue =
 export type BankKind = "kontonummer" | "routing-account";
 
 export type BankAccountOptions = {
+  /** The language of the field's own words, such as why a number is refused. */
+  language?: MessageLanguage;
   kind?: BankKind;
   kontonummer?: string;
   routingNumber?: string;
@@ -39,6 +43,7 @@ export type BankAccountOptions = {
 };
 
 export type BankAccountState = {
+  language: MessageLanguage | undefined;
   kind: BankKind;
   digits: string;
   routingNumber: string;
@@ -66,6 +71,7 @@ export function deriveState(options: BankAccountOptions): BankAccountState {
       isValid: isValidRoutingNumber(routingNumber) && isValidUsAccountNumber(accountNumber),
       label: options.label ?? "Bank account",
       description: options.description ?? "ABA routing + account number",
+      language: options.language,
       ...lockState(options),
     };
   }
@@ -78,6 +84,7 @@ export function deriveState(options: BankAccountOptions): BankAccountState {
     isValid: digits.length === 0 || isValidKontonummer(digits),
     label: options.label ?? "Kontonummer",
     description: options.description ?? "11 digits, mod11",
+    language: options.language,
     ...lockState(options),
   };
 }
@@ -178,6 +185,7 @@ export interface BankAccountApi extends ReturnType<typeof bankAccountApi> {}
 export const bankAccount = definePrimitive({
   name: "bank-account",
   options: {
+    language: "string",
     kind: "string",
     kontonummer: "string",
     routingNumber: "string",
@@ -190,7 +198,7 @@ export const bankAccount = definePrimitive({
   controlled: ["kind", "digits", "routingNumber", "accountNumber", "formatted", "isValid"],
   state: (options: BankAccountOptions): BankAccountState => deriveState(options),
   sync: (options: BankAccountOptions): Partial<BankAccountState> => {
-    const partial: Partial<BankAccountState> = { ...lockState(options) };
+    const partial: Partial<BankAccountState> = { language: options.language, ...lockState(options) };
     if (options.kind !== undefined) partial.kind = options.kind;
     if (options.label !== undefined) partial.label = options.label;
     if (options.description !== undefined) {
@@ -255,7 +263,7 @@ export const bankAccount = definePrimitive({
         ...inputLockAttrs(state),
       }),
       bind: bindInputValidity<BankAccountState>((s) =>
-        s.digits && !isValidKontonummer(s.digits) ? "Ugyldig kontonummer (mod11)" : "",
+        s.digits && !isValidKontonummer(s.digits) ? fieldWord("kontonummer", s.language) : "",
       ),
       on: {
         input: (event, { api, store }) => {
@@ -274,11 +282,11 @@ export const bankAccount = definePrimitive({
         "aria-invalid":
           state.routingNumber.length > 0 && !isValidRoutingNumber(state.routingNumber) ? "true" : undefined,
         "data-agent-secret": "",
-        "aria-label": "Routing number",
+        "aria-label": fieldWord("routingLabel", state.language),
         ...inputLockAttrs(state),
       }),
       bind: bindInputValidity<BankAccountState>((s) =>
-        s.routingNumber && !isValidRoutingNumber(s.routingNumber) ? "Invalid routing number" : "",
+        s.routingNumber && !isValidRoutingNumber(s.routingNumber) ? fieldWord("routing", s.language) : "",
       ),
       on: {
         input: (event, { api, store }) => {
@@ -297,11 +305,11 @@ export const bankAccount = definePrimitive({
         "aria-invalid":
           state.accountNumber.length > 0 && !isValidUsAccountNumber(state.accountNumber) ? "true" : undefined,
         "data-agent-secret": "",
-        "aria-label": "Account number",
+        "aria-label": fieldWord("accountLabel", state.language),
         ...inputLockAttrs(state),
       }),
       bind: bindInputValidity<BankAccountState>((s) =>
-        s.accountNumber && !isValidUsAccountNumber(s.accountNumber) ? "Invalid account number" : "",
+        s.accountNumber && !isValidUsAccountNumber(s.accountNumber) ? fieldWord("account", s.language) : "",
       ),
       on: {
         input: (event, { api, store }) => {

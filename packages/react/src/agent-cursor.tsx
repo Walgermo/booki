@@ -47,7 +47,7 @@ export function AgentCursor({ cursor, label = "Agent", narrate = true }: AgentCu
   const say =
     typeof narrate === "function"
       ? narrate
-      : profile.locale.toLowerCase().startsWith("nb")
+      : (profile.language ?? profile.locale).toLowerCase().startsWith("nb")
         ? narrateNorwegian
         : (now: AgentCursorState) => now.action;
 

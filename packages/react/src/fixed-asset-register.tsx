@@ -12,7 +12,7 @@ import { formatMoney, money } from "@booki-aui/core/money";
 import { formatPeriod } from "@booki-aui/core/period";
 import { createParts, type Parts } from "@ui-sdk/react/primitive";
 import { useAccessFor } from "./access.js";
-import { useBookiLocaleOptional } from "./locale.js";
+import { useBookiLocaleOptional, wordLocale } from "./locale.js";
 import { useSay } from "./say.js";
 import { type AssetRow, fixedAssetRegister } from "@booki-aui/primitives/fixed-asset-register";
 
@@ -184,14 +184,14 @@ function FixedAssetRegister({
   className,
   "aria-label": ariaLabel,
 }: FixedAssetRegisterProps) {
-  const { country, profile } = useBookiLocaleOptional();
+  const { language, profile } = useBookiLocaleOptional();
   const say = useSay();
   const access = useAccessFor({
     confirmRun: "asset.run-depreciation",
     dispose: "asset.dispose",
     disposeTyped: "asset.dispose",
   });
-  const copy = country === "NO" ? COPY.NO : COPY.EN;
+  const copy = language === "nb" ? COPY.NO : COPY.EN;
   const unit = (currency || profile.currency) as typeof profile.currency;
   const fmt = (minor: number) => formatMoney(money(minor, unit), { locale: profile.locale });
   return (
@@ -216,7 +216,7 @@ function FixedAssetRegister({
       aria-label={ariaLabel ?? copy.title}
     >
       {(state: RootState) => {
-        const label = formatPeriod(state.period, profile.locale);
+        const label = formatPeriod(state.period, wordLocale(profile));
         const months = (() => {
           try {
             return periodMonths(state.period);
@@ -448,7 +448,7 @@ function FixedAssetRegister({
             {state.proposal ? (
               <section data-slot="fixed-asset-register-run" aria-label={copy.proposedRun}>
                 <h3 data-slot="fixed-asset-register-heading">
-                  {copy.proposedRun} · {formatPeriod(state.proposal.period, profile.locale)}
+                  {copy.proposedRun} · {formatPeriod(state.proposal.period, wordLocale(profile))}
                 </h3>
                 <div data-slot="fixed-asset-register-scroll">
                   <table data-slot="fixed-asset-register-table">

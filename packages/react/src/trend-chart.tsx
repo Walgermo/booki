@@ -17,7 +17,7 @@ import {
   type ChartRange,
   type PeriodValue,
 } from "./chart-math.js";
-import { useBookiLocaleOptional } from "./locale.js";
+import { useBookiLocaleOptional, wordLocale } from "./locale.js";
 import { useSay } from "./say.js";
 import {
   type Details,
@@ -128,13 +128,14 @@ function TrendChart({
   className,
   "aria-label": ariaLabel,
 }: TrendChartProps) {
-  const { country, profile } = useBookiLocaleOptional();
+  const { language, profile } = useBookiLocaleOptional();
   const say = useSay();
-  const copy = COPY[country === "NO" ? "NO" : "EN"];
+  const copy = COPY[language === "nb" ? "NO" : "EN"];
   const code = currency ?? profile.currency;
   const locale = profile.locale;
+  const words = wordLocale(profile);
   const fmt = (minor: number) => formatMoney(money(minor, code), { locale });
-  const axis = (minor: number) => compactMoney(minor, code, locale, minorDigitsFor(code));
+  const axis = (minor: number) => compactMoney(minor, code, words, minorDigitsFor(code));
   const name = title ?? ariaLabel ?? copy.trend;
   const id = useId();
   const frame = useRef<HTMLDivElement>(null);
@@ -201,7 +202,7 @@ function TrendChart({
             const value = valueAt(s, period);
             return `${item.name} ${value === null ? "–" : fmt(value)}`;
           });
-          return `${periodName(period, locale)}: ${parts.join(", ")}`;
+          return `${periodName(period, words)}: ${parts.join(", ")}`;
         };
         const describe = visibleSeries
           .map((item) => {
@@ -210,13 +211,13 @@ function TrendChart({
               item.changeMinor === null || !item.previous
                 ? ""
                 : item.changeMinor === 0
-                  ? `, ${copy.flat} ${copy.from} ${periodName(item.previous.period, locale)}`
-                  : `, ${item.changeMinor > 0 ? copy.up : copy.down} ${fmt(Math.abs(item.changeMinor))}${item.changePct === null ? "" : ` (${formatPercent(Math.abs(item.changePct), locale)})`} ${copy.from} ${periodName(item.previous.period, locale)}`;
+                  ? `, ${copy.flat} ${copy.from} ${periodName(item.previous.period, words)}`
+                  : `, ${item.changeMinor > 0 ? copy.up : copy.down} ${fmt(Math.abs(item.changeMinor))}${item.changePct === null ? "" : ` (${formatPercent(Math.abs(item.changePct), locale)})`} ${copy.from} ${periodName(item.previous.period, words)}`;
             const extremes =
               item.max && item.min
-                ? `. ${copy.highest} ${fmt(item.max.valueMinor)} ${copy.in} ${periodName(item.max.period, locale)}, ${copy.lowest} ${fmt(item.min.valueMinor)} ${copy.in} ${periodName(item.min.period, locale)}`
+                ? `. ${copy.highest} ${fmt(item.max.valueMinor)} ${copy.in} ${periodName(item.max.period, words)}, ${copy.lowest} ${fmt(item.min.valueMinor)} ${copy.in} ${periodName(item.min.period, words)}`
                 : "";
-            return `${item.name}: ${copy.latest} ${fmt(item.latest.valueMinor)} ${copy.in} ${periodName(item.latest.period, locale)}${move}${extremes}.`;
+            return `${item.name}: ${copy.latest} ${fmt(item.latest.valueMinor)} ${copy.in} ${periodName(item.latest.period, words)}${move}${extremes}.`;
           })
           .join(" ");
         const onKeys = (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -292,7 +293,7 @@ function TrendChart({
                     {periods.map((period, index) =>
                       (lastIndex - index) % every === 0 ? (
                         <text key={period} x={xAt(index)} y={HEIGHT - 8} textAnchor="middle">
-                          {periodName(period, locale, !(index === 0 || period.endsWith("-01")))}
+                          {periodName(period, words, !(index === 0 || period.endsWith("-01")))}
                         </text>
                       ) : null,
                     )}
@@ -372,7 +373,7 @@ function TrendChart({
 
                 {active !== null && periods[active] ? (
                   <div data-slot="trend-chart-tooltip" aria-hidden="true" style={{ left: tipLeft, top: PAD.top }}>
-                    <strong>{periodName(periods[active]!, locale)}</strong>
+                    <strong>{periodName(periods[active]!, words)}</strong>
                     {visibleSeries.map((item, s) => {
                       const value = valueAt(s, periods[active]!);
                       return (
@@ -406,7 +407,7 @@ function TrendChart({
                     <tbody>
                       {periods.map((period) => (
                         <tr key={period} data-drilled={state.drill === period ? "" : undefined}>
-                          <th scope="row">{periodName(period, locale)}</th>
+                          <th scope="row">{periodName(period, words)}</th>
                           {visibleSeries.map((item, s) => {
                             const value = valueAt(s, period);
                             return (
