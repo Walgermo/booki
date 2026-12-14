@@ -106,6 +106,35 @@ describe("the React controls' layers", () => {
     expect(entries.has("@booki-aui/primitives"), "base uses the whole of @booki-aui/primitives").toBe(false);
   });
 
+  it("keeps the message catalogue and every domain's sentences out of the base", () => {
+    // Static imports only: say.ts and booki-agent.ts fetch the catalogue when a Norwegian screen needs it.
+    const coreReach = (files: string[]) => {
+      const seen = new Set(files);
+      const queue = [...files];
+      while (queue.length) {
+        for (const next of importsOf(CORE, queue.pop()!).local) {
+          if (seen.has(next)) continue;
+          seen.add(next);
+          queue.push(next);
+        }
+      }
+      return seen;
+    };
+    const slices = (reached: Set<string>) => [...reached].filter((module) => module.startsWith("msg-"));
+    const shared = coreReach(["base"]);
+    // "field." is every field's sentences, a name or a code as much as an account number.
+    const owned = slices(coreReach([...DOMAINS])).filter((slice) => !shared.has(slice) && slice !== "msg-field");
+    expect(owned).toContain("msg-voucher");
+    const entries = [...reach("base").packages];
+    for (const catalogue of ["messages", "msg"]) {
+      expect(entries, "base loads the whole catalogue").not.toContain(`@booki-aui/core/${catalogue}`);
+    }
+    for (const slice of owned) {
+      const entry = `@booki-aui/core/msg/${slice.slice("msg-".length)}`;
+      expect(entries, `base loads ${entry}, which is a domain's`).not.toContain(entry);
+    }
+  });
+
   it("lets the base controls read only the base of a locale profile", () => {
     // A booking app gives the base alone (`BookiBaseLocale`): its controls must not lean on accounting's part.
     const types = readFileSync(path.join(CORE, "locale/types.ts"), "utf8");
