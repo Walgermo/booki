@@ -157,7 +157,7 @@ import { BookiAccessProvider, createBookiAgent } from "@booki-aui/react"
 
 createBookiAgent({ policy: bookingPolicy, allow: () => true })
 
-<BookiAccessProvider actor={person} roles={bookingPolicy.roles} dutyRules={bookingPolicy.dutyRules}>
+<BookiAccessProvider actor={person} policy={bookingPolicy}>
   {children}
 </BookiAccessProvider>
 ```
@@ -183,8 +183,13 @@ For a question before an irreversible step, `ConfirmDialog` is already a person'
 to answer. Give it the policy's sentence:
 `personOnly={personOnlyFor(bookingPolicy, "booking.refund")}`.
 
-Without `roles`, the access provider uses Booki's standard roles, which are
-accounting's, auditing's and sales'. Pass your policy's.
+The provider takes the roles and duty rules from the policy. Pass `roles` or
+`dutyRules` beside it to replace one of them. With neither a policy nor `roles`, it
+uses Booki's standard roles, which are accounting's, auditing's and sales', and
+warns in the console during development if the app has a policy of its own.
+
+`useBookiAccess().why("booking.refund")` says why the person at the screen may not,
+in the screen's language. A duty rule's reason is your own sentence, as you wrote it.
 
 ## Check it again on the server
 

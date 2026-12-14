@@ -552,8 +552,8 @@ In a booking system, a clinic, a warehouse or any other app, use the base and le
 1. List what people do in the app, and ask which of it only a person may do. Do not guess that.
 2. Declare it with `definePolicy` and join it with `basePolicy` through `combinePolicies`
    (`@booki-aui/core`). A person-only permission gets `personOnly: true` and a `confirm` sentence.
-3. Give that one policy to `createBookiAgent({ policy })`, to `BookiAccessProvider`
-   (`roles={policy.roles}`, `dutyRules={policy.dutyRules}`) and to the server's
+3. Give that one policy to `createBookiAgent({ policy })`, to
+   `<BookiAccessProvider policy={policy}>` and to the server's
    `guard({ actor, policy }, permission, rule)`. Without it, all three use Booki's standard roles and rules.
 4. Mark each of those buttons with `data-agent-confirm={personOnlyFor(policy, "booking.confirm")}`.
 

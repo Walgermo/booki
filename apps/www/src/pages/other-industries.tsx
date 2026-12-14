@@ -50,7 +50,7 @@ import { bookingPolicy } from "./booking-policy"
 
 createBookiAgent({ policy: bookingPolicy })
 
-<BookiAccessProvider actor={person} roles={bookingPolicy.roles} dutyRules={bookingPolicy.dutyRules}>
+<BookiAccessProvider actor={person} policy={bookingPolicy}>
   {children}
 </BookiAccessProvider>`;
 
