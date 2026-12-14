@@ -11,6 +11,8 @@ export const PERMISSIONS_EN = {
   "permissions.wrong-entity": '"{id}" does not work in entity "{entity}".',
   "permissions.none-defined": "none defined",
   "permissions.denied": '"{id}" may not do "{permission}". It takes one of these roles: {roles}.',
+  "permissions.policy-unknown":
+    'The "{domain}" policy uses "{permission}", which it does not declare and no policy it uses declares. Declared: {known}.',
 } as const;
 
 export const permissionsMessages = /* @__PURE__ */ createMessages(PERMISSIONS_EN);

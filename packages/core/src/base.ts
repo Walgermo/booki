@@ -18,3 +18,4 @@ export * from "./document-signoff.js";
 export * from "./document-blocks.js";
 export * from "./messages.js";
 export * from "./table.js";
+export * from "./policy.js";

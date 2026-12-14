@@ -30,3 +30,4 @@ export * from "./aging.js";
 export * from "./vat-return.js";
 export * from "./fixed-assets.js";
 export * from "./chart-of-accounts.js";
+export * from "./accounting-policy.js";
