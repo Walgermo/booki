@@ -1,5 +1,6 @@
 import type { VoucherLine } from "@booki-aui/core/voucher";
-import { AmountField, TaxCodeSelect, VoucherComposer } from "@booki-aui/react";
+import { AmountField } from "@booki-aui/react";
+import { TaxCodeSelect, VoucherComposer } from "@booki-aui/react/accounting";
 import { Button } from "@ui-sdk/react/button";
 import { useState } from "react";
 

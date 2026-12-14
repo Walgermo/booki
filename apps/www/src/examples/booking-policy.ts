@@ -1,4 +1,4 @@
-import { basePolicy, combinePolicies, definePolicy } from "@booki-aui/core/base";
+import { basePolicy, combinePolicies, definePolicy } from "@booki-aui/core";
 
 const booking = definePolicy({
   domain: "booking",

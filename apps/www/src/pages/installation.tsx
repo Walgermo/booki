@@ -49,7 +49,7 @@ const AMOUNT = `import { AmountField } from "@booki-aui/react"
   <button type="submit">Save</button>
 </form>`;
 
-const VOUCHER = `import { VoucherComposer, type VoucherLine } from "@booki-aui/react"
+const VOUCHER = `import { VoucherComposer, type VoucherLine } from "@booki-aui/react/accounting"
 
 const [lines, setLines] = useState<VoucherLine[]>(voucher.lines)
 

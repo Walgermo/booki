@@ -45,7 +45,7 @@ function reach(pkg: string, file: string) {
 }
 
 describe.each(FRAMEWORKS)("@booki-aui/%s's layers", (pkg) => {
-  it("puts every module in one layer, and the root is the four", () => {
+  it("puts every module in one layer, and the root is the base", () => {
     const owner = new Map<string, string>();
     for (const layer of LAYERS) {
       for (const module of importsOf(pkg, layer).local) {
@@ -58,7 +58,13 @@ describe.each(FRAMEWORKS)("@booki-aui/%s's layers", (pkg) => {
       .map((file) => file.replace(/\.ts$/, ""))
       .filter((file) => file !== "index" && !(LAYERS as readonly string[]).includes(file));
     expect([...owner.keys()].sort()).toEqual(modules.sort());
-    expect(importsOf(pkg, "index").local).toEqual([...LAYERS]);
+    // Only the line that re-exports the base: no name of its own, and no domain's.
+    expect(importsOf(pkg, "index").local).toEqual(["base"]);
+    expect(
+      read(pkg, "index")
+        .split("\n")
+        .filter((line) => /^(import|export)\b/.test(line)),
+    ).toEqual(['export * from "./base.js";']);
   });
 
   it("gives each control the layer its definition has in @booki-aui/primitives", () => {
@@ -98,9 +104,10 @@ describe.each(FRAMEWORKS)("@booki-aui/%s's layers", (pkg) => {
   });
 });
 
-describe("importing @booki-aui/web/base", () => {
+describe("importing @booki-aui/web", () => {
   it("registers the base's tags and no domain's", async () => {
-    await import("./base.js");
+    const root = await import("./index.js");
+    expect(Object.keys(root).sort()).toEqual(Object.keys(await import("./base.js")).sort());
     expect(customElements.get("booki-data-table")).toBeDefined();
     expect(customElements.get("booki-agent-cursor")).toBeDefined();
     for (const tag of ["booki-voucher-composer", "booki-audit-findings", "booki-deal-pipeline"])

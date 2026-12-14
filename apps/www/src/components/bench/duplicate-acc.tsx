@@ -1,6 +1,6 @@
 import { isValidKid } from "@booki-aui/core/kid";
 import { duplicatesOf, type BookedSupplierInvoice, type SupplierInvoice } from "@booki-aui/core/supplier-invoice";
-import { SupplierInvoiceInbox } from "@booki-aui/react";
+import { SupplierInvoiceInbox } from "@booki-aui/react/accounting";
 import { Button } from "@ui-sdk/react/button";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useEndState } from "./end-state";

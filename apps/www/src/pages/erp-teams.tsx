@@ -318,7 +318,8 @@ const SECURITY = (t: T): { label: string; text: string }[] => [
   },
 ];
 
-const SERVER_EXAMPLE = `import { guardPostVoucher, toHttp } from "@booki-aui/core/server"
+const SERVER_EXAMPLE = `import { toHttp } from "@booki-aui/core/server"
+import { guardPostVoucher } from "@booki-aui/core/accounting/server"
 
 // POST /api/vouchers. Who is calling comes from your sign-in, never from the body.
 export async function POST(request: Request) {
@@ -429,10 +430,10 @@ const SHORTFALLS = (t: T): string[] => [
 const SAMPLE = `import {
   BookiAccessProvider,
   BookiLocaleProvider,
-  SupplierInvoiceInbox,
   attachAudit,
   createBookiAgent,
 } from "@booki-aui/react"
+import { SupplierInvoiceInbox } from "@booki-aui/react/accounting"
 import "@booki-aui/styles"
 
 const agent = createBookiAgent({ agentId: "assistant" })

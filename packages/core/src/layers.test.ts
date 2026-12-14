@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import * as accounting from "./accounting.js";
 import * as auditing from "./auditing.js";
 import * as base from "./base.js";
-import * as everything from "./index.js";
+import * as root from "./index.js";
 import * as messages from "./messages.js";
 import * as sales from "./sales.js";
 import * as accountingServer from "./accounting-server.js";
@@ -88,16 +88,21 @@ describe("core's layers", () => {
     }
   });
 
-  it("gives the root exactly what the layers give together, the standard policy and the messages", () => {
-    const together = new Set([
-      "standardPolicy",
-      ...Object.keys(messages),
-      ...Object.keys(base),
-      ...Object.keys(accounting),
-      ...Object.keys(auditing),
-      ...Object.keys(sales),
-    ]);
-    expect(new Set(Object.keys(everything))).toEqual(together);
+  it("gives the root exactly the base", () => {
+    expect(Object.keys(root).sort()).toEqual(Object.keys(base).sort());
+    // The types too: the root may re-export nothing but the base.
+    const source = readFileSync(path.join(SRC, "index.ts"), "utf8");
+    expect([...source.matchAll(/^export [^\n]*/gm)].map(String)).toEqual(['export * from "./base.js";']);
+  });
+
+  it("names each export in one layer", () => {
+    const seen = new Map<string, string>();
+    for (const [layer, entry] of Object.entries({ base, accounting, auditing, sales, messages })) {
+      for (const name of Object.keys(entry)) {
+        expect(seen.get(name), `${name} is in ${seen.get(name)} and ${layer}`).toBeUndefined();
+        seen.set(name, layer);
+      }
+    }
   });
 
   it("keeps the base server guard free of every domain", () => {
@@ -120,13 +125,18 @@ describe("core's layers", () => {
     }
   });
 
-  it("gives @booki-aui/core/server exactly what the server layers give together", () => {
-    const together = new Set([
-      ...Object.keys(baseServer),
-      ...Object.keys(accountingServer),
-      ...Object.keys(auditingServer),
-      ...Object.keys(salesServer),
-    ]);
-    expect(new Set(Object.keys(server))).toEqual(together);
+  it("gives @booki-aui/core/server exactly the base's guard", () => {
+    expect(Object.keys(server).sort()).toEqual(Object.keys(baseServer).sort());
+    expect(importsOf("server")).toEqual(["server-base"]);
+  });
+
+  it("names each server guard in one layer", () => {
+    const seen = new Map<string, string>();
+    for (const [layer, entry] of Object.entries({ baseServer, accountingServer, auditingServer, salesServer })) {
+      for (const name of Object.keys(entry)) {
+        expect(seen.get(name), `${name} is in ${seen.get(name)} and ${layer}`).toBeUndefined();
+        seen.set(name, layer);
+      }
+    }
   });
 });

@@ -18,9 +18,9 @@ pnpm add --save-exact "@booki-aui/vue@$booki_version" "@booki-aui/styles@$booki_
 Each control is a namespace of parts, like `AmountField.Root` and
 `AmountField.Input`. Create the agent bridge once with `createBookiAgent`.
 
-Import `@booki-aui/vue/base` for the controls every industry can use and the
-agent bridge, and `/accounting`, `/auditing` or `/sales` for a domain's. The
-root has all of them, and each control has an entry of its own. See
-[Booki outside accounting](https://github.com/Walgermo/booki/blob/main/docs/other-industries.md).
+`@booki-aui/vue` has the controls every industry can use and the agent
+bridge. `@booki-aui/vue/accounting`, `/auditing` and `/sales` have a
+domain's, and each control has an entry of its own. See
+[Booki in your industry](https://github.com/Walgermo/booki/blob/main/docs/other-industries.md).
 
 Peer dependencies: `@ui-sdk/core` and `@ui-sdk/vue` 0.1.0-beta.23.

@@ -1,15 +1,7 @@
 "use client";
 
-import {
-  AgentCursor,
-  AuditTrail,
-  BankReconciliation,
-  BookiAccessProvider,
-  BookiLocaleProvider,
-  PaymentBatch,
-  SupplierInvoiceInbox,
-  VoucherComposer,
-} from "@booki-aui/react";
+import { AgentCursor, AuditTrail, BookiAccessProvider, BookiLocaleProvider } from "@booki-aui/react";
+import { BankReconciliation, PaymentBatch, SupplierInvoiceInbox, VoucherComposer } from "@booki-aui/react/accounting";
 import { Button } from "@ui-sdk/react/button";
 import { useCallback, useEffect, useState } from "react";
 import { cursor, listenToDecisions, pageAgent } from "@/lib/agent";

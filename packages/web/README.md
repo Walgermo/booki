@@ -4,7 +4,7 @@ Experimental. This package is less tested than `@booki-aui/react`, and its API m
 change between releases. See the
 [Support section](https://github.com/Walgermo/booki#support) of the README.
 
-Agent-first accounting controls as custom elements: the same rules, state and
+Agent-first controls as custom elements: the same rules, state and
 agent actions as `@booki-aui/react`, for any framework or none. Use it in Angular,
 in pages rendered on the server, or in plain HTML.
 
@@ -84,9 +84,10 @@ Every control is `booki-<control>` with one tag per part, such as
 `<input>`, `<select>` or `<button>` you write inside them. `entries.json` lists
 the controls; each has its own entry, so a page loads only what it uses.
 
-`import "@booki-aui/web/base"` registers the controls every industry can use, with
-the agent bridge and cursor, and no accounting tag. `/accounting`, `/auditing` and
-`/sales` register a domain's, and the root registers all of them. See
-[Booki outside accounting](https://github.com/Walgermo/booki/blob/main/docs/other-industries.md).
+`import "@booki-aui/web"` registers the controls every industry can use, with the
+agent bridge and cursor. `@booki-aui/web/accounting`, `/auditing` and `/sales`
+register a domain's tags. A tag whose entry is not imported stays an unknown
+element, with no error. See
+[Booki in your industry](https://github.com/Walgermo/booki/blob/main/docs/other-industries.md).
 
 Peer dependencies: `@ui-sdk/core` and `@ui-sdk/web` 0.1.0-beta.23.

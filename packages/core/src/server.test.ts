@@ -4,19 +4,9 @@ import type { CloseTask } from "./close.js";
 import { approveBatch, batchFingerprint, type PaymentBatch } from "./payment-batch.js";
 import { draftCreditNote, finalizeInvoice } from "./invoice.js";
 import { BookiError } from "./msg.js";
-import {
-  actorRecord,
-  advise,
-  guard,
-  guardClosePeriod,
-  guardDecideApproval,
-  guardFinalizeInvoice,
-  guardPostVoucher,
-  guardReleasePayments,
-  guardSignDocument,
-  toHttp,
-  type ServerActor,
-} from "./server.js";
+import { actorRecord, advise, guard, guardDecideApproval, toHttp, type ServerActor } from "./server.js";
+import { guardClosePeriod, guardFinalizeInvoice, guardPostVoucher, guardReleasePayments } from "./accounting-server.js";
+import { guardSignDocument } from "./auditing-server.js";
 import { createVoucherLine } from "./voucher.js";
 
 const nina: ServerActor = { id: "nina", kind: "person", roles: ["accountant"] };

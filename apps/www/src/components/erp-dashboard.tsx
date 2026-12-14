@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { AgingChart, BarChart, CashflowWaterfall, KpiStat, TrendChart } from "@booki-aui/react";
+import { BarChart, KpiStat, TrendChart } from "@booki-aui/react";
+import { AgingChart, CashflowWaterfall } from "@booki-aui/react/accounting";
 
 import { RECEIVABLES } from "@/lib/demo-data";
 

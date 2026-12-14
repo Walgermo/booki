@@ -1,15 +1,14 @@
 import { isValidKid } from "@booki-aui/core/kid";
 import type { AccountOption, VoucherLine } from "@booki-aui/core/voucher";
+import { AmountField, useBookiLocale } from "@booki-aui/react";
 import {
   AccountPicker,
-  AmountField,
   FinancialDateField,
   InvoiceNumberInput,
   PaymentReferenceInput,
   TaxCodeSelect,
   VoucherLines,
-  useBookiLocale,
-} from "@booki-aui/react";
+} from "@booki-aui/react/accounting";
 import { Button } from "@ui-sdk/react/button";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useEndState } from "./end-state";

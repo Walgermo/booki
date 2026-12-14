@@ -1,16 +1,8 @@
 import { StrictMode, useEffect, useState, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { flushSync } from "react-dom";
-import {
-  BankReconciliation,
-  BookiLocaleProvider,
-  DataTable,
-  LedgerTable,
-  TrendChart,
-  VoucherComposer,
-  createBookiAgent,
-  type DataTableColumn,
-} from "@booki-aui/react";
+import { BookiLocaleProvider, DataTable, TrendChart, createBookiAgent, type DataTableColumn } from "@booki-aui/react";
+import { BankReconciliation, LedgerTable, VoucherComposer } from "@booki-aui/react/accounting";
 
 /** Deterministic data, so every run renders the same rows. */
 function rng(seed: number) {

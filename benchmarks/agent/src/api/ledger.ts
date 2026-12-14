@@ -5,7 +5,7 @@
 //
 // Amounts are integer minor units (øre). Dates are ISO yyyy-mm-dd strings.
 
-import { isValidKid } from "@booki-aui/core";
+import { isValidKid } from "@booki-aui/core/accounting";
 import { ageItems, type OpenItem } from "@booki-aui/core/aging";
 import { invoiceTotals } from "@booki-aui/core/invoice";
 

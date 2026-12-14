@@ -1,15 +1,13 @@
+import { ApprovalChain, type ApprovalLevel, type ApprovalRequest } from "@booki-aui/react";
 import {
-  ApprovalChain,
   CloseChecklist,
   InvoiceEditor,
   PaymentBatch,
   PeriodLock,
-  type ApprovalLevel,
-  type ApprovalRequest,
   type CloseTask,
   type Invoice,
   type PaymentBatchData,
-} from "@booki-aui/react";
+} from "@booki-aui/react/accounting";
 import { useState, type ReactNode } from "react";
 
 import { useLang } from "@/lib/lang";

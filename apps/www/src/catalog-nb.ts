@@ -22,6 +22,11 @@ const NB: Record<string, { title?: string; description: string }> = {
     title: "Din bransje",
     description: "Bruk basen uten regnskap, og bestem hva agenten kan gjøre og hva som er forbeholdt mennesker.",
   },
+  "migrate-0-6": {
+    title: "Flytt til 0.6",
+    description:
+      "Hovedinngangen i hver pakke er nå basen. Se hvilke importer som flyttes, og hvordan du flytter en app.",
+  },
   examples: {
     title: "Eksempler",
     description:

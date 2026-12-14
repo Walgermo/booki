@@ -11,7 +11,7 @@ import { amountField } from "@booki-aui/primitives/amount-field"
 const { Root, Input } = createParts(amountField, { root: "div", input: "input" })
 ```
 
-`@booki-aui/primitives/base` holds the controls every industry can use; `/accounting`, `/auditing` and `/sales` hold each domain's. The root exports all of them. `registerPolicy` and `personOnlyFor` from `@booki-aui/primitives/person-only` take the `confirm` sentences of a policy made with `definePolicy`: [Booki outside accounting](https://github.com/Walgermo/booki/blob/main/docs/other-industries.md).
+`@booki-aui/primitives` holds the controls every industry can use, the same as `/base`; `/accounting`, `/auditing` and `/sales` hold each domain's. `registerPolicy` and `personOnlyFor` from `@booki-aui/primitives/person-only` take the `confirm` sentences of a policy made with `definePolicy`: [Booki in your industry](https://github.com/Walgermo/booki/blob/main/docs/other-industries.md).
 
 - Amounts are integer minor units, in and out.
 - A decision that needs a person (approve, sign off, release) is marked with `personOnly`, and the agent bridge refuses it whatever the app's `allow` says.

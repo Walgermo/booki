@@ -4,7 +4,13 @@ import { localize } from "@booki-aui/core/messages";
 import { GENERIC_VAT_SCHEMA_EXAMPLE } from "@booki-aui/core/vat-return";
 import { mount } from "@ui-sdk/core/testing";
 import { describe, expect, it } from "vitest";
-import * as library from "./index.js";
+import * as accounting from "./accounting.js";
+import * as auditing from "./auditing.js";
+import * as base from "./base.js";
+import * as sales from "./sales.js";
+
+/** Every layer: the root is only the base. */
+const library = { ...base, ...accounting, ...auditing, ...sales };
 
 /**
  * The agent ergonomics of every control, as `spec/agent-contract.md`

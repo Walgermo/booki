@@ -1,4 +1,4 @@
-# Booki outside accounting
+# Booki in your industry
 
 Booking, healthcare, logistics, property: the controls for tables, money,
 documents, approvals, charts and the agent's own pieces are the same in every
@@ -12,17 +12,16 @@ Keep the two in sync.
 
 | Layer | Rules | Server guards | Controls |
 | --- | --- | --- | --- |
-| Base: every industry | `@booki-aui/core/base` | `@booki-aui/core/base/server` | `@booki-aui/react/base` |
+| Base: every industry | `@booki-aui/core` | `@booki-aui/core/server` | `@booki-aui/react` |
 | Accounting | `@booki-aui/core/accounting` | `@booki-aui/core/accounting/server` | `@booki-aui/react/accounting` |
 | Auditing | `@booki-aui/core/auditing` | `@booki-aui/core/auditing/server` | `@booki-aui/react/auditing` |
 | Sales | `@booki-aui/core/sales` | `@booki-aui/core/sales/server` | `@booki-aui/react/sales` |
 
-The base never imports a domain. `@booki-aui/primitives`, `vue`, `svelte`,
-`solid` and `web` have the same four entries (`/base`, `/accounting`,
-`/auditing`, `/sales`). The roots
-(`@booki-aui/core`, `@booki-aui/core/server`, `@booki-aui/react`) still export
-every layer, and each control keeps its own entry, so nothing in an existing app
-has to change.
+The base never imports a domain, and the root of a package is its base:
+`@booki-aui/react` and `@booki-aui/react/base` are the same.
+`@booki-aui/primitives`, `vue`, `svelte`, `solid` and `web` work the same way, and
+each control keeps its own entry. Before 0.6 the roots had every layer:
+[Moving to 0.6](migrate-0.6.md) lists what moved.
 
 What the base has: amounts and currencies, `DataTable`, approval chains and
 gates, document editing and sign-off, sheets, KPIs, trend and bar charts, buttons,
@@ -39,8 +38,8 @@ Good to know before you start:
 - The base of `@booki-aui/vue`, `svelte`, `solid` and `web` has the controls and
   the agent's bridge. Buttons, dialogs, fields and the locale provider are
   React's. `personOnlyFor` is in `@booki-aui/primitives/person-only`.
-- `@booki-aui/angular` has no layer entries yet. Import each control from its own
-  entry there.
+- `@booki-aui/angular` has no layer entries yet, and its root has every control.
+  Import each control from its own entry there.
 
 ## Declare what your app allows
 
@@ -49,7 +48,7 @@ which two things one person may not both do, and the roles to start from:
 
 ```ts
 // booking-policy.ts
-import { basePolicy, combinePolicies, definePolicy } from "@booki-aui/core/base"
+import { basePolicy, combinePolicies, definePolicy } from "@booki-aui/core"
 
 const booking = definePolicy({
   domain: "booking",
@@ -117,7 +116,7 @@ controls read only the base of a profile (`BookiBaseLocale`).
 
 ```tsx
 // booking-actions.tsx
-import { Button, personOnlyFor } from "@booki-aui/react/base"
+import { Button, personOnlyFor } from "@booki-aui/react"
 import { bookingPolicy } from "./booking-policy"
 
 export function BookingActions(props: { onHold: () => void; onConfirm: () => void }) {
@@ -142,7 +141,7 @@ Give the same policy to the agent's bridge and the access provider, once, at the
 root of the app:
 
 ```tsx
-import { BookiAccessProvider, createBookiAgent } from "@booki-aui/react/base"
+import { BookiAccessProvider, createBookiAgent } from "@booki-aui/react"
 
 createBookiAgent({ policy: bookingPolicy, allow: () => true })
 
@@ -163,7 +162,7 @@ The screen is not a security boundary. Run every write through the guard with th
 same policy:
 
 ```ts
-import { guard, toHttp, type ServerActor } from "@booki-aui/core/base/server"
+import { guard, toHttp, type ServerActor } from "@booki-aui/core/server"
 
 function confirmBooking(actor: ServerActor, booking: { id: string; confirmedBy?: string }) {
   return toHttp(
@@ -201,4 +200,4 @@ Without `policy`, the guard uses Booki's standard roles and duty rules, as befor
 A calendar, a seat map or a stock picker: give it a primitive with its own state
 and named actions, as in [own-controls.md](own-controls.md). `definePrimitive`,
 `createChange`, `createParts` and `useBookiField` are all in
-`@booki-aui/react/base`.
+`@booki-aui/react`.

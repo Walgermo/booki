@@ -7,14 +7,13 @@ import {
   AgentPresence,
   AgentProposal,
   AmountField,
-  BankReconciliation,
   BookiLocaleProvider,
   useAgentProposal,
   useBookiLocale,
-  VoucherComposer,
   type AgentPresenceController,
   type ProposedChange,
 } from "@booki-aui/react";
+import { BankReconciliation, VoucherComposer } from "@booki-aui/react/accounting";
 import { localize } from "@booki-aui/core/messages";
 import { formatMoney, money } from "@booki-aui/core/money";
 import { Button as GateButton } from "@ui-sdk/react/button";

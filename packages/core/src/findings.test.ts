@@ -14,7 +14,8 @@ import {
   type Finding,
 } from "./findings.js";
 import { localize } from "./messages.js";
-import { PERSON_ONLY, guardConfirmFinding, type ServerActor } from "./server.js";
+import { PERSON_ONLY, type ServerActor } from "./server.js";
+import { guardConfirmFinding } from "./auditing-server.js";
 import { STANDARD_ROLES, can } from "./permissions.js";
 
 const AT = "2026-03-02T09:00:00Z";

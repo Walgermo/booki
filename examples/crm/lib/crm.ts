@@ -10,12 +10,12 @@ import {
 import {
   actorLabel,
   guard,
-  guardCloseDeal,
   type GuardContext,
   type Refusal,
   type ServerActor,
   type Verdict,
 } from "@booki-aui/core/server";
+import { guardCloseDeal } from "@booki-aui/core/sales/server";
 import { HISTORY, PAST_STAYS, STAGES, seedActivities, seedDeals } from "./data";
 import { ROLES, personOf } from "./people";
 

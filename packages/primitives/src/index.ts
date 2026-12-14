@@ -1,16 +1,17 @@
 /**
- * @booki-aui/primitives: every Booki control's ui-sdk definition, with its option
+ * @booki-aui/primitives: the ui-sdk definition of Booki's controls, with its option
  * and state types and its pure helpers. No framework: render a definition
  * with the `createParts` of @ui-sdk/react, @ui-sdk/web, @ui-sdk/vue,
  * @ui-sdk/svelte or @ui-sdk/solid.
  *
  * Generic names that several controls share (`Options`, `Details`) are
- * exported here under the control's name, e.g. `PeriodLockOptions`. Helpers
+ * exported from the layers under the control's name, e.g. `PeriodLockOptions`. Helpers
  * that share a name (`derive`, `EMPTY`, ...) are only on each control's own
  * entry, e.g. `@booki-aui/primitives/period-lock`.
  *
- * The same controls by domain: `@booki-aui/primitives/base` for every
- * industry, and `/accounting`, `/auditing` and `/sales` on top of it.
+ * This entry is the same as `@booki-aui/primitives/base`: the controls every
+ * industry can use. Accounting, auditing and sales have their own,
+ * `@booki-aui/primitives/accounting`, `/auditing` and `/sales`.
  */
 
 // Brings ui-sdk's public renderer types into the build, so the emitted
@@ -19,6 +20,3 @@
 import type {} from "@ui-sdk/core/renderer";
 
 export * from "./base.js";
-export * from "./accounting.js";
-export * from "./auditing.js";
-export * from "./sales.js";

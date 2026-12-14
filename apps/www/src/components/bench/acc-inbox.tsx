@@ -1,5 +1,5 @@
 import { supplierInvoiceIssues, type SupplierInvoice } from "@booki-aui/core/supplier-invoice";
-import { SupplierInvoiceInbox } from "@booki-aui/react";
+import { SupplierInvoiceInbox } from "@booki-aui/react/accounting";
 import { useState } from "react";
 import { useEndState } from "./end-state";
 
