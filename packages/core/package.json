@@ -35,6 +35,22 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./base": {
+      "types": "./dist/base.d.ts",
+      "default": "./dist/base.js"
+    },
+    "./accounting": {
+      "types": "./dist/accounting.d.ts",
+      "default": "./dist/accounting.js"
+    },
+    "./auditing": {
+      "types": "./dist/auditing.d.ts",
+      "default": "./dist/auditing.js"
+    },
+    "./sales": {
+      "types": "./dist/sales.d.ts",
+      "default": "./dist/sales.js"
+    },
     "./money": {
       "types": "./dist/money.d.ts",
       "default": "./dist/money.js"
