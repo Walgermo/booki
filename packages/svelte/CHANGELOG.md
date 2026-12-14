@@ -1,5 +1,14 @@
 # @booki/svelte
 
+## 0.5.8
+
+### Patch Changes
+
+- [#237](https://github.com/Walgermo/booki/pull/237) [`d330b07`](https://github.com/Walgermo/booki/commit/d330b072cd5d5c0fbf2423a1b7351469d387b0a3) Thanks [@Walgermo](https://github.com/Walgermo)! - Add one entry per layer, as in `@booki-aui/react`: `/base` for the controls every industry can use and the agent bridge, and `/accounting`, `/auditing` and `/sales` for each domain's. `import "@booki-aui/web/base"` registers no accounting tag. The root exports the same names as before.
+- Updated dependencies []:
+  - @booki-aui/core@0.5.8
+  - @booki-aui/primitives@0.5.8
+
 ## 0.5.7
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @booki-aui/angular
 
+## 0.5.8
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @booki-aui/core@0.5.8
+  - @booki-aui/primitives@0.5.8
+
 ## 0.5.7
 
 ### Patch Changes
