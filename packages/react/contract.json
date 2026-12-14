@@ -765,6 +765,12 @@
     "parts": ["label", "root"],
     "dataSlots": ["field-date"]
   },
+  "field-period": {
+    "actions": ["setPeriod"],
+    "options": ["allowEmpty", "disabled", "group", "onValueChange", "readOnly", "value"],
+    "parts": ["label", "root"],
+    "dataSlots": ["field-period"]
+  },
   "financial-date": {
     "actions": ["clear", "setDate", "setDaysFromToday", "setValue"],
     "options": [

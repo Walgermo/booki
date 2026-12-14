@@ -106,7 +106,7 @@ changes it; a value that does not exist is refused with the ones that do.
 
 ## The lower threshold: useBookiField
 
-For an amount, a closed list of codes, an account number or an ISO date, a product does not need
+For an amount, a closed list of codes, an account number, an ISO date or a period of two, a product does not need
 `definePrimitive`. Wrap the field it already has in `useBookiField`: the hook
 keeps the value, adds the agent's action and its rules, and the product's own
 field is what `render` returns.
@@ -115,7 +115,7 @@ field is what `render` returns.
 useBookiField({ kind, value, onValueChange, label, ... }, ({ value, change, refusal }) => <YourField ... />)
 ```
 
-The code below is tested in `packages/react/src/use-booki-field.test.tsx`. Keep
+The code below is tested in `packages/react/src/use-booki-field.test.tsx` and `use-booki-field-period.test.tsx`. Keep
 the two in sync.
 
 ```tsx
@@ -237,12 +237,35 @@ function DateField(props: { value: string; onValueChange?: (date: string, detail
     ),
   )
 }
+
+// A period is two dates a range picker sets in one gesture: one field, one change, one entry for
+// the agent. `RangePicker` is the product's own. One that keeps its own copy of the dates gets a
+// `key`, so it also shows what the agent set.
+function PeriodField(props: {
+  value: { start: string; end: string }
+  onValueChange?: (period: { start: string; end: string }, details: { source?: string }) => void
+}) {
+  return useBookiField(
+    { kind: "period", value: props.value, label: "Periode", onValueChange: props.onValueChange },
+    ({ value, change, refusal }) => (
+      <div>
+        <RangePicker
+          key={`${value.start}/${value.end}`}
+          start={value.start}
+          end={value.end}
+          onChange={(start, end) => change(start, end)}
+        />
+        {refusal ? <p role="alert">{refusal}</p> : null}
+      </div>
+    ),
+  )
+}
 ```
 
 What each piece does:
 
 - **The agent's actions** are `setMinor` (amount), `setCode` (code), `setAccount`
-  (account, the name `AccountPicker` uses) and `setDate` (date). Each one is the same rule a person meets, so a refused value comes back
+  (account, the name `AccountPicker` uses), `setDate` (date) and `setPeriod` (period: the start, then the end). Each one is the same rule a person meets, so a refused value comes back
   as `ok: false` with the sentence that says why: the unit, or the options that
   exist.
 - **The product keeps owning the value.** `value` is what the field shows; the
@@ -254,6 +277,10 @@ What each piece does:
   `refusal` when the value is not allowed, instead of throwing. Show `refusal`
   next to the field. Pass the DOM event as the second argument where you have
   it, so the source is the mouse, touch or keyboard it came from.
+  For a period it is `change(start, end, event?)`.
+- **A period's dates change together.** Both must exist and the end may not be before the
+  start; otherwise neither changes. A single day is a period. With `allowEmpty`, `setPeriod(null)`
+  clears both.
 - **`disabled` and `readOnly` leave the agent no actions.** The snapshot entry
   is still there, with its value, and offers nothing to call.
 - **A field that has its own labelled group** (a `fieldset` with a `legend`, or
@@ -275,7 +302,8 @@ What each piece does:
 - **`expect` works on every kind.** Besides its own key (`minor`, `code`, `account`, `date`) the
   snapshot holds `value`, the same value, which is what `expect` compares: `{ ref: "Konto", action: "expect", args: ["2400"] }`
   passes after `setAccount("2400")`. On an amount, `value` and `minor` are both integer minor units.
-- **Other kinds need `definePrimitive`.** For anything beyond these four, use
+  A period's `value` is its two dates as one text, `"2026-01-01/2026-03-31"`, beside `start` and `end`.
+- **Other kinds need `definePrimitive`.** For anything beyond these five, use
   the primitive above in this document.
 
 ## A free-text field: compose with your own input

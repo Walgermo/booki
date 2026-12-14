@@ -588,6 +588,8 @@ export const NB: Readonly<Record<MessageCode, string>> = {
   "amount.below-min": "Beløpet {minor} (minste enhet) er under minMinor {min}.",
   "amount.above-max": "Beløpet {minor} (minste enhet) er over maxMinor {max}.",
   "date.invalid": 'Ugyldig dato "{value}". Bruk ÅÅÅÅ-MM-DD (YYYY-MM-DD).',
+  "date.period-two-dates": 'En periode er to datoer, fra og til: setPeriod("2026-01-01", "2026-03-31").',
+  "date.period-reversed": "Perioden slutter {end}, før den starter {start}. Oppgi fra-datoen først, så til-datoen.",
   "date.days-only-due":
     'setDaysFromToday gjelder bare forfallsdatoer; dette feltet er av typen "{kind}". Bruk setDate med YYYY-MM-DD.',
   "date.days-not-a-number": 'setDaysFromToday tar et helt antall dager, fikk "{value}".',
