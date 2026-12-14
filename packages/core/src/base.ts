@@ -7,7 +7,7 @@
  * sentences. `localize`, `msgIn` and the Norwegian catalogue are in
  * `@booki-aui/core/messages`; `hasMessageCode` tells a Booki error by its code.
  *
- * Nothing here imports a domain (`@booki-aui/core/accounting`, `/audit`,
+ * Nothing here imports a domain (`@booki-aui/core/accounting`, `/auditing`,
  * `/sales`); `layers.test.ts` checks that.
  */
 export * from "./digits.js";
