@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import { useBookiLocaleOptional } from "./locale.js";
 
 type Localize = typeof import("@booki-aui/core/messages").localize;
@@ -49,5 +49,5 @@ export function useSay(): (text: string) => string {
     readLocalize,
     serverLocalize,
   );
-  return (text: string) => (norwegian && localize ? localize(text, "nb") : text);
+  return useCallback((text: string) => (norwegian && localize ? localize(text, "nb") : text), [norwegian, localize]);
 }

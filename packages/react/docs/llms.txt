@@ -43,7 +43,7 @@ const policy = combinePolicies(basePolicy, definePolicy({
 }))
 ```
 
-Give the same policy to all three: `createBookiAgent({ policy })`, `<BookiAccessProvider roles={policy.roles} dutyRules={policy.dutyRules}>` and `guard({ actor, policy }, "booking.confirm", rule)` from `@booki-aui/core/server`. Mark the button with `data-agent-confirm={personOnlyFor(policy, "booking.confirm")}`. A policy can add person-only decisions, never remove Booki's own. The whole example: https://github.com/Walgermo/booki/blob/main/docs/other-industries.md
+Give the same policy to all three: `createBookiAgent({ policy })`, `<BookiAccessProvider policy={policy}>` and `guard({ actor, policy }, "booking.confirm", rule)` from `@booki-aui/core/server`. Mark the button with `data-agent-confirm={personOnlyFor(policy, "booking.confirm")}`. A policy can add person-only decisions, never remove Booki's own. The whole example: https://github.com/Walgermo/booki/blob/main/docs/other-industries.md
 
 ## Agent bridge (finance-tuned)
 

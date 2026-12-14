@@ -10,6 +10,32 @@ import { permissionsMessages } from "@booki-aui/core/msg/permissions";
  */
 const sentences = new Set<string>();
 
+/** What was registered: a whole policy, or as much of one as the caller gave. */
+export type RegisteredPolicy = Pick<Policy, "confirms"> & Partial<Policy>;
+
+const policies = new Set<RegisteredPolicy>();
+const watchers = new Set<(policy: RegisteredPolicy) => void>();
+let usedOnButton = false;
+
+function note(policy: RegisteredPolicy): void {
+  if (policies.has(policy)) return;
+  policies.add(policy);
+  for (const watcher of watchers) watcher(policy);
+}
+
+/**
+ * Hear of every policy registered on this page, the ones so far and the ones to
+ * come. An access provider uses it to notice an app that has a policy of its own
+ * while the provider runs on Booki's standard roles. Returns a way to stop.
+ */
+export function watchPolicies(watcher: (policy: RegisteredPolicy) => void): () => void {
+  policies.forEach(watcher);
+  watchers.add(watcher);
+  return () => {
+    watchers.delete(watcher);
+  };
+}
+
 /**
  * Register a person-only sentence and return it, for use as the attribute's value:
  * `data-agent-confirm` on a part the agent's own actions never reach (a keyed
@@ -44,6 +70,7 @@ export function isPersonOnly(sentence: unknown): boolean {
  */
 export function registerPolicy(policy: Pick<Policy, "confirms">): void {
   for (const sentence of policy.confirms) personOnly(sentence);
+  note(policy);
 }
 
 /**
@@ -62,5 +89,10 @@ export function personOnlyFor<P extends string>(
   const spec = Object.hasOwn(policy.permissions, permission) ? policy.permissions[permission] : undefined;
   if (!spec?.personOnly || !spec.confirm?.trim())
     throw permissionsMessages.error("permissions.no-confirm", { permission });
+  // Noted once, not per policy: a button calls this on every render.
+  if (!usedOnButton) {
+    usedOnButton = true;
+    note({ confirms: [spec.confirm] });
+  }
   return personOnly(spec.confirm);
 }

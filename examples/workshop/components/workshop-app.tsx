@@ -85,7 +85,7 @@ export function WorkshopApp({ initial }: { initial: Workshop }) {
 
   return (
     <BookiLocaleProvider country={COUNTRY[lang]} profiles={PROFILES}>
-      <BookiAccessProvider actor={personOf(me)} roles={policy.roles} dutyRules={policy.dutyRules}>
+      <BookiAccessProvider actor={personOf(me)} policy={policy}>
         <AgentCursor cursor={cursor} label="Agent" />
         <AgentPresence agent={pageAgent(lang)} />
         <div className="mx-auto grid max-w-[1280px] gap-6 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_320px]">
