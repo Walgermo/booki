@@ -382,10 +382,11 @@ control under your own names: `createParts` with its definition from
 
 The lowest threshold, for an input or select the product keeps (a shadcn or Base UI
 field): `useBookiField` from `@booki-aui/react` gives it Booki's typed agent action and
-rules without replacing it. Four kinds: `amount` (`setMinor`, integer minor units),
+rules without replacing it. Five kinds: `amount` (`setMinor`, integer minor units),
 `code` from a closed list (`setCode`, a refusal names the options), `account` (`setAccount`:
 digits of a length range, or a closed `chart` whose unknown numbers are refused with the nearest
-ones) and `date` (`setDate`, ISO). `group: false` drops the root's `role="group"` and its
+ones), `date` (`setDate`, ISO) and `period` (`setPeriod(start, end)`, for a range picker that sets both dates in
+one gesture; its `change` is `change(start, end, event)` and `expect` takes `"2026-01-01/2026-03-31"`). `group: false` drops the root's `role="group"` and its
 `aria-label` when your field has its own `fieldset`; the agent's name for the field then comes from a
 hidden element, so your visible `<label>` stays the only accessible name. The snapshot
 holds `value` beside each kind's own key, so `expect` works on every kind. Your field calls

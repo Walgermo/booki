@@ -167,6 +167,10 @@ const CONTROLS: Record<string, Control> = {
     options: { value: "" },
     probes: { setDate: { args: ["Smarch 3rd"], names: ["YYYY-MM-DD"] } },
   },
+  "field-period": {
+    options: { value: { start: "", end: "" } },
+    probes: { setPeriod: { args: ["2026-01-01", "Smarch 3rd"], names: ["YYYY-MM-DD"] } },
+  },
   "account-picker": {
     options: { accounts },
     probes: {

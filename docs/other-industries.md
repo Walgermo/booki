@@ -34,7 +34,7 @@ Good to know before you start:
 
 - Date, period, account, bank and company number fields are in the accounting
   layer. For a date in another industry, wrap the field you already have with
-  `useBookiField({ kind: "date", ... })` from the base
+  `useBookiField({ kind: "date", ... })` from the base, or `kind: "period"` for a start and an end
   ([own-controls.md](own-controls.md#the-lower-threshold-usebookifield)).
 - `EvidenceList` is in the auditing layer.
 - The base of `@booki-aui/vue`, `svelte`, `solid` and `web` has the controls and
