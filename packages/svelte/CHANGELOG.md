@@ -1,5 +1,13 @@
 # @booki/svelte
 
+## 0.5.7
+
+### Patch Changes
+
+- Updated dependencies [[`3f0ad16`](https://github.com/Walgermo/booki/commit/3f0ad1631dab8bbbffa74fa032d9337d7d96651b), [`6fceb8c`](https://github.com/Walgermo/booki/commit/6fceb8c2a1a916d3cc991a7e0c3b9da007e955cd), [`05f007a`](https://github.com/Walgermo/booki/commit/05f007a8742ea7001c7d786926056077f867e506), [`e5e07e1`](https://github.com/Walgermo/booki/commit/e5e07e1922560ffc68748d0e9c432746faec2b82), [`b21fe70`](https://github.com/Walgermo/booki/commit/b21fe70b2a83ce2c2633f497829fa4ea191d1628), [`265e066`](https://github.com/Walgermo/booki/commit/265e066364879949fef561696cdeec9dc296499a), [`a798972`](https://github.com/Walgermo/booki/commit/a798972cecc54fd9037d7e79ebb8eac21a8a1b30), [`3f0ad16`](https://github.com/Walgermo/booki/commit/3f0ad1631dab8bbbffa74fa032d9337d7d96651b)]:
+  - @booki-aui/primitives@0.5.7
+  - @booki-aui/core@0.5.7
+
 ## 0.5.6
 
 ### Patch Changes

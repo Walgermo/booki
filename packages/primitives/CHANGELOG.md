@@ -1,5 +1,17 @@
 # @booki/primitives
 
+## 0.5.7
+
+### Patch Changes
+
+- [#234](https://github.com/Walgermo/booki/pull/234) [`3f0ad16`](https://github.com/Walgermo/booki/commit/3f0ad1631dab8bbbffa74fa032d9337d7d96651b) Thanks [@Walgermo](https://github.com/Walgermo)! - Add entry points by layer, as in core: `@booki-aui/primitives/base` and `@booki-aui/react/base` for the controls every industry can use (money and currency fields, tables, approval chains, documents, sign-off, sheets, charts, KPIs, and in React the buttons, dialogs, locale and agent bridge), and `/accounting`, `/auditing` and `/sales` for each domain's controls. The root and every control's own entry give the same as before.
+
+- [#235](https://github.com/Walgermo/booki/pull/235) [`265e066`](https://github.com/Walgermo/booki/commit/265e066364879949fef561696cdeec9dc296499a) Thanks [@Walgermo](https://github.com/Walgermo)! - Document the layers and how an industry of your own declares its policy: the package READMEs and the agent catalogue (`docs/llms.txt`) now say which entry to import outside accounting, with a tested booking example in `docs/other-industries.md`.
+
+- [#234](https://github.com/Walgermo/booki/pull/234) [`3f0ad16`](https://github.com/Walgermo/booki/commit/3f0ad1631dab8bbbffa74fa032d9337d7d96651b) Thanks [@Walgermo](https://github.com/Walgermo)! - A policy's person-only permission can carry the sentence the screen marks it with: `definePolicy({ permissions: { "booking.confirm": { personOnly: true, confirm: "Confirming a booking needs a person" } } })`. Give the policy to `createBookiAgent({ policy })`, or to `registerPolicy` from `@booki-aui/primitives/person-only`, and the agent refuses a step with that sentence whatever `allow` says, as the server guard refuses the permission. `personOnlyFor(policy, permission)` gives a button the sentence for `data-agent-confirm`.
+- Updated dependencies [[`6fceb8c`](https://github.com/Walgermo/booki/commit/6fceb8c2a1a916d3cc991a7e0c3b9da007e955cd), [`05f007a`](https://github.com/Walgermo/booki/commit/05f007a8742ea7001c7d786926056077f867e506), [`e5e07e1`](https://github.com/Walgermo/booki/commit/e5e07e1922560ffc68748d0e9c432746faec2b82), [`b21fe70`](https://github.com/Walgermo/booki/commit/b21fe70b2a83ce2c2633f497829fa4ea191d1628), [`265e066`](https://github.com/Walgermo/booki/commit/265e066364879949fef561696cdeec9dc296499a), [`a798972`](https://github.com/Walgermo/booki/commit/a798972cecc54fd9037d7e79ebb8eac21a8a1b30), [`3f0ad16`](https://github.com/Walgermo/booki/commit/3f0ad1631dab8bbbffa74fa032d9337d7d96651b)]:
+  - @booki-aui/core@0.5.7
+
 ## 0.5.6
 
 ### Patch Changes
