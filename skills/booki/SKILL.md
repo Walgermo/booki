@@ -582,6 +582,7 @@ https://github.com/Walgermo/booki/tree/main/examples/workshop
 - Wrap the app in `BookiAccessProvider` with the signed-in actor and roles; the
   controls then refuse a button the role does not allow. The server must still check:
   see section 6
+- Screen language apart from the country: `<BookiLocaleProvider country="NO" language="en">` (`"en"` or `"nb"`). Only words change
 - Countries beyond NO/US (supported) and SE/DK/GB/DE (experimental): `defineProfile` + the provider's `profiles` prop
 
 ## 6. The same rules on the server

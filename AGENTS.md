@@ -49,7 +49,7 @@ import "@booki-aui/styles"
 
 ## Country / locale
 
-`useBookiLocale()` / `useBookiLocaleOptional()` expose `country`, `profile`, `setCountry`.
+`useBookiLocale()` / `useBookiLocaleOptional()` expose `country`, `language`, `profile`, `setCountry`. A control picks its words by `language` (`"en"` or `"nb"`, the provider's `language` prop), never by `country`; text with a month's name in it takes `wordLocale(profile)`.
 
 | Concern | NO | US |
 | --- | --- | --- |

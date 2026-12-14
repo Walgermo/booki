@@ -115,10 +115,10 @@ function EvidenceList({
   className,
   "aria-label": ariaLabel,
 }: EvidenceListProps) {
-  const { country, profile } = useBookiLocaleOptional();
+  const { language, profile } = useBookiLocaleOptional();
   const say = useSay();
   const access = useAccessFor({ remove: "evidence.remove" }, actor);
-  const copy = COPY[country === "NO" ? "NO" : "EN"];
+  const copy = COPY[language === "nb" ? "NO" : "EN"];
   const meta = (file: AttachmentFile | Attachment) => (
     <span data-slot="evidence-list-meta">
       {file.mediaType} · {size(file.sizeBytes, profile.locale)} ·{" "}

@@ -3,7 +3,7 @@ import type { BookiChangeDetails } from "./change-details.js";
 import { type PeriodState, type PeriodStatus } from "@booki-aui/core/period-lock";
 import { createParts, type Parts } from "@ui-sdk/react/primitive";
 import { useAccessFor } from "./access.js";
-import { useBookiLocaleOptional } from "./locale.js";
+import { useBookiLocaleOptional, wordLocale } from "./locale.js";
 import { useSay } from "./say.js";
 import { useWorkflowCopy } from "./workflow-copy.js";
 import { periodLock } from "@booki-aui/primitives/period-lock";
@@ -66,7 +66,7 @@ function PeriodLock({
             <tbody>
               {codes.map((code) => {
                 const status = state.periods.find((p) => p.code === code)?.status ?? "open";
-                const name = formatPeriod(code, profile.locale);
+                const name = formatPeriod(code, wordLocale(profile));
                 return (
                   <tr key={code} data-status={status}>
                     <td>{name}</td>

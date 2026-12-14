@@ -1,7 +1,9 @@
+import { fieldWord } from "@booki-aui/primitives/field-words";
 import { isValidIban } from "@booki-aui/core/iban";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@ui-sdk/react/field";
 import { createParts, type Parts } from "@ui-sdk/react/primitive";
 import type { ComponentProps } from "react";
+import { useBookiLocaleOptional } from "./locale.js";
 import { FormValue, type BookiFormProps, splitFieldAria } from "./form-props.js";
 import { ibanInput } from "@booki-aui/primitives/iban-input";
 
@@ -32,7 +34,7 @@ function IbanInput({
   defaultValue,
   onValueChange,
   label = "IBAN",
-  description = "International bank account number",
+  description: ownDescription,
   required,
   name,
   id,
@@ -42,9 +44,12 @@ function IbanInput({
   ...props
 }: IbanInputProps) {
   const { field, rest } = splitFieldAria(props);
+  const { language } = useBookiLocaleOptional();
+  const description = ownDescription ?? fieldWord("ibanHint", language);
   return (
     <IbanRoot
       {...(value !== undefined ? { value } : { defaultValue })}
+      language={language}
       label={label}
       description={description}
       onValueChange={onValueChange}
@@ -63,7 +68,7 @@ function IbanInput({
             <IbanField id={id} required={required} placeholder="NO93 8601 1117 947" {...field} />
             {/* The IBAN without spaces. */}
             <FormValue name={name} value={state.value} disabled={disabled} />
-            {invalid ? <FieldError>Invalid IBAN</FieldError> : null}
+            {invalid ? <FieldError>{fieldWord("iban", language)}</FieldError> : null}
           </Field>
         );
       }}

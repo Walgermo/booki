@@ -126,9 +126,9 @@ function AuditFindings({
   className,
   "aria-label": ariaLabel,
 }: AuditFindingsProps) {
-  const { country, profile } = useBookiLocaleOptional();
+  const { language, profile } = useBookiLocaleOptional();
   const say = useSay();
-  const copy = COPY[country === "NO" ? "NO" : "EN"];
+  const copy = COPY[language === "nb" ? "NO" : "EN"];
   const access = useAccessFor(
     { confirm: "finding.confirm", withdraw: "finding.withdraw", reopen: "finding.confirm" },
     actor,

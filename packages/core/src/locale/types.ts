@@ -1,5 +1,10 @@
+import type { MessageLanguage } from "../message-render.js";
+
 /** Built-in countries, or any code you pass a profile for. */
 export type CountryCode = "NO" | "US" | "SE" | "DK" | "GB" | "DE" | (string & {});
+
+/** A language Booki's own words come in: English or Norwegian bokmål. */
+export type BookiLanguage = MessageLanguage;
 
 /** ISO 4217 code. */
 export type BookiCurrency = string;
@@ -94,7 +99,14 @@ export type BookiLocaleCopy = BookiBaseCopy & BookiAccountingCopy;
  */
 export type BookiBaseLocale = {
   country: CountryCode;
+  /** How numbers, money and dates are written, such as "nb-NO". */
   locale: string;
+  /**
+   * The language of Booki's words, whatever the country: a company in Norway
+   * can have an English screen. Left out, it is Norwegian for `NO` and English
+   * for every other country. See `inLanguage`.
+   */
+  language?: BookiLanguage;
   currency: BookiCurrency;
   minorDigits: number;
   copy: BookiBaseCopy;

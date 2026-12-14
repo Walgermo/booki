@@ -1,6 +1,7 @@
 import { localeMessages } from "../msg-locale.js";
 import { isoMinorUnits } from "../currency-minor-units.js";
-import type { BookiBaseCopy, BookiBaseLocale, BookiLocaleProfile } from "./types.js";
+import type { BookiBaseCopy, BookiBaseLocale, BookiLanguage, BookiLocaleProfile } from "./types.js";
+import { translateProfile } from "./words.js";
 
 export const NO_PROFILE: BookiLocaleProfile = {
   country: "NO",
@@ -243,6 +244,25 @@ export const US_PROFILE: BookiLocaleProfile = {
   },
 };
 
+/** The language of a profile's words: its own `language`, else Norwegian for `NO` and English for the rest. */
+export function profileLanguage(profile: Pick<BookiBaseLocale, "country" | "language">): BookiLanguage {
+  return profile.language ?? (profile.country === "NO" ? "nb" : "en");
+}
+
+/**
+ * The same country with Booki's words in another language: labels, help lines
+ * and button texts change, and the currency, number format, VAT rates, bank
+ * formats and chart of accounts stay. Words of your own in the profile stay too.
+ *
+ * ```ts
+ * const profile = inLanguage(NO_PROFILE, "en"); // kroner, KID and kontonummer rules, in English
+ * ```
+ */
+export function inLanguage(profile: BookiLocaleProfile, language: BookiLanguage): BookiLocaleProfile {
+  const [own, other] = language === "nb" ? [NO_PROFILE, US_PROFILE] : [US_PROFILE, NO_PROFILE];
+  return translateProfile(profile, language, own.copy, other.copy);
+}
+
 type ProfilePatch = {
   [K in keyof BookiLocaleProfile]?: BookiLocaleProfile[K] extends object
     ? BookiLocaleProfile[K] extends unknown[]
@@ -254,7 +274,8 @@ type ProfilePatch = {
 /**
  * A profile for a country Booki does not ship: start from one that does and
  * override what differs. Sections are merged one level deep; lists (such as
- * `tax.codes`) are replaced whole.
+ * `tax.codes`) are replaced whole. With `language`, the base's words are put in
+ * that language first (`inLanguage`).
  *
  * ```ts
  * const FI = defineProfile(SE_PROFILE, { country: "FI", locale: "fi-FI", currency: "EUR" });
@@ -262,7 +283,7 @@ type ProfilePatch = {
  * ```
  */
 export function defineProfile(base: BookiLocaleProfile, patch: ProfilePatch): BookiLocaleProfile {
-  const out = { ...base } as Record<string, unknown>;
+  const out = { ...(patch.language ? inLanguage(base, patch.language) : base) } as Record<string, unknown>;
   for (const [key, value] of Object.entries(patch)) {
     const current = out[key];
     out[key] =
@@ -407,7 +428,7 @@ export const BOOKI_PROFILES: Record<string, BookiLocaleProfile> = {
  * format and currency, and any of the base controls' words it wants in its
  * own wording. `completeProfile` makes a whole profile of it.
  */
-export type BookiLocaleInput = Pick<BookiBaseLocale, "country" | "locale" | "currency"> & {
+export type BookiLocaleInput = Pick<BookiBaseLocale, "country" | "locale" | "currency" | "language"> & {
   /** Digits after the decimal sign. Default: the currency's own (ISO 4217), else 2. */
   minorDigits?: number;
   copy?: Partial<BookiBaseCopy>;
@@ -435,13 +456,14 @@ export function completeProfile(
   accounting: BookiLocaleProfile = BOOKI_PROFILES[input.country] ?? US_PROFILE,
 ): BookiLocaleProfile {
   if (isWhole(input)) return input;
+  const rest = input.language ? inLanguage(accounting, input.language) : accounting;
   return {
-    ...accounting,
+    ...rest,
     country: input.country,
     locale: input.locale,
     currency: input.currency,
     minorDigits: input.minorDigits ?? isoMinorUnits(input.currency) ?? 2,
-    copy: { ...accounting.copy, ...input.copy },
+    copy: { ...rest.copy, ...input.copy },
   };
 }
 

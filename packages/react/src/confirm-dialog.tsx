@@ -87,9 +87,9 @@ function ConfirmDialog({
   personOnly,
   className,
 }: ConfirmDialogProps) {
-  const { country } = useBookiLocaleOptional();
+  const { language } = useBookiLocaleOptional();
   const say = useSay();
-  const copy = COPY[country === "NO" ? "NO" : "EN"];
+  const copy = COPY[language === "nb" ? "NO" : "EN"];
   const [typed, setTyped] = useState("");
   const wordId = useId();
   // A controlled dialog closed by its owner starts empty next time too:

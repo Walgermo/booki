@@ -1,3 +1,4 @@
+import { fieldWord } from "@booki-aui/primitives/field-words";
 import { isValidKid } from "@booki-aui/core/kid";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@ui-sdk/react/field";
 import { createParts, type Parts } from "@ui-sdk/react/primitive";
@@ -46,12 +47,13 @@ function PaymentReferenceInput({
   ...props
 }: PaymentReferenceInputProps) {
   const { field, rest } = splitFieldAria(props);
-  const { profile } = useBookiLocaleOptional();
+  const { language, profile } = useBookiLocaleOptional();
   const kind = profile.paymentReference.kind;
 
   return (
     <PaymentReferenceRoot
       kind={kind}
+      language={language}
       {...(value !== undefined ? { value } : { defaultValue })}
       label={profile.paymentReference.label}
       description={profile.paymentReference.description}
@@ -80,7 +82,7 @@ function PaymentReferenceInput({
               {...field}
               placeholder={kind === "kid" ? "12345678903" : "INV-1001"}
             />
-            {invalid ? <FieldError>Ugyldig KID</FieldError> : null}
+            {invalid ? <FieldError>{fieldWord("kid", language)}</FieldError> : null}
             <FormValue name={name} value={state.value} disabled={disabled} />
           </Field>
         );

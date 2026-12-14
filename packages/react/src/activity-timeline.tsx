@@ -4,7 +4,7 @@ import { createParts, type Parts } from "@ui-sdk/react/primitive";
 import type { ReactNode } from "react";
 import type { BookiChangeDetails } from "./change-details.js";
 import { useAccessFor } from "./access.js";
-import { useBookiLocaleOptional } from "./locale.js";
+import { useBookiLocaleOptional, wordLocale } from "./locale.js";
 import { useSay } from "./say.js";
 import { activityTimeline, buttonKey, type TimelinePerson } from "@booki-aui/primitives/activity-timeline";
 
@@ -100,20 +100,20 @@ function ActivityTimeline({
   className,
   "aria-label": ariaLabel,
 }: ActivityTimelineProps) {
-  const { country, profile } = useBookiLocaleOptional();
+  const { language, profile } = useBookiLocaleOptional();
   const say = useSay();
-  const copy = COPY[country === "NO" ? "NO" : "EN"];
+  const copy = COPY[language === "nb" ? "NO" : "EN"];
   const access = useAccessFor({ remove: "activity.remove" }, actor);
   const agentId = agentActor ?? "agent";
   const when = (value: string) =>
     value.length === 10
-      ? dateTimeFormat(profile.locale, {
+      ? dateTimeFormat(wordLocale(profile), {
           day: "numeric",
           month: "short",
           year: "numeric",
           timeZone: "UTC",
         }).format(new Date(`${value}T00:00:00Z`))
-      : dateTimeFormat(profile.locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+      : dateTimeFormat(wordLocale(profile), { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
   return (
     <ActivityTimelineRoot
       activities={activities}

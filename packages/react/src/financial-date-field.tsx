@@ -1,3 +1,4 @@
+import { fieldWord } from "@booki-aui/primitives/field-words";
 import { type FinancialDateKind } from "@booki-aui/core/financial-date";
 import { Field, FieldError, FieldLabel } from "@ui-sdk/react/field";
 import { createParts, type Parts } from "@ui-sdk/react/primitive";
@@ -41,7 +42,7 @@ function FinancialDateField({
   ...props
 }: FinancialDateFieldProps) {
   const { field, rest } = splitFieldAria(props);
-  const { profile } = useBookiLocaleOptional();
+  const { language, profile } = useBookiLocaleOptional();
   const label =
     kind === "invoice" ? profile.copy.invoiceDate : kind === "due" ? profile.copy.dueDate : profile.copy.postingDate;
   return (
@@ -63,7 +64,7 @@ function FinancialDateField({
           <FinancialDateControl id={id} required={required} {...field} />
           {/* ISO YYYY-MM-DD. */}
           <FormValue name={name} value={state.value} disabled={disabled} />
-          {!state.isValid ? <FieldError>Invalid date</FieldError> : null}
+          {!state.isValid ? <FieldError>{fieldWord("date", language)}</FieldError> : null}
         </Field>
       )}
     </FinancialDateRoot>

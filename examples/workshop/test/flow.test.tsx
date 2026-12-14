@@ -13,7 +13,9 @@ describe("the agent and the person on the page", () => {
   it("drafts and prices what the mechanic found, with the agent's own credential", async () => {
     open();
     const report = await runTask(pageAgent("en"), "draft", order(), "en");
-    expect(asText(report.did)).toMatch(/Front brake pads: drafted at NOK 2,490.00 Wiper blades: drafted at NOK 549.00/);
+    expect(asText(report.did)).toMatch(
+      /Front brake pads: drafted at 2\s490,00\skr Wiper blades: drafted at 549,00\skr/,
+    );
     expect(order().extras).toMatchObject([
       { operation: "brake-pads-front", priceMinor: 2_490_00, draftedBy: "agent:workshop-assistant", status: "draft" },
       { operation: "wiper-blades", priceMinor: 549_00, draftedBy: "agent:workshop-assistant", status: "draft" },

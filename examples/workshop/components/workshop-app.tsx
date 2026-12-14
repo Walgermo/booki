@@ -17,7 +17,7 @@ import { useCallback, useEffect, useState } from "react";
 import { cursor, listenToDecisions, pageAgent } from "@/lib/agent";
 import { COPY, type Lang } from "@/lib/copy";
 import { OPERATIONS, operationName, totalMinor, type WorkOrder } from "@/lib/data";
-import { COUNTRY, PROFILES } from "@/lib/locale";
+import { PROFILES } from "@/lib/locale";
 import { PEOPLE, nameOf, personOf, type PersonId } from "@/lib/people";
 import { POLICY } from "@/lib/policy";
 import type { Answer, Workshop, Write } from "@/lib/workshop";
@@ -84,7 +84,7 @@ export function WorkshopApp({ initial }: { initial: Workshop }) {
   }, [lang]);
 
   return (
-    <BookiLocaleProvider country={COUNTRY[lang]} profiles={PROFILES}>
+    <BookiLocaleProvider country="NO" language={lang} profiles={PROFILES}>
       <BookiAccessProvider actor={personOf(me)} policy={policy}>
         <AgentCursor cursor={cursor} label="Agent" />
         <AgentPresence agent={pageAgent(lang)} />

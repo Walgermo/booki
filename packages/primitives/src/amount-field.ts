@@ -1,5 +1,6 @@
 import { formatMoney, money, parseToMinor } from "@booki-aui/core/money";
 import { amountDraftMessage, amountMessages } from "@booki-aui/core/msg/amount";
+import type { MessageLanguage } from "@booki-aui/core/msg";
 import { createChange, definePrimitive, dispatch, type PrimitiveContext } from "@ui-sdk/core";
 import { asEvent } from "./as-event.js";
 import { inputLockAttrs, isLocked, lockOptions, lockState } from "./lock.js";
@@ -9,7 +10,10 @@ export type AmountFieldOptions = {
   value?: number | null;
   defaultValue?: number | null;
   currency?: string;
+  /** How a typed amount is read and shown, such as "nb-NO". */
   locale?: string;
+  /** The language of the line that refuses a draft, "en" or "nb". Default: the locale's. */
+  language?: MessageLanguage;
   /** Lowest accepted amount in minor units. Defaults to 0 (no negatives). */
   minMinor?: number;
   maxMinor?: number;
@@ -166,7 +170,7 @@ function amountFieldApi(context: PrimitiveContext<AmountFieldOptions, AmountFiel
       context.store.set({ draftRefusal: null });
       return commitEmpty(reason, event);
     }
-    const language = /^(nb|no)(-|$)/i.test(locale) ? "nb" : "en";
+    const language = context.options().language ?? (/^(nb|no)(-|$)/i.test(locale) ? "nb" : "en");
     const minor = parseToMinor(draft, currency, { locale });
     if (minor === null) {
       context.store.set({
@@ -261,6 +265,7 @@ export const amountField = definePrimitive({
     defaultValue: "number",
     currency: "string",
     locale: "string",
+    language: "string",
     minMinor: "number",
     maxMinor: "number",
     secret: "boolean",

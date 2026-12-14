@@ -145,13 +145,13 @@ function ExpenseClaim({
   className,
   "aria-label": ariaLabel,
 }: ExpenseClaimProps) {
-  const { country, profile } = useBookiLocaleOptional();
+  const { language, profile } = useBookiLocaleOptional();
   const say = useSay();
   const access = useAccessFor(
     { approve: "expense.approve", reject: "expense.approve", acceptByPerson: "expense.approve" },
     actor,
   );
-  const copy = COPY[country === "NO" ? "NO" : "EN"];
+  const copy = COPY[language === "nb" ? "NO" : "EN"];
   return (
     <ExpenseClaimRoot
       claim={claim}

@@ -1,9 +1,13 @@
 import { extractNorwegianKontonummer, formatIban, isValidIban, normalizeIban } from "@booki-aui/core/iban";
+import type { MessageLanguage } from "@booki-aui/core/msg";
 import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/core";
 import { bindInputValidity, asEvent, textOf } from "./fields.js";
+import { fieldWord } from "./field-words.js";
 import { inputLockAttrs, isLocked, lockOptions, lockState } from "./lock.js";
 
 export type IbanOptions = {
+  /** The language of the field's own words, such as why a number is refused. */
+  language?: MessageLanguage;
   value?: string;
   defaultValue?: string;
   label?: string;
@@ -14,6 +18,7 @@ export type IbanOptions = {
 };
 
 export type IbanState = {
+  language: MessageLanguage | undefined;
   value: string;
   formatted: string;
   isValid: boolean;
@@ -33,6 +38,7 @@ export function deriveState(options: IbanOptions): IbanState {
     kontonummer: extractNorwegianKontonummer(value),
     label: options.label ?? "IBAN",
     description: options.description ?? "International bank account number",
+    language: options.language,
     ...lockState(options),
   };
 }
@@ -70,6 +76,7 @@ export interface IbanInputApi extends ReturnType<typeof ibanInputApi> {}
 export const ibanInput = definePrimitive({
   name: "iban-input",
   options: {
+    language: "string",
     value: "string",
     defaultValue: "string",
     label: "string",
@@ -80,7 +87,7 @@ export const ibanInput = definePrimitive({
   controlled: ["value", "formatted", "isValid", "kontonummer"],
   state: (options: IbanOptions): IbanState => deriveState(options),
   sync: (options: IbanOptions): Partial<IbanState> => {
-    const partial: Partial<IbanState> = { ...lockState(options) };
+    const partial: Partial<IbanState> = { language: options.language, ...lockState(options) };
     if (options.label !== undefined) partial.label = options.label;
     if (options.description !== undefined) {
       partial.description = options.description;
@@ -117,7 +124,7 @@ export const ibanInput = definePrimitive({
         "aria-label": state.label,
         ...inputLockAttrs(state),
       }),
-      bind: bindInputValidity<IbanState>((s) => (s.value && !s.isValid ? "Invalid IBAN" : "")),
+      bind: bindInputValidity<IbanState>((s) => (s.value && !s.isValid ? fieldWord("iban", s.language) : "")),
       on: {
         input: (event, { api, store }) => {
           if (isLocked(store.get())) return;

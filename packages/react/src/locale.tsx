@@ -1,5 +1,8 @@
 import {
   getBookiProfile,
+  inLanguage,
+  profileLanguage,
+  type BookiLanguage,
   type BookiLocaleInput,
   type BookiLocaleProfile,
   type CountryCode,
@@ -9,6 +12,8 @@ import { preloadNorwegian } from "./say.js";
 
 export type BookiLocaleContextValue = {
   country: CountryCode;
+  /** The language of Booki's words on this screen. */
+  language: BookiLanguage;
   profile: BookiLocaleProfile;
   setCountry: (country: CountryCode) => void;
 };
@@ -20,6 +25,13 @@ export type BookiLocaleProviderProps = {
   defaultCountry?: CountryCode;
   country?: CountryCode;
   onCountryChange?: (country: CountryCode) => void;
+  /**
+   * The language of Booki's words, whatever the country: `country="NO"
+   * language="en"` is an English screen for a company in Norway. Money, numbers,
+   * VAT and account formats stay the country's. Default: the profile's
+   * `language`, else Norwegian for `NO` and English for every other country.
+   */
+  language?: BookiLanguage;
   /**
    * Profiles for countries Booki does not ship, or your own for those it does,
    * by code. See `defineProfile`. An app outside accounting may give the base
@@ -34,14 +46,20 @@ function BookiLocaleProvider({
   defaultCountry = "NO",
   country: controlled,
   onCountryChange,
+  language: languageProp,
   profiles,
 }: BookiLocaleProviderProps) {
   const [uncontrolled, setUncontrolled] = useState<CountryCode>(defaultCountry);
   const country = controlled ?? uncontrolled;
+  const profile = useMemo(() => {
+    const found = getBookiProfile(country, profiles);
+    return languageProp ? inLanguage(found, languageProp) : found;
+  }, [country, profiles, languageProp]);
+  const language = profileLanguage({ country, language: profile.language });
   // Norwegian refusals read from a catalogue fetched on demand: start it now.
   useEffect(() => {
-    if (country === "NO") void preloadNorwegian();
-  }, [country]);
+    if (language === "nb") void preloadNorwegian();
+  }, [language]);
 
   const setCountry = useCallback(
     (next: CountryCode) => {
@@ -54,10 +72,11 @@ function BookiLocaleProvider({
   const value = useMemo<BookiLocaleContextValue>(
     () => ({
       country,
-      profile: getBookiProfile(country, profiles),
+      language,
+      profile,
       setCountry,
     }),
-    [country, setCountry, profiles],
+    [country, language, profile, setCountry],
   );
 
   return <BookiLocaleContext.Provider value={value}>{children}</BookiLocaleContext.Provider>;
@@ -76,10 +95,22 @@ function useBookiLocaleOptional(): BookiLocaleContextValue {
   return (
     ctx ?? {
       country: "NO",
+      language: "nb",
       profile: getBookiProfile("NO"),
       setCountry: () => undefined,
     }
   );
 }
 
+/**
+ * The locale for text with words in it, such as a month's name. Where the
+ * chosen language is not the number format's, a date reads day first in that
+ * language. With no language chosen it is the profile's own locale.
+ */
+function wordLocale({ locale, language }: BookiLocaleProfile): string {
+  if (!language || locale.toLowerCase().startsWith(language)) return locale;
+  return language === "nb" ? "nb-NO" : "en-GB";
+}
+
+export { wordLocale };
 export { BookiLocaleProvider, useBookiLocale, useBookiLocaleOptional };

@@ -76,9 +76,9 @@ function StageDurationChart({
   className,
   "aria-label": ariaLabel,
 }: StageDurationProps) {
-  const { country } = useBookiLocaleOptional();
+  const { language } = useBookiLocaleOptional();
   const say = useSay();
-  const copy = COPY[country === "NO" ? "NO" : "EN"];
+  const copy = COPY[language === "nb" ? "NO" : "EN"];
   return (
     <StageDurationRoot
       stays={stays}

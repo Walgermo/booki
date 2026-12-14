@@ -140,8 +140,8 @@ function DataTable<Row extends AnyRow>({
   className,
   "aria-label": ariaLabel,
 }: DataTableProps<Row>) {
-  const { country, profile } = useBookiLocaleOptional();
-  const copy = COPY[country === "NO" ? "NO" : "EN"];
+  const { country, language, profile } = useBookiLocaleOptional();
+  const copy = COPY[language === "nb" ? "NO" : "EN"];
   const say = useSay();
   const unit = currency ?? profile.currency;
   const asAny = columns as unknown as DataTableColumn<AnyRow>[];

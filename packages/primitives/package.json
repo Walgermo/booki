@@ -226,6 +226,10 @@
       "types": "./dist/picker.d.ts",
       "default": "./dist/picker.js"
     },
+    "./field-words": {
+      "types": "./dist/field-words.d.ts",
+      "default": "./dist/field-words.js"
+    },
     "./access": {
       "types": "./dist/access.d.ts",
       "default": "./dist/access.js"
