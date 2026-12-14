@@ -1,5 +1,17 @@
 # @booki/react
 
+## 0.6.1
+
+### Patch Changes
+
+- [#243](https://github.com/Walgermo/booki/pull/243) [`6b5202a`](https://github.com/Walgermo/booki/commit/6b5202a11793ba8bbdc993618a33d417790b20e9) Thanks [@Walgermo](https://github.com/Walgermo)! - `BookiAccessProvider` takes the app's whole policy: `<BookiAccessProvider policy={policy}>`, the same one `createBookiAgent` and the server guard get. `roles` and `dutyRules` still work and replace the policy's. Given neither a policy nor roles, it uses Booki's standard roles as before, and now warns once in development if the app has registered a policy of its own.
+  
+  `useBookiAccess().why()` answers in the screen's language, Norwegian under the `NO` profile and where there is no `BookiLocaleProvider`, as Booki's controls do. It was always English. What an agent reads from a control's state stays English.
+- Updated dependencies [[`6b5202a`](https://github.com/Walgermo/booki/commit/6b5202a11793ba8bbdc993618a33d417790b20e9)]:
+  - @booki-aui/primitives@0.6.1
+  - @booki-aui/core@0.6.1
+  - @booki-aui/icons@0.6.1
+
 ## 0.6.0
 
 ### Minor Changes
