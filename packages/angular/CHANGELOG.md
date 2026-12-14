@@ -1,5 +1,13 @@
 # @booki-aui/angular
 
+## 0.6.0
+
+### Patch Changes
+
+- Updated dependencies [[`6d87592`](https://github.com/Walgermo/booki/commit/6d87592ae935f565410f534ad0a42f5360099e8e), [`a5838f1`](https://github.com/Walgermo/booki/commit/a5838f1ecc9dda57c71be84429af523a3df558d1)]:
+  - @booki-aui/core@0.6.0
+  - @booki-aui/primitives@0.6.0
+
 ## 0.5.8
 
 ### Patch Changes
