@@ -107,8 +107,8 @@ export function OtherIndustriesPage() {
           <code>@booki-aui/core</code>, <code>@booki-aui/primitives</code> {t("and", "og")}{" "}
           <code>@booki-aui/react</code>
           {t(
-            ". The other packages do not have them yet: import each control from its own entry there. Existing imports work as before.",
-            ". De andre pakkene har dem ikke ennå. Der importerer du hver kontroll fra sin egen inngang. Importene du allerede har, virker som før.",
+            ". So do the packages for other frameworks. Existing imports work as before.",
+            ". Pakkene for andre rammeverk har dem også. Importene du allerede har, virker som før.",
           )}
         </p>
       </Section>
