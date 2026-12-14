@@ -8,3 +8,4 @@ export * from "./pipeline.js";
 export * from "./activity.js";
 export * from "./recurring.js";
 export * from "./funnel.js";
+export * from "./sales-policy.js";

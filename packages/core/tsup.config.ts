@@ -7,6 +7,7 @@ export default defineConfig({
     "src/accounting.ts",
     "src/auditing.ts",
     "src/sales.ts",
+    "src/policy.ts",
     "src/money.ts",
     "src/locale/index.ts",
     "src/kontonummer.ts",

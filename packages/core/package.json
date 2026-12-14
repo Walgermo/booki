@@ -51,6 +51,10 @@
       "types": "./dist/sales.d.ts",
       "default": "./dist/sales.js"
     },
+    "./policy": {
+      "types": "./dist/policy.d.ts",
+      "default": "./dist/policy.js"
+    },
     "./money": {
       "types": "./dist/money.d.ts",
       "default": "./dist/money.js"

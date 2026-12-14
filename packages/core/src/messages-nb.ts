@@ -267,6 +267,8 @@ export const NB: Readonly<Record<MessageCode, string>> = {
   "permissions.wrong-entity": '"{id}" har ikke tilgang til selskapet "{entity}".',
   "permissions.none-defined": "ingen er definert",
   "permissions.denied": '"{id}" har ikke lov til "{permission}". Det krever en av disse rollene: {roles}.',
+  "permissions.policy-unknown":
+    'Policyen "{domain}" bruker "{permission}", som verken den eller en policy den bygger på, har definert. Definert: {known}.',
   "attachment.unknown-kind": '"{kind}" er ikke en vedleggstype. Typer: {kinds}.',
   "attachment.id-required": "Et vedlegg må ha en id.",
   "attachment.file-name-required": 'Vedlegget "{id}" må ha et filnavn.',

@@ -71,8 +71,9 @@ describe("core's layers", () => {
     }
   });
 
-  it("gives the root exactly what the layers give together", () => {
+  it("gives the root exactly what the layers give together, and the standard policy", () => {
     const together = new Set([
+      "standardPolicy",
       ...Object.keys(base),
       ...Object.keys(accounting),
       ...Object.keys(auditing),

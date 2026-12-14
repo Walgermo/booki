@@ -47,6 +47,7 @@ import {
   type Permission,
   type Role,
 } from "./permissions.js";
+import type { Policy } from "./policy.js";
 import { assertVatReturnReady, type VatReturnComputation } from "./vat-return.js";
 import { assertPostable, type VoucherBalance, type VoucherLine, type VoucherRules } from "./voucher.js";
 
@@ -67,7 +68,7 @@ export type ServerActor = Actor & {
 
 export type GuardContext = {
   actor?: ServerActor;
-  /** Your roles. Default: `STANDARD_ROLES`. */
+  /** Your roles. Default: the policy's, or `STANDARD_ROLES`. */
   roles?: Role[];
   /** The company the request is for. An actor limited to other entities is refused. */
   entity?: string;
@@ -77,7 +78,17 @@ export type GuardContext = {
   reason?: string;
   /** Refuse unless `reason` has at least this many characters (withdrawing a sign-off, say). */
   minReason?: number;
-  /** Your own permissions that only a person may use, added to `PERSON_ONLY`. */
+  /**
+   * The permissions, person-only decisions, duty rules and roles your app uses,
+   * from `definePolicy` and `combinePolicies`. Given, its roles and duty rules
+   * replace `STANDARD_ROLES` and `STANDARD_DUTY_RULES`, so an app takes no
+   * other domain's, and its person-only permissions are added to
+   * `PERSON_ONLY`, which always holds: a policy can make more decisions a
+   * person's, never fewer. `roles`, `dutyRules` and `personOnly` below still
+   * apply on top of it.
+   */
+  policy?: Policy<string>;
+  /** Your own permissions that only a person may use, added to `PERSON_ONLY` and the policy's. */
   personOnly?: Permission[];
   /**
    * The person an agent acts for (`actor.onBehalfOf`), with their roles as they
@@ -94,7 +105,7 @@ export type GuardContext = {
   agentOwn?: Permission[];
   /** What has already been done to this item, and by whom, for the duty rules. */
   deeds?: Deed[];
-  /** Default: `STANDARD_DUTY_RULES`. Pass `[]` to switch them off. */
+  /** Default: the policy's, or `STANDARD_DUTY_RULES`. Pass `[]` to switch them off. */
   dutyRules?: DutyRule[];
   /** Language of the refusal sentence. Default: English. */
   locale?: MessageLanguage;
@@ -264,13 +275,14 @@ export function advise<T>(context: GuardContext, permission: Permission, rule: (
 
 /** Steps 1 to 5: who may act, and why. Throws a BookiError when not. */
 function admit(context: GuardContext, permission: Permission): void {
+  const { policy } = context;
   const {
     actor,
-    roles = STANDARD_ROLES,
+    roles = policy ? policy.roles : STANDARD_ROLES,
     entity,
     scope,
     deeds,
-    dutyRules = STANDARD_DUTY_RULES,
+    dutyRules = policy ? policy.dutyRules : STANDARD_DUTY_RULES,
     reason,
     minReason,
   } = context;
@@ -278,7 +290,10 @@ function admit(context: GuardContext, permission: Permission): void {
   if (actor && actor.kind !== "person" && actor.kind !== "agent") {
     throw new BookiError("server.unknown-kind", { kind: String((actor as { kind?: unknown }).kind) });
   }
-  const personOnly = PERSON_ONLY.includes(permission) || (context.personOnly ?? []).includes(permission);
+  const personOnly =
+    PERSON_ONLY.includes(permission) ||
+    (policy?.personOnly ?? []).includes(permission) ||
+    (context.personOnly ?? []).includes(permission);
   if (actor?.kind === "agent" && personOnly) {
     // Who to ask: a role the refused agent holds is no answer for the reader, unless a person
     // can hold it too. When every able role is also the agent's, name them all.
@@ -335,7 +350,7 @@ export function guardPostVoucher(
   context: GuardContext,
   input: { lines: VoucherLine[]; date: string; rules?: VoucherRules },
 ): Verdict<VoucherBalance> {
-  const roles = context.roles ?? STANDARD_ROLES;
+  const roles = context.roles ?? context.policy?.roles ?? STANDARD_ROLES;
   const mayAdjustClosed =
     context.actor?.kind === "person" && can(context.actor, roles, "period.adjust-closed", { entity: context.entity });
   return guard(context, "voucher.post", () => {

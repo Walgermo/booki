@@ -8,3 +8,4 @@
 export * from "./audit.js";
 export * from "./findings.js";
 export * from "./client-request.js";
+export * from "./auditing-policy.js";
