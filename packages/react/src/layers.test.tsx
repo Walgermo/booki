@@ -106,6 +106,25 @@ describe("the React controls' layers", () => {
     expect(entries.has("@booki-aui/primitives"), "base uses the whole of @booki-aui/primitives").toBe(false);
   });
 
+  it("lets the base controls read only the base of a locale profile", () => {
+    // A booking app gives the base alone (`BookiBaseLocale`): its controls must not lean on accounting's part.
+    const types = readFileSync(path.join(CORE, "locale/types.ts"), "utf8");
+    const block = (name: string) => types.slice(types.indexOf(`export type ${name} = {`)).split("\n};")[0]!;
+    const sections = [...block("BookiAccountingLocale").matchAll(/^  (\w+)\??:/gm)]
+      .map((m) => m[1]!)
+      .filter((k) => k !== "copy");
+    const words = [...block("BookiAccountingCopy").matchAll(/^  (\w+)\??:/gm)].map((m) => m[1]!);
+    expect(sections).toContain("tax");
+    expect(words).toContain("postVoucher");
+    const read = new RegExp(`profile\\.(?:(${sections.join("|")})\\b|copy\\.(${words.join("|")})\\b)`);
+    for (const file of ["base", ...reach("base").local]) {
+      const tsx = path.join(SRC, `${file}.tsx`);
+      const text = readFileSync(existsSync(tsx) ? tsx : path.join(SRC, `${file}.ts`), "utf8");
+      const found = read.exec(text);
+      expect(found?.[0], `${file} reads ${found?.[0]}, which is accounting's`).toBeUndefined();
+    }
+  });
+
   it("names each export in one layer, and the root is all of them", () => {
     const layers = { base, accounting, auditing, sales };
     const seen = new Map<string, string>();

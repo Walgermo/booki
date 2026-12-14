@@ -23,8 +23,9 @@ export type PermissionSpec = {
   /** What it lets someone do, for the people who set up roles. */
   description?: string;
   /**
-   * The sentence the screen marks this decision with (`data-person-only` or
-   * `data-agent-confirm`). Only for a permission a person must use: give the
+   * The sentence the screen marks this decision with: `data-agent-confirm` on
+   * a button of its own, or `data-person-only` on a decision button inside a
+   * component with other agent actions. Only for a permission a person must use: give the
    * policy to `createBookiAgent({ policy })` in @booki-aui/react, or to
    * `registerPolicy` in @booki-aui/primitives/person-only, and the agent
    * refuses that step on screen just as the server guard refuses the permission.

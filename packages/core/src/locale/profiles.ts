@@ -1,5 +1,6 @@
 import { localeMessages } from "../msg-locale.js";
-import type { BookiLocaleProfile } from "./types.js";
+import { isoMinorUnits } from "../currency-minor-units.js";
+import type { BookiBaseCopy, BookiBaseLocale, BookiLocaleProfile } from "./types.js";
 
 export const NO_PROFILE: BookiLocaleProfile = {
   country: "NO",
@@ -273,7 +274,11 @@ export function defineProfile(base: BookiLocaleProfile, patch: ProfilePatch): Bo
 }
 
 const euCommon = {
-  bankAccount: { kind: "iban" as const, label: "IBAN", description: "International bank account number" },
+  bankAccount: {
+    kind: "iban" as const,
+    label: "IBAN",
+    description: "International bank account number",
+  },
   paymentReference: {
     kind: "memo" as const,
     label: "Payment reference",
@@ -397,9 +402,66 @@ export const BOOKI_PROFILES: Record<string, BookiLocaleProfile> = {
   DE: DE_PROFILE,
 };
 
-/** The profile for a country. Throws for a code with no profile, naming the ones that exist. */
-export function getBookiProfile(country: string, extra: Record<string, BookiLocaleProfile> = {}): BookiLocaleProfile {
-  const profile = extra[country] ?? BOOKI_PROFILES[country];
+/**
+ * What an app outside accounting gives for a country: its language, number
+ * format and currency, and any of the base controls' words it wants in its
+ * own wording. `completeProfile` makes a whole profile of it.
+ */
+export type BookiLocaleInput = Pick<BookiBaseLocale, "country" | "locale" | "currency"> & {
+  /** Digits after the decimal sign. Default: the currency's own (ISO 4217), else 2. */
+  minorDigits?: number;
+  copy?: Partial<BookiBaseCopy>;
+};
+
+/** Whether a profile already has accounting's sections. */
+function isWhole(profile: BookiLocaleInput | BookiLocaleProfile): profile is BookiLocaleProfile {
+  return "tax" in profile && "accounts" in profile;
+}
+
+/**
+ * A whole profile from the base alone, for an app outside accounting: a
+ * booking system gives its language, format and currency, and the accounting
+ * sections (VAT, bank formats, chart of accounts) and any words it leaves out
+ * come from `accounting`. That is Booki's profile for the same country when
+ * there is one, else the US one. A whole profile is returned as it is.
+ *
+ * ```ts
+ * const FI = completeProfile({ country: "FI", locale: "fi-FI", currency: "EUR" });
+ * <BookiLocaleProvider profiles={{ FI }} defaultCountry="FI">
+ * ```
+ */
+export function completeProfile(
+  input: BookiLocaleInput | BookiLocaleProfile,
+  accounting: BookiLocaleProfile = BOOKI_PROFILES[input.country] ?? US_PROFILE,
+): BookiLocaleProfile {
+  if (isWhole(input)) return input;
+  return {
+    ...accounting,
+    country: input.country,
+    locale: input.locale,
+    currency: input.currency,
+    minorDigits: input.minorDigits ?? isoMinorUnits(input.currency) ?? 2,
+    copy: { ...accounting.copy, ...input.copy },
+  };
+}
+
+/**
+ * The profile for a country, from `extra` first and then Booki's own. A
+ * profile in `extra` may be the base alone (`BookiLocaleInput`); it is made
+ * whole with `completeProfile`. Throws for a code with no profile, naming the
+ * ones that exist.
+ */
+export function getBookiProfile(
+  country: string,
+  extra: Record<string, BookiLocaleProfile | BookiLocaleInput> = {},
+): BookiLocaleProfile {
+  // Own entries only: a code such as "constructor" is not a profile.
+  const given = Object.hasOwn(extra, country) ? extra[country] : undefined;
+  const profile = given
+    ? completeProfile(given)
+    : Object.hasOwn(BOOKI_PROFILES, country)
+      ? BOOKI_PROFILES[country]
+      : undefined;
   if (!profile) {
     throw localeMessages.error("locale.no-profile", {
       country: String(country),
