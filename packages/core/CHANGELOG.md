@@ -1,5 +1,23 @@
 # @booki/core
 
+## 0.5.7
+
+### Patch Changes
+
+- [#233](https://github.com/Walgermo/booki/pull/233) [`6fceb8c`](https://github.com/Walgermo/booki/commit/6fceb8c2a1a916d3cc991a7e0c3b9da007e955cd) Thanks [@Walgermo](https://github.com/Walgermo)! - Keep the message catalogue out of `@booki-aui/core/base`: each module brings only its own English sentences, and `localize`, `msgIn` and the Norwegian catalogue stay in `@booki-aui/core/messages` and the root. The base bundles to 60 KB minified instead of 184 KB. `hasMessageCode` and `BookiMessageError` are now in the base and the root.
+
+- [#229](https://github.com/Walgermo/booki/pull/229) [`05f007a`](https://github.com/Walgermo/booki/commit/05f007a8742ea7001c7d786926056077f867e506) Thanks [@Walgermo](https://github.com/Walgermo)! - Add entry points by layer: `@booki-aui/core/base` for what every industry uses (money, locale, periods, tables, documents, approval, permissions), and `@booki-aui/core/accounting`, `@booki-aui/core/auditing` and `@booki-aui/core/sales` for each domain. The root export is unchanged.
+
+- [#230](https://github.com/Walgermo/booki/pull/230) [`e5e07e1`](https://github.com/Walgermo/booki/commit/e5e07e1922560ffc68748d0e9c432746faec2b82) Thanks [@Walgermo](https://github.com/Walgermo)! - Add policies: `definePolicy` declares a domain's permissions, which of them only a person may use, its duty rules and starter roles, and `combinePolicies` joins the ones an app uses. Booki's own come as `basePolicy`, `accountingPolicy`, `auditingPolicy`, `salesPolicy` and `standardPolicy`, which holds exactly what `PERMISSIONS`, `PERSON_ONLY`, `STANDARD_ROLES` and `STANDARD_DUTY_RULES` hold. The server guard takes `policy` in its context; without it nothing changes.
+
+- [#232](https://github.com/Walgermo/booki/pull/232) [`b21fe70`](https://github.com/Walgermo/booki/commit/b21fe70b2a83ce2c2633f497829fa4ea191d1628) Thanks [@Walgermo](https://github.com/Walgermo)! - Add server entry points by layer: `@booki-aui/core/base/server` for the general guard (`guard`, `advise`, `toHttp`, approval and agent tokens), and `@booki-aui/core/accounting/server`, `@booki-aui/core/auditing/server` and `@booki-aui/core/sales/server` for each domain's guards. `@booki-aui/core/server` still gives all of them.
+
+- [#235](https://github.com/Walgermo/booki/pull/235) [`265e066`](https://github.com/Walgermo/booki/commit/265e066364879949fef561696cdeec9dc296499a) Thanks [@Walgermo](https://github.com/Walgermo)! - Document the layers and how an industry of your own declares its policy: the package READMEs and the agent catalogue (`docs/llms.txt`) now say which entry to import outside accounting, with a tested booking example in `docs/other-industries.md`.
+
+- [#236](https://github.com/Walgermo/booki/pull/236) [`a798972`](https://github.com/Walgermo/booki/commit/a798972cecc54fd9037d7e79ebb8eac21a8a1b30) Thanks [@Walgermo](https://github.com/Walgermo)! - Split the country profile type into `BookiBaseLocale` (country, locale, currency, digits and the base controls' words) and `BookiAccountingLocale` (VAT, bank and payment reference formats, company number, strong authentication, accounts and the accounting words); `BookiLocaleProfile` is both, as before. `completeProfile` makes a whole profile from the base alone, and `BookiLocaleProvider`'s `profiles` and `getBookiProfile` accept one, so an app outside accounting gives only its language, format and currency. `getBookiProfile` no longer takes an `Object` method name such as `"constructor"` for a profile.
+
+- [#234](https://github.com/Walgermo/booki/pull/234) [`3f0ad16`](https://github.com/Walgermo/booki/commit/3f0ad1631dab8bbbffa74fa032d9337d7d96651b) Thanks [@Walgermo](https://github.com/Walgermo)! - A policy's person-only permission can carry the sentence the screen marks it with: `definePolicy({ permissions: { "booking.confirm": { personOnly: true, confirm: "Confirming a booking needs a person" } } })`. Give the policy to `createBookiAgent({ policy })`, or to `registerPolicy` from `@booki-aui/primitives/person-only`, and the agent refuses a step with that sentence whatever `allow` says, as the server guard refuses the permission. `personOnlyFor(policy, permission)` gives a button the sentence for `data-agent-confirm`.
+
 ## 0.5.6
 
 No changes in this release.
