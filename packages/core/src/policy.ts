@@ -8,7 +8,12 @@ import type { DutyRule, Role } from "./permissions.js";
  * Each domain declares its own policy with `definePolicy`, and an app combines
  * the ones it uses with `combinePolicies` and hands the result to the server
  * guard (`GuardContext.policy`). A booking system, a clinic or a warehouse
- * declares its own permissions the same way, without taking accounting's.
+ * declares its own permissions the same way, without taking accounting's
+ * roles or duty rules.
+ *
+ * A policy can add decisions that only a person may take, never remove one:
+ * Booki's own (`PERSON_ONLY`, from the Agent Contract) stay a person's
+ * whatever a policy says.
  */
 
 /** What a domain says about one permission. */
@@ -47,7 +52,8 @@ type PolicySpec<P extends string, U extends string> = {
 export function definePolicy<const P extends string, const U extends string = never>(
   spec: PolicySpec<P, U>,
 ): Policy<P> {
-  const permissions = { ...spec.permissions };
+  // Own entries only, copied as plain keys: "__proto__" stays a permission, not a prototype.
+  const permissions = Object.fromEntries(Object.entries(spec.permissions)) as Record<P, PermissionSpec>;
   const known = new Set<string>([
     ...Object.keys(permissions),
     ...(spec.uses ?? []).flatMap((used) => Object.keys(used.permissions)),
@@ -69,7 +75,9 @@ export function definePolicy<const P extends string, const U extends string = ne
   return {
     domains: [spec.domain],
     permissions,
-    personOnly: (Object.keys(permissions) as P[]).filter((permission) => permissions[permission].personOnly),
+    personOnly: (Object.entries(permissions) as [P, PermissionSpec][])
+      .filter(([, value]) => value.personOnly)
+      .map(([permission]) => permission),
     dutyRules: (spec.duties ?? []).map((rule) => ({ ...rule })),
     roles: (spec.roles ?? []).map((role) => ({ ...role, permissions: [...role.permissions] })),
   };
@@ -85,15 +93,17 @@ type PermissionOf<T> = T extends Policy<infer P> ? P : never;
  */
 export function combinePolicies<const T extends Policy<string>[]>(...policies: T): Policy<PermissionOf<T[number]>> {
   type P = PermissionOf<T[number]>;
-  const permissions = {} as Record<P, PermissionSpec>;
+  // A Map, not an object: a permission named "constructor" or "__proto__" must not reach Object's prototype.
+  const specs = new Map<P, PermissionSpec>();
   const roles: Role[] = [];
   const dutyRules: DutyRule[] = [];
   for (const policy of policies) {
     for (const [permission, spec] of Object.entries(policy.permissions) as [P, PermissionSpec][]) {
-      const before = permissions[permission];
-      permissions[permission] = before
-        ? { ...before, ...spec, personOnly: Boolean(before.personOnly || spec.personOnly) }
-        : { ...spec };
+      const before = specs.get(permission);
+      specs.set(
+        permission,
+        before ? { ...before, ...spec, personOnly: Boolean(before.personOnly || spec.personOnly) } : { ...spec },
+      );
     }
     for (const role of policy.roles) {
       const same = roles.find((held) => held.id === role.id);
@@ -109,8 +119,8 @@ export function combinePolicies<const T extends Policy<string>[]>(...policies: T
   }
   return {
     domains: [...new Set(policies.flatMap((policy) => policy.domains))],
-    permissions,
-    personOnly: (Object.keys(permissions) as P[]).filter((permission) => permissions[permission].personOnly),
+    permissions: Object.fromEntries(specs) as Record<P, PermissionSpec>,
+    personOnly: [...specs].filter(([, spec]) => spec.personOnly).map(([permission]) => permission),
     dutyRules,
     roles,
   };

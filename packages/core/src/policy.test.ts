@@ -3,7 +3,7 @@ import { accountingPolicy } from "./accounting-policy.js";
 import { auditingPolicy } from "./auditing-policy.js";
 import { isBookiError } from "./msg.js";
 import { PERMISSIONS, STANDARD_DUTY_RULES, STANDARD_ROLES } from "./permissions.js";
-import { basePolicy, combinePolicies, definePolicy } from "./policy.js";
+import { basePolicy, combinePolicies, definePolicy, type PermissionSpec } from "./policy.js";
 import { salesPolicy } from "./sales-policy.js";
 import { PERSON_ONLY, guard, type ServerActor } from "./server.js";
 import { standardPolicy } from "./standard-policy.js";
@@ -99,6 +99,20 @@ describe("combinePolicies", () => {
     expect(combinePolicies(a, b).roles).toEqual([{ id: "r", name: "First", permissions: ["a.do", "b.do"] }]);
   });
 
+  it("keeps a permission named like an Object property as a plain permission", () => {
+    const odd = definePolicy({
+      domain: "odd",
+      permissions: JSON.parse('{"__proto__": {"personOnly": true}, "constructor": {}}') as Record<
+        string,
+        PermissionSpec
+      >,
+    });
+    const combined = combinePolicies(odd, odd);
+    expect(Object.getPrototypeOf(combined.permissions)).toBe(Object.prototype);
+    expect(Object.keys(combined.permissions).sort()).toEqual(["__proto__", "constructor"]);
+    expect(combined.personOnly).toEqual(["__proto__"]);
+  });
+
   it("does not change the policies it combines", () => {
     const before = JSON.stringify(accountingPolicy);
     combinePolicies(accountingPolicy, auditingPolicy, accountingPolicy);
@@ -141,15 +155,26 @@ describe("the server guard with a policy", () => {
     });
   });
 
-  it("takes no other domain's person-only list", () => {
+  it("never lets a policy hand a person's decision to an agent", () => {
     const relaxed = definePolicy({
       domain: "payouts",
       permissions: { "payment.release": {} },
       roles: [{ id: "payer", name: "Payer", permissions: ["payment.release"] }],
     });
     const bot: ServerActor = { id: "bot", kind: "agent", roles: ["payer"] };
-    expect(guard({ actor: bot }, "payment.release", () => "ok")).toMatchObject({ code: "server.person-only" });
-    expect(guard({ actor: bot, policy: relaxed }, "payment.release", () => "ok")).toMatchObject({ ok: true });
+    expect(guard({ actor: bot, policy: relaxed }, "payment.release", () => "ok")).toMatchObject({
+      ok: false,
+      code: "server.person-only",
+    });
+  });
+
+  it("takes the policy's roles instead of the standard ones", () => {
+    const accountant: ServerActor = { id: "ola", kind: "person", roles: ["accountant"] };
+    expect(guard({ actor: accountant }, "evidence.remove", () => "ok")).toMatchObject({ ok: true });
+    expect(guard({ actor: accountant, policy }, "evidence.remove", () => "ok")).toMatchObject({
+      ok: false,
+      code: "permissions.denied",
+    });
   });
 
   it("still adds the context's own person-only permissions", () => {

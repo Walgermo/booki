@@ -80,13 +80,15 @@ export type GuardContext = {
   minReason?: number;
   /**
    * The permissions, person-only decisions, duty rules and roles your app uses,
-   * from `definePolicy` and `combinePolicies`. Given, it replaces Booki's
-   * standard lists (`PERSON_ONLY`, `STANDARD_ROLES`, `STANDARD_DUTY_RULES`), so
-   * an app takes no other domain's rules; `roles`, `dutyRules` and
-   * `personOnly` below still apply on top of it.
+   * from `definePolicy` and `combinePolicies`. Given, its roles and duty rules
+   * replace `STANDARD_ROLES` and `STANDARD_DUTY_RULES`, so an app takes no
+   * other domain's, and its person-only permissions are added to
+   * `PERSON_ONLY`, which always holds: a policy can make more decisions a
+   * person's, never fewer. `roles`, `dutyRules` and `personOnly` below still
+   * apply on top of it.
    */
   policy?: Policy<string>;
-  /** Your own permissions that only a person may use, added to the policy's (default: `PERSON_ONLY`). */
+  /** Your own permissions that only a person may use, added to `PERSON_ONLY` and the policy's. */
   personOnly?: Permission[];
   /**
    * The person an agent acts for (`actor.onBehalfOf`), with their roles as they
@@ -289,7 +291,9 @@ function admit(context: GuardContext, permission: Permission): void {
     throw new BookiError("server.unknown-kind", { kind: String((actor as { kind?: unknown }).kind) });
   }
   const personOnly =
-    (policy ? policy.personOnly : PERSON_ONLY).includes(permission) || (context.personOnly ?? []).includes(permission);
+    PERSON_ONLY.includes(permission) ||
+    (policy?.personOnly ?? []).includes(permission) ||
+    (context.personOnly ?? []).includes(permission);
   if (actor?.kind === "agent" && personOnly) {
     // Who to ask: a role the refused agent holds is no answer for the reader, unless a person
     // can hold it too. When every able role is also the agent's, name them all.
