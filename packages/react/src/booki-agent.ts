@@ -10,8 +10,9 @@ import {
   type AgentDecision,
   type AgentPolicyOptions,
 } from "@booki-aui/primitives/agent-policy";
-import { isPersonOnly } from "@booki-aui/primitives/person-only";
+import { isPersonOnly, registerPolicy } from "@booki-aui/primitives/person-only";
 import type { MessageLanguage } from "@booki-aui/core/msg";
+import type { Policy } from "@booki-aui/core/policy";
 import { agentMessages } from "@booki-aui/core/msg/agent";
 import { historyMessages } from "@booki-aui/core/msg/history";
 import { wordMessages } from "@booki-aui/core/msg/word";
@@ -75,6 +76,13 @@ export type CreateBookiAgentOptions = AgentPolicyOptions & {
    * agent; what they answer themselves is in ui-sdk's words.
    */
   language?: MessageLanguage;
+  /**
+   * The app's policy (`definePolicy` and `combinePolicies` in
+   * @booki-aui/core/policy), the same one the server guard gets. Its `confirm`
+   * sentences become person-only, so a step marked with one is refused
+   * whatever `allow` says, as the server refuses the permission.
+   */
+  policy?: Pick<Policy, "confirms">;
 };
 
 /**
@@ -87,6 +95,7 @@ export type CreateBookiAgentOptions = AgentPolicyOptions & {
  */
 function createBookiAgent(options: CreateBookiAgentOptions = {}): AgentBridge {
   const { timeout, agentId = "bridge", ruleVersion } = options;
+  if (options.policy) registerPolicy(options.policy);
   // With neither `allow` nor `audit`, leave it unset: the bridge then runs
   // unmarked steps and refuses `data-agent-confirm` steps with "Needs a
   // person: …", which tells the agent what to do next. Answering `false` here

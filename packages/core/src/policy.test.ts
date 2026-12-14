@@ -183,3 +183,42 @@ describe("the server guard with a policy", () => {
     });
   });
 });
+
+describe("confirm sentences", () => {
+  const booking = definePolicy({
+    domain: "booking",
+    permissions: {
+      "slot.hold": {},
+      "booking.confirm": { personOnly: true, confirm: "Confirming a booking needs a person" },
+      "booking.cancel": { personOnly: true, confirm: "Cancelling a booking needs a person" },
+    },
+  });
+
+  it("lists each person-only permission's sentence", () => {
+    expect(booking.confirms).toEqual(["Confirming a booking needs a person", "Cancelling a booking needs a person"]);
+  });
+
+  it("refuses a sentence on a permission an agent may use", () => {
+    expect(() =>
+      definePolicy({ domain: "booking", permissions: { "slot.hold": { confirm: "Holding a slot needs a person" } } }),
+    ).toThrow(expect.objectContaining({ code: "permissions.policy-confirm" }));
+  });
+
+  it("refuses an empty sentence", () => {
+    expect(() =>
+      definePolicy({ domain: "booking", permissions: { "booking.confirm": { personOnly: true, confirm: "  " } } }),
+    ).toThrow(expect.objectContaining({ code: "permissions.policy-confirm" }));
+  });
+
+  it("keeps every policy's sentences when policies are combined", () => {
+    const other = definePolicy({
+      domain: "clinic",
+      permissions: { "booking.confirm": { personOnly: true, confirm: "Booking a patient needs a person" } },
+    });
+    expect(combinePolicies(booking, other).confirms).toEqual([
+      "Confirming a booking needs a person",
+      "Cancelling a booking needs a person",
+      "Booking a patient needs a person",
+    ]);
+  });
+});

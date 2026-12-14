@@ -22,6 +22,14 @@ export type PermissionSpec = {
   personOnly?: boolean;
   /** What it lets someone do, for the people who set up roles. */
   description?: string;
+  /**
+   * The sentence the screen marks this decision with (`data-person-only` or
+   * `data-agent-confirm`). Only for a permission a person must use: give the
+   * policy to `createBookiAgent({ policy })` in @booki-aui/react, or to
+   * `registerPolicy` in @booki-aui/primitives/person-only, and the agent
+   * refuses that step on screen just as the server guard refuses the permission.
+   */
+  confirm?: string;
 };
 
 export type Policy<P extends string = string> = {
@@ -30,6 +38,8 @@ export type Policy<P extends string = string> = {
   permissions: Record<P, PermissionSpec>;
   /** The permissions only a person may use. */
   personOnly: P[];
+  /** The `confirm` sentences of those permissions, each once. */
+  confirms: string[];
   dutyRules: DutyRule[];
   roles: Role[];
 };
@@ -67,6 +77,11 @@ export function definePolicy<const P extends string, const U extends string = ne
       });
     }
   };
+  for (const [permission, value] of Object.entries(permissions) as [string, PermissionSpec][]) {
+    if (value.confirm !== undefined && (!value.personOnly || !value.confirm.trim())) {
+      throw permissionsMessages.error("permissions.policy-confirm", { domain: spec.domain, permission });
+    }
+  }
   for (const rule of spec.duties ?? []) {
     check(rule.first);
     check(rule.second);
@@ -78,6 +93,13 @@ export function definePolicy<const P extends string, const U extends string = ne
     personOnly: (Object.entries(permissions) as [P, PermissionSpec][])
       .filter(([, value]) => value.personOnly)
       .map(([permission]) => permission),
+    confirms: [
+      ...new Set(
+        Object.values<PermissionSpec>(permissions).flatMap((value) =>
+          value.confirm === undefined ? [] : [value.confirm],
+        ),
+      ),
+    ],
     dutyRules: (spec.duties ?? []).map((rule) => ({ ...rule })),
     roles: (spec.roles ?? []).map((role) => ({ ...role, permissions: [...role.permissions] })),
   };
@@ -88,8 +110,8 @@ type PermissionOf<T> = T extends Policy<infer P> ? P : never;
 /**
  * One policy from several. A permission two policies declare is a person's if
  * either says so: the stricter answer wins. A role two policies define (by id)
- * holds the permissions of both, under the first one's name. Duty rules are
- * kept once each.
+ * holds the permissions of both, under the first one's name. Duty rules and
+ * confirm sentences are kept once each.
  */
 export function combinePolicies<const T extends Policy<string>[]>(...policies: T): Policy<PermissionOf<T[number]>> {
   type P = PermissionOf<T[number]>;
@@ -121,6 +143,8 @@ export function combinePolicies<const T extends Policy<string>[]>(...policies: T
     domains: [...new Set(policies.flatMap((policy) => policy.domains))],
     permissions: Object.fromEntries(specs) as Record<P, PermissionSpec>,
     personOnly: [...specs].filter(([, spec]) => spec.personOnly).map(([permission]) => permission),
+    // Every policy's sentences, not only the last one's for a permission: the screen may carry either.
+    confirms: [...new Set(policies.flatMap((policy) => policy.confirms))],
     dutyRules,
     roles,
   };
