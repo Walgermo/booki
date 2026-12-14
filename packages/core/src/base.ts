@@ -1,7 +1,11 @@
 /**
  * @booki-aui/core/base: what every industry uses. Money, locale, periods,
- * tables, documents and sign-off, attachments, approval chains, roles and
- * permissions, and the message catalogue.
+ * tables, documents and sign-off, attachments, approval chains, roles,
+ * permissions and policies.
+ *
+ * It carries no message catalogue: each module brings only its own English
+ * sentences. `localize`, `msgIn` and the Norwegian catalogue are in
+ * `@booki-aui/core/messages`; `hasMessageCode` tells a Booki error by its code.
  *
  * Nothing here imports a domain (`@booki-aui/core/accounting`, `/audit`,
  * `/sales`); `layers.test.ts` checks that.
@@ -16,6 +20,6 @@ export * from "./attachments.js";
 export * from "./sheet-stack.js";
 export * from "./document-signoff.js";
 export * from "./document-blocks.js";
-export * from "./messages.js";
+export { BookiMessageError, hasMessageCode } from "./msg-check.js";
 export * from "./table.js";
 export * from "./policy.js";

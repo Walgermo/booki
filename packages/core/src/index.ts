@@ -9,3 +9,4 @@ export * from "./accounting.js";
 export * from "./auditing.js";
 export * from "./sales.js";
 export * from "./standard-policy.js";
+export * from "./messages.js";
