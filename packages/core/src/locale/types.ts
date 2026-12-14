@@ -10,8 +10,27 @@ export type TaxCode = {
   percent: number;
 };
 
-export type BookiLocaleCopy = {
+/** The words the controls every industry uses need: amounts, dates, approvals, dialogs. */
+export type BookiBaseCopy = {
   amount: string;
+  cancel: string;
+  close: string;
+  none: string;
+  invalidAmount: string;
+  date: string;
+  text: string;
+  select: string;
+  emptyAudit: string;
+  approve: string;
+  reject: string;
+  escalate: string;
+  typeToConfirm: string;
+  exceptionTitle: string;
+  proposedByAgent: string;
+};
+
+/** The words of the accounting controls: vouchers, payments, reconciliation, invoices, attestation. */
+export type BookiAccountingCopy = {
   amountExTax: string;
   withTax: string;
   payee: string;
@@ -20,8 +39,6 @@ export type BookiLocaleCopy = {
   memo: string;
   fee: string;
   confirmPayment: string;
-  cancel: string;
-  close: string;
   postVoucher: string;
   balanced: string;
   unbalanced: string;
@@ -36,14 +53,9 @@ export type BookiLocaleCopy = {
   line: string;
   addLine: string;
   removeLine: string;
-  none: string;
-  invalidAmount: string;
   reconciliation: string;
   bankStatement: string;
   ledger: string;
-  date: string;
-  text: string;
-  select: string;
   matchSelected: string;
   selectToMatch: string;
   difference: string;
@@ -53,17 +65,10 @@ export type BookiLocaleCopy = {
   reconciled: string;
   notReconciled: string;
   outstanding: string;
-  emptyAudit: string;
   customer: string;
   paymentSent: string;
   scaVerified: string;
   selectAccount: string;
-  approve: string;
-  reject: string;
-  escalate: string;
-  typeToConfirm: string;
-  exceptionTitle: string;
-  proposedByAgent: string;
   organizationNumber: string;
   invoiceNumber: string;
   /** The help line under an invoice number field. */
@@ -79,11 +84,28 @@ export type BookiLocaleCopy = {
   attestationEscalated: string;
 };
 
-export type BookiLocaleProfile = {
+/** Every word a profile carries: the base's and accounting's. */
+export type BookiLocaleCopy = BookiBaseCopy & BookiAccountingCopy;
+
+/**
+ * What every industry needs from a country: its language and number format,
+ * its currency, and the base controls' words. A booking system or a clinic
+ * passes this alone; `completeProfile` fills in the rest.
+ */
+export type BookiBaseLocale = {
   country: CountryCode;
   locale: string;
   currency: BookiCurrency;
   minorDigits: number;
+  copy: BookiBaseCopy;
+};
+
+/**
+ * What accounting needs from a country on top of the base: VAT, bank account
+ * and payment reference formats, the company number, strong authentication,
+ * the chart of accounts, and the accounting controls' words.
+ */
+export type BookiAccountingLocale = {
   tax: {
     label: string;
     defaultPercent: number;
@@ -127,9 +149,12 @@ export type BookiLocaleProfile = {
     taxPayable: { number: string; name: string };
     expense: { number: string; name: string };
   };
-  copy: BookiLocaleCopy;
   demo: {
     companyName: string;
     lineDescription: string;
   };
+  copy: BookiAccountingCopy;
 };
+
+/** A whole country profile, as Booki ships them: the base and accounting. */
+export type BookiLocaleProfile = BookiBaseLocale & BookiAccountingLocale;

@@ -1,4 +1,9 @@
-import { getBookiProfile, type CountryCode, type BookiLocaleProfile } from "@booki-aui/core/locale";
+import {
+  getBookiProfile,
+  type BookiLocaleInput,
+  type BookiLocaleProfile,
+  type CountryCode,
+} from "@booki-aui/core/locale";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { preloadNorwegian } from "./say.js";
 
@@ -15,8 +20,13 @@ export type BookiLocaleProviderProps = {
   defaultCountry?: CountryCode;
   country?: CountryCode;
   onCountryChange?: (country: CountryCode) => void;
-  /** Profiles for countries Booki does not ship, by code. See `defineProfile`. */
-  profiles?: Record<string, BookiLocaleProfile>;
+  /**
+   * Profiles for countries Booki does not ship, or your own for those it does,
+   * by code. See `defineProfile`. An app outside accounting may give the base
+   * alone (language, format, currency, and any words of its own): the rest
+   * comes from `completeProfile`.
+   */
+  profiles?: Record<string, BookiLocaleProfile | BookiLocaleInput>;
 };
 
 function BookiLocaleProvider({

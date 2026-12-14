@@ -88,6 +88,27 @@ permission. A policy can make more decisions a person's, never fewer: Booki's ow
 person-only decisions, such as `payment.release`, stay a person's whatever a
 policy says.
 
+## Give your own locale
+
+A country profile from Booki also carries accounting's fields: VAT codes, bank
+account and payment reference formats, the chart of accounts. Outside accounting,
+give the base alone: the country, language and currency, and any of the base
+controls' words you want in your own wording.
+
+```tsx
+<BookiLocaleProvider
+  defaultCountry="FI"
+  profiles={{ FI: { country: "FI", locale: "fi-FI", currency: "EUR", copy: { approve: "Vahvista varaus" } } }}
+>
+  {children}
+</BookiLocaleProvider>
+```
+
+`completeProfile` from `@booki-aui/core/locale` fills in the rest from Booki's
+profile for the same country, or from the US one. That includes the words you
+leave out, which are then in English for a country Booki does not ship. The base
+controls read only the base of a profile (`BookiBaseLocale`).
+
 ## Mark the buttons on the screen
 
 ```tsx
@@ -108,6 +129,10 @@ export function BookingActions(props: { onHold: () => void; onConfirm: () => voi
   )
 }
 ```
+
+Use `data-agent-confirm` on a button of its own, as here. `data-person-only` is
+for a decision button inside a component that has agent actions of its own, such
+as release in a payment batch. On a plain button it does not stop the agent.
 
 Give the same policy to the agent's bridge and the access provider, once, at the
 root of the app:

@@ -47,8 +47,11 @@ export function registerPolicy(policy: Pick<Policy, "confirms">): void {
 }
 
 /**
- * The registered sentence of one of a policy's person-only permissions, for a
- * control of your own: `data-person-only={personOnlyFor(booking, "booking.confirm")}`.
+ * The registered sentence of one of a policy's person-only permissions. A
+ * button of its own takes it as
+ * `data-agent-confirm={personOnlyFor(booking, "booking.confirm")}`. Use
+ * `data-person-only` only for a decision button inside a component with agent
+ * actions of its own: on a plain button it does not stop the agent's press.
  * A permission without a sentence is refused, so a button cannot go unmarked in silence.
  */
 export function personOnlyFor<P extends string>(
