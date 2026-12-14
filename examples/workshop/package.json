@@ -1,0 +1,35 @@
+{
+  "name": "@booki-aui/example-workshop",
+  "private": true,
+  "version": "0.0.0",
+  "description": "A car repair workshop with Booki's base alone in Next.js: work orders, extra work an agent drafts and prices, a policy of the workshop's own, and a server guard that keeps approving and cancelling for a person.",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --hostname 127.0.0.1 --port 3300",
+    "build": "next build",
+    "start": "next start --port 3300",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@booki-aui/core": "workspace:*",
+    "@booki-aui/react": "workspace:*",
+    "@booki-aui/styles": "workspace:*",
+    "@ui-sdk/core": "0.1.0-beta.23",
+    "@ui-sdk/react": "0.1.0-beta.23",
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.2.10",
+    "@types/react-dom": "^19.2.3",
+    "jsdom": "^31.0.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  }
+}

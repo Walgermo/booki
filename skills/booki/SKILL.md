@@ -559,6 +559,8 @@ In a booking system, a clinic, a warehouse or any other app, use the base and le
 
 The whole example, tested:
 https://raw.githubusercontent.com/Walgermo/booki/main/docs/other-industries.md
+A whole app on the base alone, with a screen, an agent and a server:
+https://github.com/Walgermo/booki/tree/main/examples/workshop
 
 `@booki-aui/vue`, `svelte`, `solid` and `web` have the same entries. Angular has none yet: its root has every control.
 

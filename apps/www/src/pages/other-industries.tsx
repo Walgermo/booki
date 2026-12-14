@@ -186,6 +186,10 @@ export function OtherIndustriesPage() {
           <a className="site-link" href="https://github.com/Walgermo/booki/blob/main/docs/other-industries.md">
             {t("Read the full guide", "Les hele veiledningen")}
           </a>
+          {" · "}
+          <a className="site-link" href="https://github.com/Walgermo/booki/tree/main/examples/workshop">
+            {t("See a whole app: a car repair workshop", "Se en hel app: et bilverksted")}
+          </a>
         </p>
       </Section>
     </article>
