@@ -535,6 +535,29 @@ Display / human-gated (not domain act targets): `MoneyAmount`, `VoucherLines`,
 `AuditTrail`, `ApprovalGate`, `PaymentConfirm`, `ScaPrompt`, `ExceptionBanner`,
 `CountryToggle`.
 
+### An app outside accounting
+
+Booki is in layers. In a booking system, a clinic, a warehouse or any other app,
+import from the base and leave the domains out:
+
+| Layer | Rules | Server guards | Controls |
+| --- | --- | --- | --- |
+| Base: every industry | `@booki-aui/core/base` | `@booki-aui/core/base/server` | `@booki-aui/react/base` |
+| A domain | `@booki-aui/core/accounting`, `/auditing`, `/sales` | the same entry with `/server` | `@booki-aui/react/accounting`, `/auditing`, `/sales` |
+
+1. List what people do in the app, and ask which of it only a person may do. Do not guess that.
+2. Declare it with `definePolicy` and join it with `basePolicy` through `combinePolicies`
+   (`@booki-aui/core/base`). A person-only permission gets `personOnly: true` and a `confirm` sentence.
+3. Give that one policy to `createBookiAgent({ policy })`, to `BookiAccessProvider`
+   (`roles={policy.roles}`, `dutyRules={policy.dutyRules}`) and to the server's
+   `guard({ actor, policy }, permission, rule)`. Without it, all three use Booki's standard roles and rules.
+4. Mark each of those buttons with `data-agent-confirm={personOnlyFor(policy, "booking.confirm")}`.
+
+The whole example, tested:
+https://raw.githubusercontent.com/Walgermo/booki/main/docs/other-industries.md
+
+Vue, Svelte, Solid, Angular and Web Components have no layer entries yet.
+
 ## 5. Money + audit rules
 
 - Canonical amounts: `{ minor: number, currency }` from `@booki-aui/core` — never floats
@@ -614,7 +637,8 @@ Guards: `guardPostVoucher`, `guardDecideApproval`, `guardApproved`,
 `guardReleasePayments`, `guardClosePeriod`, `guardFinalizeInvoice`,
 `guardSubmitVatReturn`, `guardSignDocument`, and `guard(context, permission, rule)` for your own
 actions. `PERSON_ONLY` decisions (approve, sign off, finalize, release, close,
-submit) are refused for an agent even when its roles allow them.
+submit) are refused for an agent even when its roles allow them. With `policy` in the
+context, the guard takes your app's roles and duty rules and adds its person-only decisions.
 
 **Sign-off with open points:** by default they go with the signature. Set `blockOpenPoints` on `DocumentSignoff` and pass the same `blockOpenPoints` to `guardSignDocument` when your firm refuses a signature until every point is closed. Use the same value in both places: the screen is not a security boundary.
 

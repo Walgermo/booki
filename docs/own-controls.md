@@ -94,6 +94,9 @@ What each piece does:
   only a person may ever press it, wrap the sentence:
   `data-agent-confirm={personOnly("Release payments")}`, and no `allow` can let
   an agent through.
+- **With a policy of your own** (`definePolicy`), take the sentence from it:
+  `data-agent-confirm={personOnlyFor(policy, "booking.confirm")}`. The server
+  guard then refuses the same decision ([other-industries.md](other-industries.md)).
 - Vue, Svelte, Solid and custom elements: the same `definePrimitive`, rendered
   with `createParts` from `@ui-sdk/<framework>/primitive`.
 

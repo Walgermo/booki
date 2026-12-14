@@ -18,6 +18,10 @@ const NB: Record<string, { title?: string; description: string }> = {
     title: "Din første agenthandling",
     description: "Styr en oppgaveknapp gjennom agentbroen, og bruk samme eksempel i din egen React-app.",
   },
+  "other-industries": {
+    title: "Din bransje",
+    description: "Bruk basen uten regnskap, og bestem hva agenten kan gjøre og hva som er forbeholdt mennesker.",
+  },
   examples: {
     title: "Eksempler",
     description:

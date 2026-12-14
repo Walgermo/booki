@@ -70,6 +70,7 @@ Every public page has a share card, 1200 × 630, its title beside a picture of t
 ## Source layout
 
 - `packages/core` — Money, locale, validators, voucher helpers
+- Layers: `base` (every industry), `accounting`, `auditing` and `sales` in core, primitives and react, and the same for core's server guards. The base never imports a domain (`layers.test` checks it). Put a new module in one layer; `docs/other-industries.md` is the guide
 - `packages/react` — Unstyled agent-ready React primitives
 - `packages/styles` — Optional default look (CSS variables + `data-slot`)
 - `packages/icons` — Duotone icons (SVG, markup strings, React `<Icon />`). Style in `icons.yaml`; draw with the draw-icons skill, add each new icon to `packages/icons/categories.json`, then `pnpm icons`.

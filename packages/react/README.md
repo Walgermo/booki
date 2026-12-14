@@ -6,6 +6,8 @@ Agent-first controls for accounting and auditing in React. Each control gives an
 import { AmountField, VoucherComposer, BankReconciliation, createBookiAgent } from "@booki-aui/react"
 ```
 
+Outside accounting, import from `@booki-aui/react/base`: tables, money, approvals, documents, charts, buttons, dialogs and the agent's bridge, with no domain in it. `@booki-aui/react/accounting`, `/auditing` and `/sales` add each domain, and the root exports all of them. Declare your own permissions and person-only decisions with `definePolicy` from `@booki-aui/core/base` and pass them as `createBookiAgent({ policy })`: [Booki outside accounting](https://github.com/Walgermo/booki/blob/main/docs/other-industries.md).
+
 - Amounts are integer minor units, in and out.
 - Posting, paying and approving are marked for a person.
 - Bank details read as `[redacted]` to an agent.

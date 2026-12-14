@@ -22,6 +22,7 @@ const IconsPage = page(() => import("./pages/icons"), "IconsPage");
 const ComponentDocPage = page(() => import("./pages/component-doc"), "ComponentDocPage");
 const ErpPage = page(() => import("./pages/erp"), "ErpPage");
 const FirstActionPage = page(() => import("./pages/first-action"), "FirstActionPage");
+const OtherIndustriesPage = page(() => import("./pages/other-industries"), "OtherIndustriesPage");
 const InstallationPage = page(() => import("./pages/installation"), "InstallationPage");
 const IntroductionPage = page(() => import("./pages/introduction"), "IntroductionPage");
 const DocsShell = page(() => import("./components/docs-shell"), "DocsShell");
@@ -132,6 +133,7 @@ export function App() {
             <Route index element={<IntroductionPage />} />
             <Route path="first-action" element={<FirstActionPage />} />
             <Route path="installation" element={<InstallationPage />} />
+            <Route path="other-industries" element={<OtherIndustriesPage />} />
             <Route path="examples" element={<ExamplesPage />} />
             <Route path="icons" element={<IconsPage />} />
             <Route path="demo" element={<Navigate to="/demo" replace />} />

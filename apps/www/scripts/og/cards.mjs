@@ -46,6 +46,7 @@ const PAGES = {
   "/docs": { kicker: "Documentation", from: "/docs/voucher-composer" },
   "/docs/installation": { kicker: "Documentation", figure: [".code-panel"] },
   "/docs/first-action": { kicker: "Documentation", figure: [".site-sheet"] },
+  "/docs/other-industries": { kicker: "Documentation", figure: [".site-sheet"] },
   "/docs/examples": { kicker: "Documentation", figure: ["section.site-section .min-w-0 > div.grid"] },
   "/docs/icons": { kicker: "Documentation", figure: [".site-icons-grid"] },
   // The page shows the button that opens it; the card shows the dialog.
