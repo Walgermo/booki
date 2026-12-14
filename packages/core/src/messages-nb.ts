@@ -269,6 +269,10 @@ export const NB: Readonly<Record<MessageCode, string>> = {
   "permissions.denied": '"{id}" har ikke lov til "{permission}". Det krever en av disse rollene: {roles}.',
   "permissions.policy-unknown":
     'Policyen "{domain}" bruker "{permission}", som verken den eller en policy den bygger på, har definert. Definert: {known}.',
+  "permissions.policy-confirm":
+    'Policyen "{domain}" gir "{permission}" en bekreftelsessetning, men bare en tillatelse som krever en person (personOnly), kan ha en, og den kan ikke være tom.',
+  "permissions.no-confirm":
+    'Policyen har ingen bekreftelsessetning for "{permission}". Gi den `personOnly: true` og en `confirm`-setning i definePolicy.',
   "attachment.unknown-kind": '"{kind}" er ikke en vedleggstype. Typer: {kinds}.',
   "attachment.id-required": "Et vedlegg må ha en id.",
   "attachment.file-name-required": 'Vedlegget "{id}" må ha et filnavn.',

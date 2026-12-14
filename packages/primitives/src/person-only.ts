@@ -1,3 +1,6 @@
+import type { Policy } from "@booki-aui/core/policy";
+import { permissionsMessages } from "@booki-aui/core/msg/permissions";
+
 /**
  * The sentences Booki puts in `data-agent-confirm` on a person's decisions:
  * approving, signing, confirming, sending, agreeing. `data-agent-confirm` on
@@ -31,4 +34,30 @@ export function isPersonOnly(sentence: unknown): boolean {
   const joined = `; ${sentence}; `;
   for (const known of sentences) if (joined.includes(`; ${known}; `)) return true;
   return false;
+}
+
+/**
+ * Register every `confirm` sentence of a policy (`definePolicy` in
+ * @booki-aui/core), so the screen and the server read one list: the server
+ * guard refuses the permission to an agent, and the agent's bridge refuses the
+ * step that carries the sentence. `createBookiAgent({ policy })` calls this.
+ */
+export function registerPolicy(policy: Pick<Policy, "confirms">): void {
+  for (const sentence of policy.confirms) personOnly(sentence);
+}
+
+/**
+ * The registered sentence of one of a policy's person-only permissions, for a
+ * control of your own: `data-person-only={personOnlyFor(booking, "booking.confirm")}`.
+ * A permission without a sentence is refused, so a button cannot go unmarked in silence.
+ */
+export function personOnlyFor<P extends string>(
+  policy: Pick<Policy<P>, "permissions">,
+  permission: NoInfer<P>,
+): string {
+  // Own entries only: a permission named like an Object method is not inherited.
+  const spec = Object.hasOwn(policy.permissions, permission) ? policy.permissions[permission] : undefined;
+  if (!spec?.personOnly || !spec.confirm?.trim())
+    throw permissionsMessages.error("permissions.no-confirm", { permission });
+  return personOnly(spec.confirm);
 }

@@ -13,6 +13,10 @@ export const PERMISSIONS_EN = {
   "permissions.denied": '"{id}" may not do "{permission}". It takes one of these roles: {roles}.',
   "permissions.policy-unknown":
     'The "{domain}" policy uses "{permission}", which it does not declare and no policy it uses declares. Declared: {known}.',
+  "permissions.policy-confirm":
+    'The "{domain}" policy gives "{permission}" a confirm sentence, but only a permission a person must use (personOnly) can have one, and it cannot be empty.',
+  "permissions.no-confirm":
+    'The policy has no confirm sentence for "{permission}". Give it `personOnly: true` and a `confirm` sentence in definePolicy.',
 } as const;
 
 export const permissionsMessages = /* @__PURE__ */ createMessages(PERMISSIONS_EN);
