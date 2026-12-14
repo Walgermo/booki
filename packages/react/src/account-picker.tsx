@@ -81,7 +81,9 @@ function AccountPicker({
             })}
           </AccountPickerList>
           <AccountPickerEmpty>
-            {profile.locale.startsWith("nb") ? "Ingen kontoer passer søket" : "No accounts match"}
+            {(profile.language ?? profile.locale).toLowerCase().startsWith("nb")
+              ? "Ingen kontoer passer søket"
+              : "No accounts match"}
           </AccountPickerEmpty>
           <AccountPickerControl tabIndex={-1}>
             {state.value === "" ? <option value="" /> : null}

@@ -10,7 +10,7 @@ import {
 } from "@booki-aui/core/vat-return";
 import { createParts, type Parts } from "@ui-sdk/react/primitive";
 import { useAccessFor } from "./access.js";
-import { useBookiLocaleOptional } from "./locale.js";
+import { useBookiLocaleOptional, wordLocale } from "./locale.js";
 import { useSay } from "./say.js";
 import { type VatReturnSubmission, DEFAULT_SNAPSHOT_ROWS, vatReturn } from "@booki-aui/primitives/vat-return";
 
@@ -140,10 +140,10 @@ function VatReturn({
   className,
   "aria-label": ariaLabel,
 }: VatReturnProps) {
-  const { country, profile } = useBookiLocaleOptional();
+  const { language, profile } = useBookiLocaleOptional();
   const say = useSay();
   const access = useAccessFor({ markReady: "vat.prepare", submit: "vat.submit" }, actor);
-  const copy = COPY[country === "NO" ? "NO" : "EN"];
+  const copy = COPY[language === "nb" ? "NO" : "EN"];
   const fmt = (minor: number) => formatMoney(money(minor, profile.currency), { locale: profile.locale });
   return (
     <VatReturnRoot
@@ -179,7 +179,7 @@ function VatReturn({
             <p data-slot="vat-return-status" role="status">
               {copy[state.status]}
               {" · "}
-              {formatPeriod(state.period, profile.locale)}
+              {formatPeriod(state.period, wordLocale(profile))}
               {" · "}
               {due > 0 ? `${copy.toPay} ${fmt(due)}` : due < 0 ? `${copy.toGetBack} ${fmt(-due)}` : copy.nothingDue}
               {who}

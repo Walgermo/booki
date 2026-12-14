@@ -120,9 +120,22 @@ profile for the same country, or from the US one. That includes the words you
 leave out, which are then in English for a country Booki does not ship. The base
 controls read only the base of a profile (`BookiBaseLocale`).
 
-Booki's own controls choose their words by the country code: Norwegian for `NO`,
-English for every other. An English screen for a company in Norway is therefore a
-profile for another code, such as `GB`, with `currency: "NOK"`.
+Booki's own words come in English and Norwegian. They are Norwegian for `NO` and
+English for every other country, unless you choose a language. A company in Norway
+with an English screen keeps its country and sets `language`:
+
+```tsx
+<BookiLocaleProvider country="NO" language="en">
+```
+
+`language` changes words: labels, help lines, refusals, `why()`, and the names of
+months. Money, numbers, VAT and account formats stay the country's. Words of your
+own in `copy` stay as you wrote them. `useBookiLocale().language` reads it, for your
+own texts. A profile can hold it too: `{ country: "NO", locale: "nb-NO", currency:
+"NOK", language: "en" }`.
+
+The agent has a setting of its own, `createBookiAgent({ language })`, for the answers
+it gets. It is English unless you say otherwise, whatever the screen's language.
 
 ## Mark the buttons on the screen
 

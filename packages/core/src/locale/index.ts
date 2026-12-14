@@ -1,6 +1,7 @@
 export type {
   CountryCode,
   BookiCurrency,
+  BookiLanguage,
   BookiAccountingCopy,
   BookiAccountingLocale,
   BookiBaseCopy,
@@ -20,5 +21,7 @@ export {
   completeProfile,
   defineProfile,
   getBookiProfile,
+  inLanguage,
+  profileLanguage,
   type BookiLocaleInput,
 } from "./profiles.js";

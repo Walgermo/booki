@@ -4,11 +4,15 @@ import {
   normalizeOrganizationNumber,
   type OrganizationNumberKind,
 } from "@booki-aui/core/organization-number";
+import type { MessageLanguage } from "@booki-aui/core/msg";
 import { createChange, definePrimitive, dispatch, type PrimitiveContext } from "@ui-sdk/core";
 import { bindInputValidity, asEvent } from "./fields.js";
+import { fieldWord } from "./field-words.js";
 import { inputLockAttrs, isLocked, lockOptions, lockState } from "./lock.js";
 
 export type OrganizationNumberOptions = {
+  /** The language of the field's own words, such as why a number is refused. */
+  language?: MessageLanguage;
   kind?: OrganizationNumberKind;
   value?: string;
   defaultValue?: string;
@@ -20,6 +24,7 @@ export type OrganizationNumberOptions = {
 };
 
 export type OrganizationNumberState = {
+  language: MessageLanguage | undefined;
   kind: OrganizationNumberKind;
   digits: string;
   formatted: string;
@@ -40,6 +45,7 @@ export function deriveState(options: OrganizationNumberOptions): OrganizationNum
     isValid: digits.length === 0 || isValidOrganizationNumber(digits, kind),
     label: options.label ?? (kind === "ein" ? "EIN" : "Organisasjonsnummer"),
     description: options.description ?? (kind === "ein" ? "XX-XXXXXXX" : "9 digits, mod11"),
+    language: options.language,
     ...lockState(options),
   };
 }
@@ -81,6 +87,7 @@ export interface OrganizationNumberApi extends ReturnType<typeof organizationNum
 export const organizationNumber = definePrimitive({
   name: "organization-number",
   options: {
+    language: "string",
     kind: "string",
     value: "string",
     defaultValue: "string",
@@ -93,6 +100,7 @@ export const organizationNumber = definePrimitive({
   state: (options: OrganizationNumberOptions): OrganizationNumberState => deriveState(options),
   sync: (options: OrganizationNumberOptions): Partial<OrganizationNumberState> => {
     const partial: Partial<OrganizationNumberState> = {
+      language: options.language,
       ...lockState(options),
     };
     if (options.kind !== undefined) partial.kind = options.kind;
@@ -136,7 +144,7 @@ export const organizationNumber = definePrimitive({
         ...inputLockAttrs(state),
       }),
       bind: bindInputValidity<OrganizationNumberState>((s) =>
-        s.digits && !s.isValid ? (s.kind === "ein" ? "Invalid EIN" : "Ugyldig organisasjonsnummer") : "",
+        s.digits && !s.isValid ? fieldWord(s.kind === "ein" ? "ein" : "orgnr", s.language) : "",
       ),
       on: {
         input: (event, { api, store }) => {

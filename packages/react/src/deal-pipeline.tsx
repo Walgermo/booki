@@ -12,7 +12,7 @@ import { createParts, type Parts } from "@ui-sdk/react/primitive";
 import type { ReactNode } from "react";
 import type { BookiChangeDetails } from "./change-details.js";
 import { useAccessFor } from "./access.js";
-import { useBookiLocaleOptional } from "./locale.js";
+import { useBookiLocaleOptional, wordLocale } from "./locale.js";
 import { useSay } from "./say.js";
 import { buttonKey, dealPipeline, type PipelineOwner } from "@booki-aui/primitives/deal-pipeline";
 
@@ -118,14 +118,14 @@ function DealPipeline({
   className,
   "aria-label": ariaLabel,
 }: DealPipelineProps) {
-  const { country, profile } = useBookiLocaleOptional();
+  const { language, profile } = useBookiLocaleOptional();
   const say = useSay();
-  const copy = COPY[country === "NO" ? "NO" : "EN"];
+  const copy = COPY[language === "nb" ? "NO" : "EN"];
   const access = useAccessFor({ closeWon: "deal.close", closeLost: "deal.close", reopen: "deal.close" }, actor);
   const money = (minor: number, currency: string) =>
     formatMoney({ minor, currency }, { locale: profile.locale, trimZeroFraction: true });
   const date = (value: string) =>
-    dateTimeFormat(profile.locale, {
+    dateTimeFormat(wordLocale(profile), {
       day: "numeric",
       month: "short",
       year: "numeric",

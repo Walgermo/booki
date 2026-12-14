@@ -87,7 +87,7 @@ const LEAVE_MS = 170;
  */
 export function AgentStatus({ state, label, className, ...props }: AgentStatusProps) {
   const { profile } = useBookiLocaleOptional();
-  const language = profile.locale.toLowerCase().startsWith("nb") ? "nb" : "en";
+  const language = (profile.language ?? profile.locale).toLowerCase().startsWith("nb") ? "nb" : "en";
 
   // Adjusted during render, so the first paint already knows whether this is a change.
   const [shown, setShown] = useState(state);

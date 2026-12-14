@@ -45,8 +45,8 @@ function CurrencySelect({
   ...props
 }: CurrencySelectProps) {
   const { field, rest } = splitFieldAria(props);
-  const { country } = useBookiLocaleOptional();
-  const label = country === "NO" ? "Valuta" : "Currency";
+  const { language } = useBookiLocaleOptional();
+  const label = language === "nb" ? "Valuta" : "Currency";
   return (
     <CurrencySelectRoot
       value={value}

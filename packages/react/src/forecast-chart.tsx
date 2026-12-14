@@ -2,7 +2,7 @@ import { formatMoney } from "@booki-aui/core/money";
 import type { Deal, PipelineStage } from "@booki-aui/core/pipeline";
 import { createParts, type Parts } from "@ui-sdk/react/primitive";
 import { compactMoney, periodName } from "./chart-math.js";
-import { useBookiLocaleOptional } from "./locale.js";
+import { useBookiLocaleOptional, wordLocale } from "./locale.js";
 import { useSay } from "./say.js";
 import {
   derive,
@@ -107,14 +107,15 @@ function ForecastChart({
   className,
   "aria-label": ariaLabel,
 }: ForecastChartProps) {
-  const { country, profile } = useBookiLocaleOptional();
+  const { language, profile } = useBookiLocaleOptional();
   const say = useSay();
-  const copy = COPY[country === "NO" ? "NO" : "EN"];
+  const copy = COPY[language === "nb" ? "NO" : "EN"];
   const code = currency ?? profile.currency;
   const locale = profile.locale;
+  const words = wordLocale(profile);
   const fmt = (minor: number) => formatMoney({ minor, currency: code }, { locale, trimZeroFraction: true });
-  const short = (minor: number) => compactMoney(minor, code, locale);
-  const name = (period: string) => (period.includes("Q") ? period.replace("-", " ") : periodName(period, locale, true));
+  const short = (minor: number) => compactMoney(minor, code, words);
+  const name = (period: string) => (period.includes("Q") ? period.replace("-", " ") : periodName(period, words, true));
   return (
     <ForecastChartRoot
       deals={deals}

@@ -105,9 +105,9 @@ function AgingChart({
   className,
   "aria-label": ariaLabel,
 }: AgingChartProps) {
-  const { country, profile } = useBookiLocaleOptional();
+  const { language, profile } = useBookiLocaleOptional();
   const say = useSay();
-  const copy = COPY[country === "NO" ? "NO" : "EN"];
+  const copy = COPY[language === "nb" ? "NO" : "EN"];
   const locale = profile.locale;
   const fmt = (minor: number) => formatMoney(money(minor, profile.currency), { locale });
   const name = title ?? ariaLabel ?? copy[kind];

@@ -139,8 +139,8 @@ function PaymentBatch({
   "aria-label": ariaLabel,
 }: PaymentBatchProps) {
   const copy = useWorkflowCopy();
-  const { country, profile } = useBookiLocaleOptional();
-  const list = LIST_COPY[country === "NO" ? "NO" : "EN"];
+  const { country, language, profile } = useBookiLocaleOptional();
+  const list = LIST_COPY[language === "nb" ? "NO" : "EN"];
   const say = useSay();
   const access = useAccessFor({ approve: "payment.approve", release: "payment.release" }, actor);
   return (

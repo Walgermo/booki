@@ -42,8 +42,8 @@ function subscribeNorwegian(notify: () => void) {
  * the moment the catalogue takes to load.
  */
 export function useSay(): (text: string) => string {
-  const { country } = useBookiLocaleOptional();
-  const norwegian = country === "NO";
+  const { language } = useBookiLocaleOptional();
+  const norwegian = language === "nb";
   const localize = useSyncExternalStore(
     norwegian ? subscribeNorwegian : subscribeEnglish,
     readLocalize,

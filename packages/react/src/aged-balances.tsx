@@ -201,9 +201,9 @@ function AgedBalances({
   className,
   "aria-label": ariaLabel,
 }: AgedBalancesProps) {
-  const { country, profile } = useBookiLocaleOptional();
+  const { country, language, profile } = useBookiLocaleOptional();
   const say = useSay();
-  const copy = COPY[country === "NO" ? "NO" : "EN"];
+  const copy = COPY[language === "nb" ? "NO" : "EN"];
   const fmt = (minor: number) => formatMoney(money(minor, profile.currency), { locale: profile.locale });
   const bucketName = (bucket: AgingBucket) =>
     bucket.fromDays === undefined

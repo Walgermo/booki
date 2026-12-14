@@ -81,6 +81,7 @@ function AmountField<Empty extends boolean = false>({
       onEmpty={onEmpty}
       currency={currency}
       locale={profile.locale}
+      language={profile.language}
       minMinor={minMinor}
       maxMinor={maxMinor}
       secret={secret}

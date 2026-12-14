@@ -3,7 +3,7 @@ import { createParts, type Parts } from "@ui-sdk/react/primitive";
 import { useId, useState, type ComponentProps } from "react";
 import { localToday } from "@booki-aui/core/financial-date";
 import { FormValue, type BookiFormProps, splitFieldAria } from "./form-props.js";
-import { useBookiLocaleOptional } from "./locale.js";
+import { useBookiLocaleOptional, wordLocale } from "./locale.js";
 import { buildItems, accountingPeriod } from "@booki-aui/primitives/accounting-period-select";
 
 const TAGS = {
@@ -54,7 +54,7 @@ function AccountingPeriodSelect({
   // This year, read once: a render that reads the clock can disagree with the last one.
   const [thisYear] = useState(() => Number(localToday().slice(0, 4)));
   const resolvedYear = year ?? thisYear;
-  const items = buildItems(resolvedYear, granularity, profile.locale);
+  const items = buildItems(resolvedYear, granularity, wordLocale(profile));
   const labelId = useId();
 
   return (
@@ -63,7 +63,7 @@ function AccountingPeriodSelect({
       defaultValue={defaultValue}
       year={resolvedYear}
       granularity={granularity}
-      locale={profile.locale}
+      locale={wordLocale(profile)}
       label={profile.period.label}
       onValueChange={onValueChange}
       disabled={disabled}

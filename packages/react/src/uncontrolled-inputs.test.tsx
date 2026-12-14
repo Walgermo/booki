@@ -92,7 +92,7 @@ describe("other composed inputs work uncontrolled", () => {
     expect(field("iban-field").value.replace(/\s/g, "")).toBe("NO9386011117947");
     fireEvent.input(field("iban-field"), { target: { value: "NO93 8601" } });
     expect(field("iban-field").value.replace(/\s/g, "")).toBe("NO938601");
-    expect(document.body.textContent).toContain("Invalid IBAN");
+    expect(document.body.textContent).toContain("Ugyldig IBAN");
   });
 
   it("OrganizationNumberInput", async () => {

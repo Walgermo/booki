@@ -86,9 +86,9 @@ function BarChart({
   className,
   "aria-label": ariaLabel,
 }: BarChartProps) {
-  const { country, profile } = useBookiLocaleOptional();
+  const { language, profile } = useBookiLocaleOptional();
   const say = useSay();
-  const copy = COPY[country === "NO" ? "NO" : "EN"];
+  const copy = COPY[language === "nb" ? "NO" : "EN"];
   const code = currency ?? profile.currency;
   const locale = profile.locale;
   const fmt = (minor: number) => formatMoney(money(minor, code), { locale });

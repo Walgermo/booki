@@ -201,13 +201,13 @@ function AuditWorkpaper({
   className,
   "aria-label": ariaLabel,
 }: AuditWorkpaperProps) {
-  const { country, profile } = useBookiLocaleOptional();
+  const { language, profile } = useBookiLocaleOptional();
   const say = useSay();
   const access = useAccessFor(
     { drawByPerson: "audit.prepare", signAsPreparer: "audit.prepare", signAsReviewer: "audit.sign-off" },
     actor,
   );
-  const copy = country === "NO" ? COPY.NO : COPY.EN;
+  const copy = language === "nb" ? COPY.NO : COPY.EN;
   const unit = (currency || profile.currency) as typeof profile.currency;
   const fmt = (minor: number) => formatMoney(money(minor, unit), { locale: profile.locale });
   return (

@@ -248,6 +248,7 @@ export const NB: Readonly<Record<MessageCode, string>> = {
   "period.invalid-vat-term": "Ugyldig mva-termin {term}",
   "locale.no-profile":
     'Det finnes ingen profil for landet "{country}". Innebygde: {countries}. Lag din egen med defineProfile og send den inn med `profiles` på provideren.',
+  "locale.no-language": 'Booki har ingen ord på "{language}". Språk: {languages}.',
   "permissions.duty.approve-release": "Den som har godkjent en utbetaling, kan ikke også frigi den.",
   "permissions.duty.post-sign-off": "Den som har bokført, kan ikke kontrollsignere avslutningen av det samme arbeidet.",
   "permissions.duty.invoice-payment": "Den som har godkjent fakturaen, kan ikke godkjenne betalingen av den.",

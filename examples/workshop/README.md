@@ -48,8 +48,9 @@ policy. The page refuses them, and so does the server if the page is bypassed.
   credential and a person's with theirs.
 - **`components/workshop-app.tsx`: cancelling.** A `ConfirmDialog` with the policy's
   sentence. The agent can open the question and close it, not answer it.
-- **`lib/locale.ts`: English and Norwegian.** `completeProfile` takes the language,
-  number format and currency, and fills in the rest.
+- **`lib/locale.ts`: English and Norwegian.** `completeProfile` takes the country,
+  number format and currency, and fills in the rest. The switch at the top sets
+  `language` on `BookiLocaleProvider`: the words change, the workshop stays in Norway.
 - **`test/layers.test.ts`: the base alone.** It fails when a file imports
   `/accounting`, `/auditing`, `/sales` or any entry beside the base.
 

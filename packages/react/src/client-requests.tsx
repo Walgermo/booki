@@ -4,7 +4,7 @@ import type { BookiChangeDetails } from "./change-details.js";
 import { createParts, type Parts } from "@ui-sdk/react/primitive";
 import type { ReactNode } from "react";
 import { useAccessFor } from "./access.js";
-import { useBookiLocaleOptional } from "./locale.js";
+import { useBookiLocaleOptional, wordLocale } from "./locale.js";
 import { useSay } from "./say.js";
 import { buttonKey, clientRequests } from "@booki-aui/primitives/client-requests";
 
@@ -111,15 +111,15 @@ function ClientRequests({
   className,
   "aria-label": ariaLabel,
 }: ClientRequestsProps) {
-  const { country, profile } = useBookiLocaleOptional();
+  const { language, profile } = useBookiLocaleOptional();
   const say = useSay();
-  const copy = COPY[country === "NO" ? "NO" : "EN"];
+  const copy = COPY[language === "nb" ? "NO" : "EN"];
   const access = useAccessFor(
     { send: "request.send", remind: "request.send", accept: "request.decide", reject: "request.decide" },
     actor,
   );
   const date = (value: string) =>
-    dateTimeFormat(profile.locale, {
+    dateTimeFormat(wordLocale(profile), {
       day: "numeric",
       month: "short",
       year: "numeric",

@@ -64,8 +64,8 @@ export type BookiToastsProps = {
  * while the page is hidden; F6 moves focus to them and back.
  */
 function BookiToasts({ toaster, side = "bottom", align = "end", className }: BookiToastsProps) {
-  const { country } = useBookiLocaleOptional();
-  const copy = COPY[country === "NO" ? "NO" : "EN"];
+  const { language } = useBookiLocaleOptional();
+  const copy = COPY[language === "nb" ? "NO" : "EN"];
   return (
     <ToastRegion
       toaster={toaster}
@@ -119,8 +119,8 @@ export type AgentToastOptions = {
  * without their value and cannot be undone.
  */
 function useAgentToasts(agent: AgentBridge | null | undefined, options: AgentToastOptions = {}) {
-  const { country, profile } = useBookiLocaleOptional();
-  const copy = COPY[country === "NO" ? "NO" : "EN"];
+  const { language, profile } = useBookiLocaleOptional();
+  const copy = COPY[language === "nb" ? "NO" : "EN"];
   const latest = useRef({ copy, options, profile });
   // The subscription reads the newest copy and options; write them after render, not during it.
   useLayoutEffect(() => {

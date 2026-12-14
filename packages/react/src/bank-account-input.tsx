@@ -1,3 +1,4 @@
+import { fieldWord } from "@booki-aui/primitives/field-words";
 import { isValidKontonummer } from "@booki-aui/core/kontonummer";
 import { isValidRoutingNumber, isValidUsAccountNumber } from "@booki-aui/core/routing-number";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@ui-sdk/react/field";
@@ -60,7 +61,7 @@ function BankAccountInput({
   ...props
 }: BankAccountInputProps) {
   const { field, rest } = splitFieldAria(props);
-  const { profile } = useBookiLocaleOptional();
+  const { language, profile } = useBookiLocaleOptional();
   const kind = profile.bankAccount.kind;
 
   if (kind === "iban") {
@@ -85,6 +86,7 @@ function BankAccountInput({
     return (
       <BankAccountRoot
         kind="routing-account"
+        language={language}
         routingNumber={routingNumber}
         accountNumber={accountNumber}
         label={profile.bankAccount.label}
@@ -102,21 +104,21 @@ function BankAccountInput({
           return (
             <>
               <Field invalid={routingInvalid}>
-                <FieldLabel>Routing number</FieldLabel>
-                <FieldDescription>9-digit ABA routing number</FieldDescription>
+                <FieldLabel>{fieldWord("routingLabel", language)}</FieldLabel>
+                <FieldDescription>{fieldWord("routingHint", language)}</FieldDescription>
                 <BankAccountRouting id={id} required={required} placeholder="021000021" {...field} />
-                {routingInvalid ? <FieldError>Invalid routing number</FieldError> : null}
+                {routingInvalid ? <FieldError>{fieldWord("routing", language)}</FieldError> : null}
               </Field>
               <Field invalid={accountInvalid}>
-                <FieldLabel>Account number</FieldLabel>
-                <FieldDescription>4–17 digits</FieldDescription>
+                <FieldLabel>{fieldWord("accountLabel", language)}</FieldLabel>
+                <FieldDescription>{fieldWord("accountHint", language)}</FieldDescription>
                 <BankAccountAccount
                   id={id ? `${id}-account` : undefined}
                   required={required}
                   placeholder="123456789"
                   aria-invalid={accountInvalid || undefined}
                 />
-                {accountInvalid ? <FieldError>Invalid account number</FieldError> : null}
+                {accountInvalid ? <FieldError>{fieldWord("account", language)}</FieldError> : null}
               </Field>
               <FormValue
                 name={name ? `${name}.routingNumber` : undefined}
@@ -138,6 +140,7 @@ function BankAccountInput({
   return (
     <BankAccountRoot
       kind="kontonummer"
+      language={language}
       kontonummer={kontonummer}
       label={profile.bankAccount.label}
       description={profile.bankAccount.description}
@@ -155,7 +158,7 @@ function BankAccountInput({
             <FieldLabel>{profile.bankAccount.label}</FieldLabel>
             <FieldDescription>{profile.bankAccount.description}</FieldDescription>
             <BankAccountKontonummer id={id} required={required} placeholder="1234 56 78903" {...field} />
-            {invalid ? <FieldError>Ugyldig kontonummer (mod11)</FieldError> : null}
+            {invalid ? <FieldError>{fieldWord("kontonummer", language)}</FieldError> : null}
             <FormValue name={name} value={state.digits} disabled={disabled} />
           </Field>
         );

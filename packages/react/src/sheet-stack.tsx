@@ -102,8 +102,8 @@ function SheetStack({
   className,
   "aria-label": ariaLabel,
 }: SheetStackProps) {
-  const { country } = useBookiLocaleOptional();
-  const copy = COPY[country === "NO" ? "NO" : "EN"];
+  const { language } = useBookiLocaleOptional();
+  const copy = COPY[language === "nb" ? "NO" : "EN"];
   const [ref, width] = useWidth();
   const baseId = useId();
   useFocusTop(ref);
