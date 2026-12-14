@@ -7,39 +7,40 @@ import type { Activity } from "@booki-aui/core/activity";
 import type { Deal, PipelineStage, StageStay } from "@booki-aui/core/pipeline";
 import type { RecurringAgreement } from "@booki-aui/core/recurring";
 import {
-  ChartOfAccounts,
   useBookiLocale,
-  AgedBalances,
   AgentStatus,
   type AgentStatusState,
-  AgingChart,
   BarChart,
-  CashflowWaterfall,
   DataTable,
   KpiStat,
   TrendChart,
-  AuditFindings,
-  AuditWorkpaper,
   BookiToasts,
-  ClientRequests,
+  ConfirmDialog,
+  DocumentEditor,
+  DocumentSignoff,
+  SheetStack,
+  createToaster,
+} from "@booki-aui/react";
+import {
+  ChartOfAccounts,
+  AgedBalances,
+  AgingChart,
+  CashflowWaterfall,
+  ExpenseClaim,
+  FixedAssetRegister,
+  LedgerTable,
+  SupplierInvoiceInbox,
+  VatReturn,
+} from "@booki-aui/react/accounting";
+import { AuditFindings, AuditWorkpaper, ClientRequests, EvidenceList } from "@booki-aui/react/auditing";
+import {
   DealPipeline,
   FunnelChart,
   ForecastChart,
   RecurringRevenue,
   StageDurationChart,
   ActivityTimeline,
-  ConfirmDialog,
-  DocumentEditor,
-  DocumentSignoff,
-  EvidenceList,
-  SheetStack,
-  createToaster,
-  ExpenseClaim,
-  FixedAssetRegister,
-  LedgerTable,
-  SupplierInvoiceInbox,
-  VatReturn,
-} from "@booki-aui/react";
+} from "@booki-aui/react/sales";
 
 import {
   ASSETS,
@@ -62,7 +63,8 @@ import {
   VAT_TRANSACTIONS,
 } from "@/lib/demo-data";
 import { CASHFLOW, COST_BY_ACCOUNT, COSTS, OPENING, REVENUE, series } from "@/components/erp-dashboard";
-import type { ClientRequest, EditorDocument, Finding, Mention, SignableDocument, StackSheet } from "@booki-aui/react";
+import type { EditorDocument, Mention, SignableDocument, StackSheet } from "@booki-aui/react";
+import type { ClientRequest, Finding } from "@booki-aui/react/auditing";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { useLang } from "@/lib/lang";
 

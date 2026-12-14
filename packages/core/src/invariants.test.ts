@@ -9,6 +9,14 @@ import {
   addMoney,
   decimalFromMinor,
   formatMoney,
+  minorFromDecimal,
+  money,
+  parseAmountText,
+  parseToMinor,
+  subMoney,
+  sumMinorUnits,
+} from "./index.js";
+import {
   generateKid,
   isValidDkCvr,
   isValidEin,
@@ -22,13 +30,7 @@ import {
   kidCheckDigitMod11,
   kontonummerToIban,
   extractNorwegianKontonummer,
-  minorFromDecimal,
-  money,
-  parseAmountText,
-  parseToMinor,
-  subMoney,
-  sumMinorUnits,
-} from "./index.js";
+} from "./accounting.js";
 import { assertPostingAllowed, periodStatusOn, setPeriodStatus, type PeriodStatus } from "./period-lock.js";
 import { periodBounds } from "./period.js";
 import { sumVoucher, voucherIssues, type VoucherLine } from "./voucher.js";

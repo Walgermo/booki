@@ -3,13 +3,13 @@ name: booki
 description: >-
   Installs and wires Booki (@booki-aui/core, @booki-aui/react, @booki-aui/styles) into a
   React 19 (supported), or Vue, Svelte, Solid or Web Components (experimental) app — BookiLocaleProvider,
-  agent-ready accounting primitives, and createBookiAgent. Use when adding Booki, agent-first accounting controls, AmountField,
-  VoucherComposer, bank/KID inputs, or agent-operated ledger UI.
+  agent-ready controls for any industry, the accounting, auditing and sales layers, and createBookiAgent. Use when adding Booki,
+  agent-first business controls, DataTable, AmountField, approvals, VoucherComposer, bank/KID inputs, or agent-operated ledger UI.
 ---
 
 # Booki
 
-Agent-first UI for accounting and auditing.
+Agent-first UI for business apps in any industry, with accounting, auditing and sales as layers.
 Operate controls via `createBookiAgent` — not DOM clicking.
 
 Public skill (this file):
@@ -499,55 +499,59 @@ Use only what the screen needs. Prefer `definePrimitive` entries:
 | Component | Package entry | Agent notes |
 | --- | --- | --- |
 | AmountField | `@booki-aui/react` | `setMinor` — integer minor units; `minMinor` / `maxMinor`; `allowEmpty`: empty reads `value: null`, `setMinor(null)` and `clear` empty it, and `onValueChange` then gets `null` (typed `(minor: number \| null) => void` only with `allowEmpty`). Props: `value`, `defaultValue`, `allowEmpty`, `onValueChange`, `onEmpty`, `minMinor`, `maxMinor`, `currency`, `id`. No `label` prop: name it with an external `<label htmlFor={id}>` (the snapshot reads "Beløp (NOK)"); `aria-invalid`, `aria-describedby` and `aria-errormessage` go to the input. Full table in `packages/react/docs/llms.txt` |
-| VoucherComposer | `@booki-aui/react` | line edits with VAT code, department and project per line; `assertPostable` names what blocks posting; closed lists via `accounts`, `taxCodes`, `departments`, `projects`; a foreign-currency line with `setForeign` (the `foreignFormat` hint gives the order and units) |
-| BankReconciliation | `@booki-aui/react` | agent suggests matches (`suggestMatch`), a person approves; sides must sum equal |
+| VoucherComposer | `@booki-aui/react/accounting` | line edits with VAT code, department and project per line; `assertPostable` names what blocks posting; closed lists via `accounts`, `taxCodes`, `departments`, `projects`; a foreign-currency line with `setForeign` (the `foreignFormat` hint gives the order and units) |
+| BankReconciliation | `@booki-aui/react/accounting` | agent suggests matches (`suggestMatch`), a person approves; sides must sum equal |
 | ApprovalChain | `@booki-aui/react` | agent reads status and who may decide (`assertApproved`); approve/reject/escalate are a person's, checked against limits and levels |
-| PeriodLock | `@booki-aui/react` | agent asks `assertPostingAllowed(date)`; a person closes and locks |
-| CloseChecklist | `@booki-aui/react` | agent does tasks in order (`completeTask`); a second person signs off |
-| InvoiceEditor | `@booki-aui/react` | agent drafts lines, totals are computed; a person finalizes; corrections by credit note |
-| PaymentBatch | `@booki-aui/react` | agent sees payments without account numbers and removes duplicates; two people approve, a person releases |
-| SupplierInvoiceInbox | `@booki-aui/react` | agent corrects extracted fields and proposes coding; a person approves; duplicates are named |
-| EvidenceList | `@booki-aui/react` | agent links and classifies attachments; the entry knows what evidence is missing |
-| ExpenseClaim | `@booki-aui/react` | expenses, mileage and per diem against a policy; exceptions need a second person |
-| LedgerTable | `@booki-aui/react` | trial balance → account → voucher → attached document; read-only; agent can `showVoucher`, `back`, `explainVariance` |
-| AgedBalances | `@booki-aui/react` | receivables or payables by age; agent asks `overdue(minDays)` |
-| VatReturn | `@booki-aui/react` | computed from a schema you supply; agent checks, a person submits |
-| AuditWorkpaper | `@booki-aui/react` | materiality, seeded sample, tick marks; people conclude and sign |
-| AuditFindings | `@booki-aui/react` | findings with basis and evidence; agent drafts and cites, a person confirms or withdraws; confidential text stays unread |
-| ClientRequests | `@booki-aui/react` | requests to the client; agent drafts and records answers, a person sends, reminds and judges; email stays out of the snapshot |
-| FixedAssetRegister | `@booki-aui/react` | schedules and a proposed depreciation run; a person confirms |
-| ChartOfAccounts | `@booki-aui/react` | the whole chart under its classes (NS 4102 on NO); agent `find`s, maps VAT codes and SAF-T standard accounts, and `propose`s accounts; a person commits and activates |
+| PeriodLock | `@booki-aui/react/accounting` | agent asks `assertPostingAllowed(date)`; a person closes and locks |
+| CloseChecklist | `@booki-aui/react/accounting` | agent does tasks in order (`completeTask`); a second person signs off |
+| InvoiceEditor | `@booki-aui/react/accounting` | agent drafts lines, totals are computed; a person finalizes; corrections by credit note |
+| PaymentBatch | `@booki-aui/react/accounting` | agent sees payments without account numbers and removes duplicates; two people approve, a person releases |
+| SupplierInvoiceInbox | `@booki-aui/react/accounting` | agent corrects extracted fields and proposes coding; a person approves; duplicates are named |
+| EvidenceList | `@booki-aui/react/auditing` | agent links and classifies attachments; the entry knows what evidence is missing |
+| ExpenseClaim | `@booki-aui/react/accounting` | expenses, mileage and per diem against a policy; exceptions need a second person |
+| LedgerTable | `@booki-aui/react/accounting` | trial balance → account → voucher → attached document; read-only; agent can `showVoucher`, `back`, `explainVariance` |
+| AgedBalances | `@booki-aui/react/accounting` | receivables or payables by age; agent asks `overdue(minDays)` |
+| VatReturn | `@booki-aui/react/accounting` | computed from a schema you supply; agent checks, a person submits |
+| AuditWorkpaper | `@booki-aui/react/auditing` | materiality, seeded sample, tick marks; people conclude and sign |
+| AuditFindings | `@booki-aui/react/auditing` | findings with basis and evidence; agent drafts and cites, a person confirms or withdraws; confidential text stays unread |
+| ClientRequests | `@booki-aui/react/auditing` | requests to the client; agent drafts and records answers, a person sends, reminds and judges; email stays out of the snapshot |
+| FixedAssetRegister | `@booki-aui/react/accounting` | schedules and a proposed depreciation run; a person confirms |
+| ChartOfAccounts | `@booki-aui/react/accounting` | the whole chart under its classes (NS 4102 on NO); agent `find`s, maps VAT codes and SAF-T standard accounts, and `propose`s accounts; a person commits and activates |
 | DataTable | `@booki-aui/react` | any list: sort, search, filter, pages, columns, selection, totals, CSV; agent reads the page and counts |
-| KpiStat, TrendChart, BarChart, AgingChart, CashflowWaterfall | `@booki-aui/react` | dashboard figures and charts; the agent reads numbers, periods and buckets from the snapshot, never pixels; `drill` to pick a period, bar, bucket or step |
-| BankAccountInput | `@booki-aui/react` | secret; NO kontonummer / US ABA |
-| PaymentReferenceInput | `@booki-aui/react` | secret KID when NO; a US memo is shown unless `secretReference` |
-| OrganizationNumberInput | `@booki-aui/react` | orgnr mod11 / EIN |
-| IbanInput | `@booki-aui/react` | secret; checksum; NO → kontonummer |
-| FinancialDateField | `@booki-aui/react` | invoice / due / posting ISO dates |
-| AccountingPeriodSelect | `@booki-aui/react` | closed year / month / VAT term |
-| InvoiceNumberInput | `@booki-aui/react` | document / invoice number |
-| AttestationStatus | `@booki-aui/react` | `setStatus`; approve/reject via confirm press |
-| TaxCodeSelect | `@booki-aui/react` | closed `items` |
-| AccountPicker | `@booki-aui/react` | closed chart; over 30 accounts are not in the snapshot (`more` gives the count): `query({ within, text })` finds one by number or whole word, and `query({ within, from: 50 })` reads the next 50 |
+| KpiStat, TrendChart, BarChart, AgingChart, CashflowWaterfall | `@booki-aui/react` (KpiStat, TrendChart, BarChart) · `@booki-aui/react/accounting` (AgingChart, CashflowWaterfall) | dashboard figures and charts; the agent reads numbers, periods and buckets from the snapshot, never pixels; `drill` to pick a period, bar, bucket or step |
+| BankAccountInput | `@booki-aui/react/accounting` | secret; NO kontonummer / US ABA |
+| PaymentReferenceInput | `@booki-aui/react/accounting` | secret KID when NO; a US memo is shown unless `secretReference` |
+| OrganizationNumberInput | `@booki-aui/react/accounting` | orgnr mod11 / EIN |
+| IbanInput | `@booki-aui/react/accounting` | secret; checksum; NO → kontonummer |
+| FinancialDateField | `@booki-aui/react/accounting` | invoice / due / posting ISO dates |
+| AccountingPeriodSelect | `@booki-aui/react/accounting` | closed year / month / VAT term |
+| InvoiceNumberInput | `@booki-aui/react/accounting` | document / invoice number |
+| AttestationStatus | `@booki-aui/react/auditing` | `setStatus`; approve/reject via confirm press |
+| TaxCodeSelect | `@booki-aui/react/accounting` | closed `items` |
+| AccountPicker | `@booki-aui/react/accounting` | closed chart; over 30 accounts are not in the snapshot (`more` gives the count): `query({ within, text })` finds one by number or whole word, and `query({ within, from: 50 })` reads the next 50 |
 | CurrencySelect | `@booki-aui/react` | closed NOK/USD |
 
 Display / human-gated (not domain act targets): `MoneyAmount`, `VoucherLines`,
 `AuditTrail`, `ApprovalGate`, `PaymentConfirm`, `ScaPrompt`, `ExceptionBanner`,
 `CountryToggle`.
 
-### An app outside accounting
+### Layers, and an app in another industry
 
-Booki is in layers. In a booking system, a clinic, a warehouse or any other app,
-import from the base and leave the domains out:
+The root of a package is its base: what every industry uses. A domain's controls and rules
+are in its own entry, and TypeScript says "has no exported member" when one is imported from
+the root. Before 0.6 the roots had every layer; to move an app, read
+https://raw.githubusercontent.com/Walgermo/booki/main/docs/migrate-0.6.md
+
+In a booking system, a clinic, a warehouse or any other app, use the base and leave the domains out:
 
 | Layer | Rules | Server guards | Controls |
 | --- | --- | --- | --- |
-| Base: every industry | `@booki-aui/core/base` | `@booki-aui/core/base/server` | `@booki-aui/react/base` |
+| Base: every industry | `@booki-aui/core` | `@booki-aui/core/server` | `@booki-aui/react` |
 | A domain | `@booki-aui/core/accounting`, `/auditing`, `/sales` | the same entry with `/server` | `@booki-aui/react/accounting`, `/auditing`, `/sales` |
 
 1. List what people do in the app, and ask which of it only a person may do. Do not guess that.
 2. Declare it with `definePolicy` and join it with `basePolicy` through `combinePolicies`
-   (`@booki-aui/core/base`). A person-only permission gets `personOnly: true` and a `confirm` sentence.
+   (`@booki-aui/core`). A person-only permission gets `personOnly: true` and a `confirm` sentence.
 3. Give that one policy to `createBookiAgent({ policy })`, to `BookiAccessProvider`
    (`roles={policy.roles}`, `dutyRules={policy.dutyRules}`) and to the server's
    `guard({ actor, policy }, permission, rule)`. Without it, all three use Booki's standard roles and rules.
@@ -556,12 +560,12 @@ import from the base and leave the domains out:
 The whole example, tested:
 https://raw.githubusercontent.com/Walgermo/booki/main/docs/other-industries.md
 
-`@booki-aui/vue`, `svelte`, `solid` and `web` have the same four entries. Angular has none yet.
+`@booki-aui/vue`, `svelte`, `solid` and `web` have the same entries. Angular has none yet: its root has every control.
 
 ## 5. Money + audit rules
 
 - Canonical amounts: `{ minor: number, currency }` from `@booki-aui/core` — never floats
-- Prefer `buildBalancedSalesVoucher` from `@booki-aui/core` for auto-compose
+- Prefer `buildBalancedSalesVoucher` from `@booki-aui/core/accounting` for auto-compose
 - Posting / attestation paths append audit events; use `actor: agent:…` when
   `subscribe` reports `source === "agent"`
 - Irreversible money moves: `data-agent-confirm` + gate in `allow`
@@ -581,11 +585,12 @@ https://raw.githubusercontent.com/Walgermo/booki/main/docs/other-industries.md
 ## 6. The same rules on the server
 
 The controls are for speed and clarity; the API is the gate. Run every write
-through `@booki-aui/core/server` with the caller your sign-in established. Give the
+through the guards in `@booki-aui/core/server` and `@booki-aui/core/accounting/server` with the caller your sign-in established. Give the
 agent its own credential so the server sees `kind: "agent"`.
 
 ```ts
-import { guardPostVoucher, toHttp } from "@booki-aui/core/server"
+import { toHttp } from "@booki-aui/core/server"
+import { guardPostVoucher } from "@booki-aui/core/accounting/server"
 
 export async function POST(request: Request) {
   const actor = await session(request) // { id, kind: "person" | "agent", roles }

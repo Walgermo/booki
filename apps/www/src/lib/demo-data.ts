@@ -1,18 +1,15 @@
 import type {
   ChartAccount,
   ChartTaxCode,
-  AttachmentFile,
-  Attachment,
   ExpenseClaimData,
   ExpensePolicy,
   FixedAsset,
   LedgerEntry,
   OpenItem,
-  PopulationItem,
   SupplierInvoice,
-  TickMark,
   VatTransaction,
-} from "@booki-aui/react";
+} from "@booki-aui/react/accounting";
+import type { AttachmentFile, Attachment, PopulationItem, TickMark } from "@booki-aui/react/auditing";
 
 /** Made-up books for Nordlys AS, October 2026. Shared by the docs previews and the ERP demo. */
 

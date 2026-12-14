@@ -1,6 +1,6 @@
 # Booki for agents
 
-Booki is agent-first UI for accounting and auditing: controls an agent operates by name, under your rules. This catalog names the React package; the same controls, options and actions exist in `@booki-aui/web` (custom elements, `<booki-amount-field>`), `@booki-aui/vue`, `@booki-aui/svelte` and `@booki-aui/solid` (parts such as `AmountField.Root`), all generated from `@booki-aui/primitives`.
+Booki is agent-first UI for business apps in any industry: controls an agent operates by name, under your rules. Accounting, auditing and sales come as layers on the base. This catalog names the React package; the same controls, options and actions exist in `@booki-aui/web` (custom elements, `<booki-amount-field>`), `@booki-aui/vue`, `@booki-aui/svelte` and `@booki-aui/solid` (parts such as `AmountField.Root`), all generated from `@booki-aui/primitives`.
 Agents should operate controls via `createBookiAgent` / `createAgent` — not DOM clicking.
 
 ## Install
@@ -23,15 +23,15 @@ import "@booki-aui/styles"
 
 | Layer | Rules | Server guards | Controls |
 | --- | --- | --- | --- |
-| Base: every industry | `@booki-aui/core/base` | `@booki-aui/core/base/server` | `@booki-aui/react/base` |
+| Base: every industry | `@booki-aui/core` | `@booki-aui/core/server` | `@booki-aui/react` |
 | Accounting | `@booki-aui/core/accounting` | `@booki-aui/core/accounting/server` | `@booki-aui/react/accounting` |
 | Auditing | `@booki-aui/core/auditing` | `@booki-aui/core/auditing/server` | `@booki-aui/react/auditing` |
 | Sales | `@booki-aui/core/sales` | `@booki-aui/core/sales/server` | `@booki-aui/react/sales` |
 
-The base imports no domain. The roots export every layer, and each control keeps its own entry. In an app outside accounting, import from the base and declare the app's own policy:
+The base imports no domain, and the root of a package is its base (`/base` is the same entry). Import a domain's controls from its own entry: `VoucherComposer` is in `@booki-aui/react/accounting`, not in `@booki-aui/react`. Before 0.6 the roots had every layer: https://github.com/Walgermo/booki/blob/main/docs/migrate-0.6.md. In another industry, declare the app's own policy:
 
 ```ts
-import { basePolicy, combinePolicies, definePolicy } from "@booki-aui/core/base"
+import { basePolicy, combinePolicies, definePolicy } from "@booki-aui/core"
 
 const policy = combinePolicies(basePolicy, definePolicy({
   domain: "booking",
@@ -43,7 +43,7 @@ const policy = combinePolicies(basePolicy, definePolicy({
 }))
 ```
 
-Give the same policy to all three: `createBookiAgent({ policy })`, `<BookiAccessProvider roles={policy.roles} dutyRules={policy.dutyRules}>` and `guard({ actor, policy }, "booking.confirm", rule)` from `@booki-aui/core/base/server`. Mark the button with `data-agent-confirm={personOnlyFor(policy, "booking.confirm")}`. A policy can add person-only decisions, never remove Booki's own. The whole example: https://github.com/Walgermo/booki/blob/main/docs/other-industries.md
+Give the same policy to all three: `createBookiAgent({ policy })`, `<BookiAccessProvider roles={policy.roles} dutyRules={policy.dutyRules}>` and `guard({ actor, policy }, "booking.confirm", rule)` from `@booki-aui/core/server`. Mark the button with `data-agent-confirm={personOnlyFor(policy, "booking.confirm")}`. A policy can add person-only decisions, never remove Booki's own. The whole example: https://github.com/Walgermo/booki/blob/main/docs/other-industries.md
 
 ## Agent bridge (finance-tuned)
 
@@ -246,7 +246,7 @@ DocumentEditor file mentions show a file-type icon in the suggestion list. Suppl
 ## Docs
 
 https://github.com/Walgermo/booki (README, skills/booki/SKILL.md)
-https://github.com/Walgermo/booki/blob/main/spec/agent-contract.md (the draft Agent Contract for Accounting UIs; one implementation so far)
+https://github.com/Walgermo/booki/blob/main/spec/agent-contract.md (the draft Agent Contract for Business UIs; one implementation so far)
 
 ## Voucher rules beyond the line
 

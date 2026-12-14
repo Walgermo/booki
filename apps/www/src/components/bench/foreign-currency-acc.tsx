@@ -1,5 +1,6 @@
 import { voucherIssues, type AccountOption, type VoucherLine } from "@booki-aui/core/voucher";
-import { CurrencySelect, DataTable, FinancialDateField, VoucherComposer, useBookiLocale } from "@booki-aui/react";
+import { CurrencySelect, DataTable, useBookiLocale } from "@booki-aui/react";
+import { FinancialDateField, VoucherComposer } from "@booki-aui/react/accounting";
 import { Button } from "@ui-sdk/react/button";
 import { useEffect, useRef, useState } from "react";
 import { useEndState } from "./end-state";

@@ -5,12 +5,12 @@ import {
   actorDeed,
   actorLabel,
   guard,
-  guardReleasePayments,
   type GuardContext,
   type Refusal,
   type ServerActor,
   type Verdict,
 } from "@booki-aui/core/server";
+import { guardReleasePayments } from "@booki-aui/core/accounting/server";
 import { approveSupplierInvoice, rejectSupplierInvoice, type SupplierInvoice } from "@booki-aui/core/supplier-invoice";
 import type { Deed } from "@booki-aui/core/permissions";
 import { CHART, COMPANY, VALUE_DATE, seedInvoices } from "./data";

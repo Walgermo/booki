@@ -50,6 +50,13 @@ export const catalog: CatalogItem[] = [
     install: "",
   },
   {
+    name: "migrate-0-6",
+    title: "Moving to 0.6",
+    description: "The root of each package is now its base. See which imports move, and how to move an app.",
+    group: "Getting started",
+    install: "",
+  },
+  {
     name: "examples",
     title: "Examples",
     description:

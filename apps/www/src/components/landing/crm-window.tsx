@@ -1,11 +1,5 @@
-import {
-  ActivityTimeline,
-  BookiLocaleProvider,
-  DealPipeline,
-  type Activity,
-  type Deal,
-  type PipelineStage,
-} from "@booki-aui/react";
+import { BookiLocaleProvider } from "@booki-aui/react";
+import { ActivityTimeline, DealPipeline, type Activity, type Deal, type PipelineStage } from "@booki-aui/react/sales";
 import { useEffect, useRef, useState } from "react";
 
 import { whenCursorFree } from "@/agent";

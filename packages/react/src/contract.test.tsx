@@ -1,7 +1,13 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import * as library from "./index.js";
+import * as accounting from "./accounting.js";
+import * as auditing from "./auditing.js";
+import * as base from "./base.js";
+import * as sales from "./sales.js";
+
+/** Every layer: the root is only the base. */
+const library = { ...base, ...accounting, ...auditing, ...sales };
 
 /**
  * The public contract of every control: its agent actions, its options, its

@@ -2,32 +2,34 @@ import { formatMoney, money } from "@booki-aui/core/money";
 import { suggestMatches, type BankLine, type OpenPost } from "@booki-aui/core/reconciliation";
 import type { VoucherLine } from "@booki-aui/core/voucher";
 import {
-  AccountPicker,
-  AccountingPeriodSelect,
   AmountField,
   AmountInput,
   ApprovalGate,
-  AttestationStatus,
   AuditTrail,
-  BankReconciliation,
-  BankAccountInput,
   Button,
   CountryToggle,
   CurrencySelect,
   ExceptionBanner,
+  MoneyAmount,
+  useBookiLocale,
+} from "@booki-aui/react";
+import {
+  AccountPicker,
+  AccountingPeriodSelect,
+  BankReconciliation,
+  BankAccountInput,
   FinancialDateField,
   IbanInput,
   InvoiceNumberInput,
-  MoneyAmount,
   OrganizationNumberInput,
   PaymentConfirm,
   PaymentReferenceInput,
   ScaPrompt,
   TaxCodeSelect,
-  useBookiLocale,
   VoucherComposer,
   VoucherLines,
-} from "@booki-aui/react";
+} from "@booki-aui/react/accounting";
+import { AttestationStatus } from "@booki-aui/react/auditing";
 import { Navigate, useParams } from "react-router-dom";
 import { Fragment, Suspense, useMemo, useRef, useState } from "react";
 
@@ -55,7 +57,7 @@ import {
 const FALLBACK_META: PageMeta = {
   title: { en: "Components · Booki", nb: "Komponenter · Booki" },
   description: {
-    en: "Booki's agent-first controls for accounting and auditing.",
+    en: "Booki's agent-first controls for business apps.",
     nb: "Bookis agent-first kontroller for regnskap og revisjon.",
   },
 };

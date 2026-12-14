@@ -62,7 +62,7 @@ const cases = {
   LedgerTable: 'export { LedgerTable } from "@booki-aui/react/ledger-table";',
   VoucherComposer: 'export { VoucherComposer } from "@booki-aui/react/voucher-composer";',
   "parseToMinor (core/money)": 'export { parseToMinor } from "@booki-aui/core/money";',
-  "isValidKid (core)": 'export { isValidKid } from "@booki-aui/core";',
+  "isValidKid (core)": 'export { isValidKid } from "@booki-aui/core/accounting";',
   "every control (react index)": 'export * from "@booki-aui/react";',
 };
 for (const [name, contents] of Object.entries(cases)) {

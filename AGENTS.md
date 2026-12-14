@@ -2,12 +2,13 @@
 
 ## Product concept
 
-**Booki** (Accounting UI-SDK) is an **agent-first** design system for **accounting and auditing**:
+**Booki** is an **agent contract for business UIs**, with the controls, rules and server guard that keep it. People and agents work in the same screens, in any industry. Accounting, auditing and sales are the domain layers that come with it:
 
 - Distribution = **npm packages** (`@booki-aui/core`, `@booki-aui/react`, `@booki-aui/styles`)
 - Behavior = **UI SDK** primitives/behaviors (`@ui-sdk/core` / `@ui-sdk/react` `0.1.0-beta.23`)
 - Scope = **global** with **country profiles** (Norway `NO`, United States `US`)
-- Domain = money, vouchers, bank/payment refs, attestation, audit trail
+- Base = what every industry uses: money, tables, documents and sign-off, approval chains, roles, policies, and the agent's bridge, cursor and proposals. It is the root of every package (`@booki-aui/core`, `@booki-aui/react`)
+- Domains = `/accounting` (vouchers, invoices, payments, bank, periods, VAT), `/auditing` (workpapers, findings, evidence, attestation) and `/sales` (pipeline, activities, forecast). Another industry declares its own policy on the base: `docs/other-industries.md`
 
 Agents should prefer operating controls via the UI SDK agent bridge over DOM clicking.
 
@@ -21,7 +22,7 @@ Before using ui-sdk locally:
 2. Read `node_modules/@ui-sdk/react/docs/llms.txt`.
 3. Prefer `createBookiAgent` / `attachAudit` from `@booki-aui/react` (wraps `createAgent`).
 4. Bridge: `snapshot`, `act`, `query`, `subscribe`, `registerTools` — see https://ui-sdk.dev/docs/agents/connect-an-agent/reference
-5. Domain primitives via `definePrimitive`: `AmountField`, `VoucherComposer`, `BankAccountInput`, `PaymentReferenceInput`, `TaxCodeSelect`, `AccountPicker`, `CurrencySelect`, `OrganizationNumberInput`, `IbanInput`, `FinancialDateField`, `AccountingPeriodSelect`, `InvoiceNumberInput`, `AttestationStatus`, `BankReconciliation`, `ApprovalChain`, `PeriodLock`, `CloseChecklist`, `InvoiceEditor`, `PaymentBatch`, `SupplierInvoiceInbox`, `EvidenceList`, `ExpenseClaim`, `LedgerTable`, `AgedBalances`, `VatReturn`, `AuditWorkpaper`, `FixedAssetRegister`, `ChartOfAccounts`, and for sales `DealPipeline`, `ActivityTimeline`, `FunnelChart`, `ForecastChart`, `RecurringRevenue`, `StageDurationChart`. Prefer `proposeChanges` / `createBookiHistory` for propose → allow → commit.
+5. Primitives via `definePrimitive`, in the base, accounting and auditing: `AmountField`, `VoucherComposer`, `BankAccountInput`, `PaymentReferenceInput`, `TaxCodeSelect`, `AccountPicker`, `CurrencySelect`, `OrganizationNumberInput`, `IbanInput`, `FinancialDateField`, `AccountingPeriodSelect`, `InvoiceNumberInput`, `AttestationStatus`, `BankReconciliation`, `ApprovalChain`, `PeriodLock`, `CloseChecklist`, `InvoiceEditor`, `PaymentBatch`, `SupplierInvoiceInbox`, `EvidenceList`, `ExpenseClaim`, `LedgerTable`, `AgedBalances`, `VatReturn`, `AuditWorkpaper`, `FixedAssetRegister`, `ChartOfAccounts`, and for sales `DealPipeline`, `ActivityTimeline`, `FunnelChart`, `ForecastChart`, `RecurringRevenue`, `StageDurationChart`. Prefer `proposeChanges` / `createBookiHistory` for propose → allow → commit.
 6. Mark irreversible steps with `data-agent-confirm`; gate them in `allow`. Bank/KID/IBAN are secret. Attestation approve/reject/escalate need a person.
 7. Booki skill: `skills/booki/SKILL.md` (`npx skills add Walgermo/booki --skill booki`). Catalog: `packages/react/docs/llms.txt`.
 
@@ -69,8 +70,8 @@ Every public page has a share card, 1200 × 630, its title beside a picture of t
 
 ## Source layout
 
-- `packages/core` — Money, locale, validators, voucher helpers
-- Layers: `base` (every industry), `accounting`, `auditing` and `sales` in core, primitives and react, and the same for core's server guards. The base never imports a domain (`layers.test` checks it). Put a new module in one layer; web, vue, svelte and solid get theirs from the primitives' barrels when you regenerate; `docs/other-industries.md` is the guide
+- `packages/core` — The rules, with no framework: money, locale, tables, approvals and policies, and each domain's on top
+- Layers: `base` (every industry), `accounting`, `auditing` and `sales` in core, primitives and react, and the same for core's server guards. The base never imports a domain, and a package root exports exactly the base (`layers.test` checks both, so never export a domain from an `index.ts`). `@booki-aui/angular` is the exception: its root still has every control. Put a new module in one layer; web, vue, svelte and solid get theirs from the primitives' barrels when you regenerate; `docs/other-industries.md` is the guide
 - `packages/react` — Unstyled agent-ready React primitives
 - `packages/styles` — Optional default look (CSS variables + `data-slot`)
 - `packages/icons` — Duotone icons (SVG, markup strings, React `<Icon />`). Style in `icons.yaml`; draw with the draw-icons skill, add each new icon to `packages/icons/categories.json`, then `pnpm icons`.
@@ -80,13 +81,15 @@ Use generic workflow terms and original artwork when reviewing icon coverage aga
 
 ERP adapters are out of scope — apps integrate ERPs themselves.
 
-## Accounting UX rules
+## UX rules
+
+The ones that name vouchers, postings, payments or periods are the accounting layer's. The rest hold in every layer.
 
 - Amounts: integer minor units via `Money` / `AmountField` (tabular nums, format on blur; agent `setMinor`)
 - Every posting/attestation path should append an **audit** event (include `actor: agent:…` when the bridge drove the change; prefer `attachAudit` / `subscribe` with `source === "agent"`)
 - Voucher lines must show debit/credit balance (`VoucherComposer` for agent edits; `VoucherLines` read-only)
 - Payments / posts that need a person: `data-agent-confirm` + `createBookiAgent({ allow })`
-- Approving, signing off, finalizing and releasing are a person's buttons and never in `agent.actions`. On the server, `@booki-aui/core/server` refuses them for `kind: "agent"` (`PERSON_ONLY`); every write route goes through a guard Pass `actor` so the decision is recorded as that person's
+- Approving, signing off, finalizing and releasing are a person's buttons and never in `agent.actions`. On the server, `@booki-aui/core/server` refuses them for `kind: "agent"` (`PERSON_ONLY`); every write route goes through a guard. Pass `actor` so the decision is recorded as that person's
 - A person's click passes its DOM event into `change(key, value, { reason, event })`, so ui-sdk reports the real source
 - Never name a state key `error` for a message to the person: ui-sdk reads it as a failed action. Use `refusal`
 - `data-agent-secret` on any part marks the component as private. Keep secrets out of `controlled`; the bridge can expose presentation state such as `open` or `visible`. Mark a plain element when it alone displays a secret

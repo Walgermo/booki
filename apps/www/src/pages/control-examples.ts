@@ -38,7 +38,7 @@ import { MoneyAmount } from "@booki-aui/react"
     "Viser 125,00 NOK med språkinnstillingene fra provideren. Bruk Money-verdien (12500 øre) i beregninger.",
   ),
   "voucher-lines": jsx(
-    `import { VoucherLines } from "@booki-aui/react"
+    `import { VoucherLines } from "@booki-aui/react/accounting"
 
 <VoucherLines lines={[
   { id: "1", account: "1500", debitMinor: 12500, creditMinor: 0 },

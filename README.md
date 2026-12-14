@@ -27,7 +27,7 @@ which actions are available and when a person needs to approve a change.
 Use Booki's general-purpose controls for forms, tables, and documents, or build
 on its specialized components for sales, accounting, and auditing. Another
 industry takes the base and declares its own rules:
-[Booki outside accounting](docs/other-industries.md).
+[Booki in your industry](docs/other-industries.md).
 
 <br>
 
@@ -94,32 +94,47 @@ separation of duties and the books, and answers with a status and the same
 sentence the control showed:
 
 ```ts
-import { guardPostVoucher, toHttp } from "@booki-aui/core/server"
+import { toHttp } from "@booki-aui/core/server"
+import { guardPostVoucher } from "@booki-aui/core/accounting/server"
 
 const verdict = guardPostVoucher({ actor, locale: "nb" }, { lines, date, rules: { periods, accounts } })
 const { status, body } = toHttp(verdict) // 200, or 401/403/409/422 with a reason
 ```
 
-Booki is in layers. `@booki-aui/core/base` and `@booki-aui/react/base` hold what
-every industry uses; `/accounting`, `/auditing` and `/sales` add each domain.
-`definePolicy` declares your own permissions, the decisions only a person may
-take and the roles, and the screen and the server guard read the same list.
+Booki is in layers. `@booki-aui/core` and `@booki-aui/react` hold what every
+industry uses. Accounting, auditing and sales come with it as layers of their
+own, such as `@booki-aui/react/accounting`. `definePolicy` declares your own
+permissions, the decisions only a person may take and the roles, and the screen
+and the server guard read the same list.
+
+Coming from 0.5, where the root had every layer? See
+[Moving to 0.6](docs/migrate-0.6.md).
 
 ## What it guarantees
 
+In every industry:
+
 | Rule | How |
 | --- | --- |
-| Money is whole minor units | A fraction is refused at the action, before it reaches a voucher. |
+| Money is whole minor units | A fraction is refused at the action, before it is stored. |
+| People approve what is theirs to approve | A decision your policy or a Booki layer gives to people is refused to an agent, on the screen and on the server. |
+| Approval takes the right people | Levels, amount limits and substitutes. The requester cannot approve. |
+| The agent's work is visible | A cursor, presence, proposals a person keeps or reverts, and a mark on what it set. |
+| A refusal says what to do | It names the valid choices or the role to ask, in English or Norwegian. |
+
+With the accounting layer:
+
+| Rule | How |
+| --- | --- |
 | A voucher balances or it is not posted | `assertPostable` names the difference and any missing dimension. |
 | Codes come from closed lists | Accounts, VAT codes, departments and projects. The error lists valid ones. |
-| People approve what leaves the account | Approving, signing off, releasing and confirming are a person's, whatever the app allows. |
+| People approve what leaves the account | Approving, finalizing and releasing are a person's, whatever the app allows. |
 | Bank details stay unread | Account numbers, IBAN and KID read as `[redacted]` to an agent. |
-| The agent's work is visible | A cursor, presence, proposals a person keeps or reverts, and a mark on what it set. |
 | Closed periods stay closed | A voucher dated in a closed period is not postable; a locked period never reopens. |
-| Approval takes the right people | Levels, amount limits and substitutes. The requester cannot approve; who approves a payment cannot release it. |
+| Duties stay separate | Whoever approves a payment cannot release it. |
 | A fixed invoice stays fixed | Totals come from the lines. After finalizing, corrections are credit notes. |
 
-Booki implements a draft specification, [the Agent Contract for Accounting
+Booki implements a draft specification, [the Agent Contract for Business
 UIs](spec/agent-contract.md): what a screen gives an agent, what stays with a
 person, how every step is recorded and how the server checks it again. The
 [conformance suite in @booki-aui/readiness](packages/readiness/README.md#conformance-suite)

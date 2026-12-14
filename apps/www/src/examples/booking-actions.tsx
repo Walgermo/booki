@@ -1,4 +1,4 @@
-import { Button, personOnlyFor } from "@booki-aui/react/base";
+import { Button, personOnlyFor } from "@booki-aui/react";
 import { bookingPolicy } from "./booking-policy";
 
 export function BookingActions(props: { onHold: () => void; onConfirm: () => void }) {

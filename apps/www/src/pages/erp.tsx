@@ -17,34 +17,35 @@ import {
   BookiAccessProvider,
   personOnly,
   BookiLocaleProvider,
-  AgedBalances,
   AgentPresence,
   AgentStatus,
   DataTable,
   type DataTableColumn,
-  AuditWorkpaper,
-  EvidenceList,
+  ApprovalChain,
+  useBookiLocale,
+  type AgentPresenceController,
+  type ApprovalLevel,
+  type ApprovalRequest,
+} from "@booki-aui/react";
+import {
+  AgedBalances,
   ExpenseClaim,
   FixedAssetRegister,
   LedgerTable,
   SupplierInvoiceInbox,
   VatReturn,
-  ApprovalChain,
   BankReconciliation,
   CloseChecklist,
   InvoiceEditor,
   PaymentBatch,
   PeriodLock,
-  useBookiLocale,
   VoucherComposer,
-  type AgentPresenceController,
-  type ApprovalLevel,
-  type ApprovalRequest,
   type CloseTask,
   type Invoice,
   type PaymentBatchData,
   type PeriodState,
-} from "@booki-aui/react";
+} from "@booki-aui/react/accounting";
+import { AuditWorkpaper, EvidenceList } from "@booki-aui/react/auditing";
 import { Button as GateButton } from "@ui-sdk/react/button";
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";

@@ -14,7 +14,7 @@ import {
   type Deal,
   type PipelineStage,
 } from "./pipeline.js";
-import { guardCloseDeal } from "./server.js";
+import { guardCloseDeal } from "./sales-server.js";
 
 const stages: PipelineStage[] = [
   { id: "lead", name: "Lead", probability: 10 },

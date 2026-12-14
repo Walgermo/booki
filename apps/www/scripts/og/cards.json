@@ -219,6 +219,10 @@
     "page": "Ledger (LedgerTable) · Booki",
     "alt": "Booki · Vouchers and ledger: Ledger, beside a picture of the page"
   },
+  "/docs/migrate-0-6": {
+    "page": "Moving to 0.6 · Booki",
+    "alt": "Booki · Documentation: Moving to 0.6, beside a picture of the page"
+  },
   "/docs/money": {
     "page": "Money helpers (Money) · Booki",
     "alt": "Booki · Money: Money helpers, beside a picture of the page"

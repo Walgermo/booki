@@ -8,14 +8,8 @@
  * gives an agent a credential of its own so the server knows it is an agent.
  */
 import { approveBatch, type PaymentBatch } from "@booki-aui/core/payment-batch";
-import {
-  guardDecideApproval,
-  guardPostVoucher,
-  guardReleasePayments,
-  toHttp,
-  type GuardContext,
-  type ServerActor,
-} from "@booki-aui/core/server";
+import { guardDecideApproval, toHttp, type GuardContext, type ServerActor } from "@booki-aui/core/server";
+import { guardPostVoucher, guardReleasePayments } from "@booki-aui/core/accounting/server";
 import type { ApprovalLevel, ApprovalRequest } from "@booki-aui/core/approval";
 import { createVoucherLine, type VoucherLine } from "@booki-aui/core/voucher";
 

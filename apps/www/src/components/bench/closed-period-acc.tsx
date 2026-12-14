@@ -1,6 +1,7 @@
 import { assertPostingAllowed, type PeriodState } from "@booki-aui/core/period-lock";
 import { voucherIssues, type AccountOption, type VoucherLine } from "@booki-aui/core/voucher";
-import { FinancialDateField, PeriodLock, VoucherComposer, useBookiLocale } from "@booki-aui/react";
+import { useBookiLocale } from "@booki-aui/react";
+import { FinancialDateField, PeriodLock, VoucherComposer } from "@booki-aui/react/accounting";
 import { Button } from "@ui-sdk/react/button";
 import { Input } from "@ui-sdk/react/input";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";

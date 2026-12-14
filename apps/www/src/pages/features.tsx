@@ -1,13 +1,12 @@
+import { AmountField, TextLink } from "@booki-aui/react";
 import {
   AccountPicker,
-  AmountField,
   BankAccountInput,
   FinancialDateField,
   OrganizationNumberInput,
   PaymentReferenceInput,
   TaxCodeSelect,
-  TextLink,
-} from "@booki-aui/react";
+} from "@booki-aui/react/accounting";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 

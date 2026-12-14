@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import * as accounting from "./accounting.js";
 import * as auditing from "./auditing.js";
 import * as base from "./base.js";
-import * as everything from "./index.js";
+import * as root from "./index.js";
 import * as sales from "./sales.js";
 
 /**
@@ -154,7 +154,7 @@ describe("the React controls' layers", () => {
     }
   });
 
-  it("names each export in one layer, and the root is all of them", () => {
+  it("names each export in one layer", () => {
     const layers = { base, accounting, auditing, sales };
     const seen = new Map<string, string>();
     for (const [layer, entry] of Object.entries(layers)) {
@@ -163,6 +163,12 @@ describe("the React controls' layers", () => {
         seen.set(name, layer);
       }
     }
-    expect(Object.keys(everything).sort()).toEqual([...seen.keys()].sort());
+  });
+
+  it("gives the root exactly the base", () => {
+    expect(Object.keys(root).sort()).toEqual(Object.keys(base).sort());
+    // The types too: the root may re-export nothing but the base.
+    const source = readFileSync(path.join(SRC, "index.ts"), "utf8");
+    expect([...source.matchAll(/^export [^\n]*/gm)].map(String)).toEqual(['export * from "./base.js";']);
   });
 });

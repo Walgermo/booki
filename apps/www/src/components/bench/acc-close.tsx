@@ -1,14 +1,8 @@
 import type { CloseTask } from "@booki-aui/core/close";
 import { assertPostingAllowed, type PeriodState } from "@booki-aui/core/period-lock";
 import { voucherIssues, type AccountOption, type VoucherLine } from "@booki-aui/core/voucher";
-import {
-  CloseChecklist,
-  DataTable,
-  FinancialDateField,
-  PeriodLock,
-  VoucherComposer,
-  useBookiLocale,
-} from "@booki-aui/react";
+import { DataTable, useBookiLocale } from "@booki-aui/react";
+import { CloseChecklist, FinancialDateField, PeriodLock, VoucherComposer } from "@booki-aui/react/accounting";
 import { Button } from "@ui-sdk/react/button";
 import { useEffect, useRef, useState } from "react";
 

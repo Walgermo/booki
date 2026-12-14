@@ -1,4 +1,5 @@
-import { AgingChart, BarChart, KpiStat, TrendChart } from "@booki-aui/react";
+import { BarChart, KpiStat, TrendChart } from "@booki-aui/react";
+import { AgingChart } from "@booki-aui/react/accounting";
 
 import { COSTS, REVENUE, series } from "@/components/erp-dashboard";
 import { RECEIVABLES } from "@/lib/demo-data";

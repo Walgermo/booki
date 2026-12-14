@@ -1,14 +1,13 @@
 import { money } from "@booki-aui/core/money";
+import { BookiLocaleProvider, MoneyAmount } from "@booki-aui/react";
 import {
   AccountingPeriodSelect,
-  BookiLocaleProvider,
   FinancialDateField,
   InvoiceNumberInput,
-  MoneyAmount,
   VoucherComposer,
   type AccountOption,
   type VoucherLine,
-} from "@booki-aui/react";
+} from "@booki-aui/react/accounting";
 import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { cursor, setStepPolicy, whenCursorFree } from "@/agent";

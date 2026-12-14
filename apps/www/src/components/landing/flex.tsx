@@ -1,4 +1,5 @@
-import { AmountField, BankAccountInput, BookiLocaleProvider, TaxCodeSelect } from "@booki-aui/react";
+import { AmountField, BookiLocaleProvider } from "@booki-aui/react";
+import { BankAccountInput, TaxCodeSelect } from "@booki-aui/react/accounting";
 import { elementOf } from "@ui-sdk/react/observe";
 import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from "@ui-sdk/react/segmented-control";
 import { useEffect, useRef, useState, type CSSProperties } from "react";

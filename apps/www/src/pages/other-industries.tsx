@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { InstallBlock } from "@/components/install-block";
 import { OnThisPage } from "@/components/on-this-page";
 import { Section } from "@/components/section";
@@ -18,7 +19,7 @@ const META = {
 
 const LAYERS = [
   {
-    entry: "/base",
+    entry: "@booki-aui/react",
     en: "Every industry: money, tables, documents and sign-off, approval chains, charts, buttons and dialogs, and the agent's bridge, cursor and log.",
     nb: "Alle bransjer: penger, tabeller, dokumenter og signering, godkjenningskjeder, grafer, knapper og dialoger, og agentens bro, peker og logg.",
   },
@@ -44,7 +45,7 @@ const ASK = `const press = (ref) => window.agent.act({ steps: [{ ref, action: "p
 console.log(await press("Hold 14:00"))
 console.log(await press("Confirm booking"))`;
 
-const ROOT = `import { BookiAccessProvider, createBookiAgent } from "@booki-aui/react/base"
+const ROOT = `import { BookiAccessProvider, createBookiAgent } from "@booki-aui/react"
 import { bookingPolicy } from "./booking-policy"
 
 createBookiAgent({ policy: bookingPolicy })
@@ -53,7 +54,7 @@ createBookiAgent({ policy: bookingPolicy })
   {children}
 </BookiAccessProvider>`;
 
-const SERVER = `import { guard, toHttp } from "@booki-aui/core/base/server"
+const SERVER = `import { guard, toHttp } from "@booki-aui/core/server"
 import { bookingPolicy } from "./booking-policy"
 
 // actor comes from your sign-in: { id, kind: "person" | "agent", roles }
@@ -103,13 +104,19 @@ export function OtherIndustriesPage() {
           ))}
         </dl>
         <p className="mt-5">
-          {t("The entries are in ", "Inngangene finnes i ")}
-          <code>@booki-aui/core</code>, <code>@booki-aui/primitives</code> {t("and", "og")}{" "}
-          <code>@booki-aui/react</code>
           {t(
-            ". So do the packages for other frameworks. Existing imports work as before.",
-            ". Pakkene for andre rammeverk har dem også. Importene du allerede har, virker som før.",
+            "The base is the root of each package, and a domain is an entry of its own: ",
+            "Basen er hovedinngangen i hver pakke, og hvert fagområde har sin egen inngang: ",
           )}
+          <code>@booki-aui/react/accounting</code>.{" "}
+          {t(
+            "The rules and the packages for other frameworks are divided the same way. Coming from an earlier version? ",
+            "Reglene og pakkene for andre rammeverk er delt på samme måte. Kommer du fra en tidligere versjon? ",
+          )}
+          <Link className="site-link" to="/docs/migrate-0-6">
+            {t("See what moved", "Se hva som er flyttet")}
+          </Link>
+          .
         </p>
       </Section>
       <Section
