@@ -5,6 +5,7 @@ import * as accounting from "./accounting.js";
 import * as auditing from "./auditing.js";
 import * as base from "./base.js";
 import * as everything from "./index.js";
+import * as messages from "./messages.js";
 import * as sales from "./sales.js";
 import * as accountingServer from "./accounting-server.js";
 import * as auditingServer from "./auditing-server.js";
@@ -20,12 +21,16 @@ import * as server from "./server.js";
 const SRC = path.dirname(new URL(import.meta.url).pathname);
 const LAYERS = { base: "base.ts", accounting: "accounting.ts", auditing: "auditing.ts", sales: "sales.ts" } as const;
 
-/** The modules a file imports or re-exports, as paths relative to src (without `.ts`). */
+/**
+ * The modules a file imports or re-exports at run time, as paths relative to
+ * src (without `.ts`). `import type` and `export type` load nothing, so they
+ * are left out.
+ */
 function importsOf(file: string): string[] {
   const text = readFileSync(path.join(SRC, `${file}.ts`), "utf8");
-  return [...text.matchAll(/from "(\.{1,2}\/[^"]+)\.js"/g)].map((m) =>
-    path.posix.normalize(path.posix.join(path.posix.dirname(file), m[1]!)),
-  );
+  return [...text.matchAll(/^(?:import|export)(\s+type\b)?[^;]*?from "(\.{1,2}\/[^"]+)\.js"/gm)]
+    .filter((m) => !m[1])
+    .map((m) => path.posix.normalize(path.posix.join(path.posix.dirname(file), m[2]!)));
 }
 
 /** Every module a file reaches through its imports, itself left out. */
@@ -65,6 +70,13 @@ describe("core's layers", () => {
     }
   });
 
+  it("keeps the whole message catalogue out of the base", () => {
+    const reached = reach("base");
+    for (const catalogue of ["messages", "messages-en", "messages-nb", "msg"]) {
+      expect(reached.has(catalogue), `base reaches ${catalogue}`).toBe(false);
+    }
+  });
+
   it("keeps the domains apart", () => {
     for (const domain of ["accounting", "auditing", "sales"] as const) {
       const reached = reach(domain);
@@ -76,9 +88,10 @@ describe("core's layers", () => {
     }
   });
 
-  it("gives the root exactly what the layers give together, and the standard policy", () => {
+  it("gives the root exactly what the layers give together, the standard policy and the messages", () => {
     const together = new Set([
       "standardPolicy",
+      ...Object.keys(messages),
       ...Object.keys(base),
       ...Object.keys(accounting),
       ...Object.keys(auditing),
