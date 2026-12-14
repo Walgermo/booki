@@ -42,6 +42,14 @@ export const catalog: CatalogItem[] = [
     install: "",
   },
   {
+    name: "other-industries",
+    title: "Your industry",
+    description:
+      "Take the base without accounting, and declare what your app's agent may do and what stays with people.",
+    group: "Getting started",
+    install: "",
+  },
+  {
     name: "examples",
     title: "Examples",
     description:

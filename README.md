@@ -25,7 +25,9 @@ update a sales pipeline, or propose an edit in a document. Your app decides
 which actions are available and when a person needs to approve a change.
 
 Use Booki's general-purpose controls for forms, tables, and documents, or build
-on its specialized components for sales, accounting, and auditing.
+on its specialized components for sales, accounting, and auditing. Another
+industry takes the base and declares its own rules:
+[Booki outside accounting](docs/other-industries.md).
 
 <br>
 
@@ -97,6 +99,11 @@ import { guardPostVoucher, toHttp } from "@booki-aui/core/server"
 const verdict = guardPostVoucher({ actor, locale: "nb" }, { lines, date, rules: { periods, accounts } })
 const { status, body } = toHttp(verdict) // 200, or 401/403/409/422 with a reason
 ```
+
+Booki is in layers. `@booki-aui/core/base` and `@booki-aui/react/base` hold what
+every industry uses; `/accounting`, `/auditing` and `/sales` add each domain.
+`definePolicy` declares your own permissions, the decisions only a person may
+take and the roles, and the screen and the server guard read the same list.
 
 ## What it guarantees
 

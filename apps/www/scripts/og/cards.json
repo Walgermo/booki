@@ -231,6 +231,10 @@
     "page": "Organisation number (OrganizationNumberInput) · Booki",
     "alt": "Booki · Companies and dates: Organisation number, beside a picture of the page"
   },
+  "/docs/other-industries": {
+    "page": "Booki in your industry · Booki",
+    "alt": "Booki · Documentation: Booki in your industry, beside a picture of the page"
+  },
   "/docs/payment-batch": {
     "page": "Payment batch (PaymentBatch) · Booki",
     "alt": "Booki · Bank and payments: Payment batch, beside a picture of the page"
