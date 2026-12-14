@@ -6,6 +6,11 @@ import * as auditing from "./auditing.js";
 import * as base from "./base.js";
 import * as everything from "./index.js";
 import * as sales from "./sales.js";
+import * as accountingServer from "./accounting-server.js";
+import * as auditingServer from "./auditing-server.js";
+import * as salesServer from "./sales-server.js";
+import * as baseServer from "./server-base.js";
+import * as server from "./server.js";
 
 /**
  * Core is in layers: `base` for every industry, and a domain on top of it for
@@ -80,5 +85,35 @@ describe("core's layers", () => {
       ...Object.keys(sales),
     ]);
     expect(new Set(Object.keys(everything))).toEqual(together);
+  });
+
+  it("keeps the base server guard free of every domain", () => {
+    const reached = reach("server-base");
+    for (const domain of ["accounting", "auditing", "sales"] as const) {
+      for (const module of members(domain)) {
+        expect(reached.has(module), `server-base reaches ${module}, which is ${domain}`).toBe(false);
+      }
+    }
+  });
+
+  it("keeps each domain's server guards to that domain and the base", () => {
+    for (const domain of ["accounting", "auditing", "sales"] as const) {
+      const reached = reach(`${domain}-server`);
+      for (const other of (["accounting", "auditing", "sales"] as const).filter((d) => d !== domain)) {
+        for (const module of members(other)) {
+          expect(reached.has(module), `${domain}-server reaches ${module}, which is ${other}`).toBe(false);
+        }
+      }
+    }
+  });
+
+  it("gives @booki-aui/core/server exactly what the server layers give together", () => {
+    const together = new Set([
+      ...Object.keys(baseServer),
+      ...Object.keys(accountingServer),
+      ...Object.keys(auditingServer),
+      ...Object.keys(salesServer),
+    ]);
+    expect(new Set(Object.keys(server))).toEqual(together);
   });
 });

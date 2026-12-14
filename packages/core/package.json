@@ -187,6 +187,22 @@
       "types": "./dist/fx.d.ts",
       "default": "./dist/fx.js"
     },
+    "./base/server": {
+      "types": "./dist/server-base.d.ts",
+      "default": "./dist/server-base.js"
+    },
+    "./accounting/server": {
+      "types": "./dist/accounting-server.d.ts",
+      "default": "./dist/accounting-server.js"
+    },
+    "./auditing/server": {
+      "types": "./dist/auditing-server.d.ts",
+      "default": "./dist/auditing-server.js"
+    },
+    "./sales/server": {
+      "types": "./dist/sales-server.d.ts",
+      "default": "./dist/sales-server.js"
+    },
     "./server": {
       "types": "./dist/server.d.ts",
       "default": "./dist/server.js"
