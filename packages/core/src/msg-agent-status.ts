@@ -1,4 +1,4 @@
-import type { MessageLanguage } from "./message-render.js";
+import { createMessages, type MessageLanguage } from "./message-render.js";
 
 /** What an agent is doing, as `AgentStatus` shows it to a person. */
 export type AgentStatusState = "idle" | "working" | "waiting" | "done" | "refused";
@@ -16,6 +16,8 @@ export const AGENT_STATUS_EN = {
   "agent-log.waiting": "waiting for a person",
   "agent-log.refused": "refused",
 } as const;
+
+export const agentStatusMessages = /* @__PURE__ */ createMessages(AGENT_STATUS_EN);
 
 export const AGENT_STATUS_NB = {
   "agent-status.idle": "agent ledig",

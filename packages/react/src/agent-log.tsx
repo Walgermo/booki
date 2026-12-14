@@ -1,4 +1,6 @@
-import { msg } from "@booki-aui/core/msg";
+import { agentLogMessages } from "@booki-aui/core/msg/agent-log";
+import { agentStatusMessages } from "@booki-aui/core/msg/agent-status";
+import { wordMessages } from "@booki-aui/core/msg/word";
 import { elementOf } from "@ui-sdk/react/observe";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { reportsCalls, watchCalls, type AgentCallEvent, type AgentCallStep } from "./agent-calls.js";
@@ -279,12 +281,12 @@ export function AgentLog({
   });
 
   const refused = rows.filter((row) => row.status === "refused").length;
-  const title = heading === undefined ? say(msg("agent-log.heading")) : heading;
+  const title = heading === undefined ? say(agentLogMessages.msg("agent-log.heading")) : heading;
   const tag: Record<AgentLogStatus, string> = {
-    running: say(msg("agent-log.running")),
-    waiting: say(msg("agent-log.waiting")),
-    done: say(msg("word.done")),
-    refused: say(msg("agent-log.refused")),
+    running: say(agentLogMessages.msg("agent-log.running")),
+    waiting: say(agentStatusMessages.msg("agent-log.waiting")),
+    done: say(wordMessages.msg("word.done")),
+    refused: say(agentStatusMessages.msg("agent-log.refused")),
   };
   const style: CSSProperties = {
     maxHeight: typeof maxHeight === "number" ? `${maxHeight}px` : maxHeight,
@@ -302,7 +304,10 @@ export function AgentLog({
         <p data-slot="agent-log-heading">
           {title}
           {refused > 0 ? (
-            <span data-slot="agent-log-count"> · {say(msg("agent-log.refused-count", { count: refused }))}</span>
+            <span data-slot="agent-log-count">
+              {" "}
+              · {say(agentLogMessages.msg("agent-log.refused-count", { count: refused }))}
+            </span>
           ) : null}
         </p>
       ) : null}
@@ -318,7 +323,7 @@ export function AgentLog({
         }}
       >
         {rows.length === 0 ? (
-          <p data-slot="agent-log-empty">{emptyLabel ?? say(msg("agent-log.empty"))}</p>
+          <p data-slot="agent-log-empty">{emptyLabel ?? say(agentLogMessages.msg("agent-log.empty"))}</p>
         ) : (
           <ol data-slot="agent-log-rows">
             {rows.map((row) => (
