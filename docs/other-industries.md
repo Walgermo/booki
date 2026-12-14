@@ -17,8 +17,9 @@ Keep the two in sync.
 | Auditing | `@booki-aui/core/auditing` | `@booki-aui/core/auditing/server` | `@booki-aui/react/auditing` |
 | Sales | `@booki-aui/core/sales` | `@booki-aui/core/sales/server` | `@booki-aui/react/sales` |
 
-The base never imports a domain. `@booki-aui/primitives` has the same four
-entries (`/base`, `/accounting`, `/auditing`, `/sales`). The roots
+The base never imports a domain. `@booki-aui/primitives`, `vue`, `svelte`,
+`solid` and `web` have the same four entries (`/base`, `/accounting`,
+`/auditing`, `/sales`). The roots
 (`@booki-aui/core`, `@booki-aui/core/server`, `@booki-aui/react`) still export
 every layer, and each control keeps its own entry, so nothing in an existing app
 has to change.
@@ -35,8 +36,11 @@ Good to know before you start:
   `useBookiField({ kind: "date", ... })` from the base
   ([own-controls.md](own-controls.md#the-lower-threshold-usebookifield)).
 - `EvidenceList` is in the auditing layer.
-- `@booki-aui/vue`, `svelte`, `solid`, `web` and `angular` have no layer entries
-  yet. Import each control from its own entry there.
+- The base of `@booki-aui/vue`, `svelte`, `solid` and `web` has the controls and
+  the agent's bridge. Buttons, dialogs, fields and the locale provider are
+  React's. `personOnlyFor` is in `@booki-aui/primitives/person-only`.
+- `@booki-aui/angular` has no layer entries yet. Import each control from its own
+  entry there.
 
 ## Declare what your app allows
 

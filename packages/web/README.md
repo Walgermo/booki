@@ -84,4 +84,9 @@ Every control is `booki-<control>` with one tag per part, such as
 `<input>`, `<select>` or `<button>` you write inside them. `entries.json` lists
 the controls; each has its own entry, so a page loads only what it uses.
 
+`import "@booki-aui/web/base"` registers the controls every industry can use, with
+the agent bridge and cursor, and no accounting tag. `/accounting`, `/auditing` and
+`/sales` register a domain's, and the root registers all of them. See
+[Booki outside accounting](https://github.com/Walgermo/booki/blob/main/docs/other-industries.md).
+
 Peer dependencies: `@ui-sdk/core` and `@ui-sdk/web` 0.1.0-beta.23.

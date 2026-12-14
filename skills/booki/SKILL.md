@@ -556,7 +556,7 @@ import from the base and leave the domains out:
 The whole example, tested:
 https://raw.githubusercontent.com/Walgermo/booki/main/docs/other-industries.md
 
-Vue, Svelte, Solid, Angular and Web Components have no layer entries yet.
+`@booki-aui/vue`, `svelte`, `solid` and `web` have the same four entries. Angular has none yet.
 
 ## 5. Money + audit rules
 
