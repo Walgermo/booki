@@ -1,5 +1,13 @@
 # @booki/svelte
 
+## 0.6.1
+
+### Patch Changes
+
+- Updated dependencies [[`6b5202a`](https://github.com/Walgermo/booki/commit/6b5202a11793ba8bbdc993618a33d417790b20e9)]:
+  - @booki-aui/primitives@0.6.1
+  - @booki-aui/core@0.6.1
+
 ## 0.6.0
 
 ### Minor Changes
