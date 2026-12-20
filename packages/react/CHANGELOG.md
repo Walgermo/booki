@@ -1,5 +1,15 @@
 # @booki/react
 
+## 0.6.3
+
+### Patch Changes
+
+- [#248](https://github.com/Walgermo/booki/pull/248) [`a15ffed`](https://github.com/Walgermo/booki/commit/a15ffed832bc986522e30755304d77c941c62d5a) Thanks [@Walgermo](https://github.com/Walgermo)! - `DataTable` writes a date column with two digits for the day and the month (`15.01.2027`, `01/15/2027`), as `FinancialDateField` does, so the dates in a column line up. It wrote `15.1.2027` before. Sorting, search, export and what the agent reads are unchanged: they use the ISO date.
+- Updated dependencies []:
+  - @booki-aui/core@0.6.3
+  - @booki-aui/icons@0.6.3
+  - @booki-aui/primitives@0.6.3
+
 ## 0.6.2
 
 ### Patch Changes
