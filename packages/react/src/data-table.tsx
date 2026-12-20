@@ -151,7 +151,13 @@ function DataTable<Row extends AnyRow>({
     if (kind === "money") return formatMoney(money(Number(value), unit), { locale: profile.locale });
     if (kind === "number") return numberFormat(profile.locale).format(Number(value));
     if (kind === "date" && /^\d{4}-\d{2}-\d{2}$/.test(String(value))) {
-      return dateTimeFormat(profile.locale, { timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`));
+      // Two digits for day and month, as FinancialDateField writes them, so a column of dates lines up.
+      return dateTimeFormat(profile.locale, {
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        timeZone: "UTC",
+      }).format(new Date(`${value}T00:00:00Z`));
     }
     return String(value);
   };

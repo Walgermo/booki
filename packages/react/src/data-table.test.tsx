@@ -111,6 +111,15 @@ describe("DataTable", () => {
     expect(entry().selected).toHaveLength(10);
   });
 
+  it("writes a date with two digits for the day and the month, in the country's order", () => {
+    const due = () => document.querySelector('[data-slot="data-table"] tbody tr td:nth-of-type(4)')?.textContent;
+    setup({}, "NO");
+    expect(due()).toBe("15.01.2026");
+    cleanup();
+    setup({}, "US");
+    expect(due()).toBe("01/15/2026");
+  });
+
   it("shows empty, no-match, loading and error states, and the person's language", () => {
     render(
       <BookiLocaleProvider defaultCountry="NO">
