@@ -547,6 +547,15 @@ export function DocumentPenIcon(props) {
   );
 }
 
+/** The `document-pin` icon. */
+export function DocumentPinIcon(props) {
+  return render(
+    "document-pin",
+    '<g fill="currentColor" stroke="none" opacity="0.2"><path d="M11.25 21.25L6.25 21.25A1.5 1.5 0 0 1 4.75 19.75L4.75 4.25A1.5 1.5 0 0 1 6.25 2.75L13.629 2.75A1.5 1.5 0 0 1 14.689 3.189L18.811 7.311A1.5 1.5 0 0 1 19.25 8.371L19.25 10.25Z"/><path d="M17.75 21.75L15.275 19.225A3.5 3.5 0 1 1 20.225 19.225Z"/></g><path d="M11.25 21.25L6.25 21.25A1.5 1.5 0 0 1 4.75 19.75L4.75 4.25A1.5 1.5 0 0 1 6.25 2.75L13.629 2.75A1.5 1.5 0 0 1 14.689 3.189L18.811 7.311A1.5 1.5 0 0 1 19.25 8.371L19.25 10.25"/><path d="M17.75 21.75L15.275 19.225A3.5 3.5 0 1 1 20.225 19.225Z"/><path d="M14.25 2.75v3.5a1.5 1.5 0 0 0 1.5 1.5h3.5"/><path d="M17.75 16.75h0"/>',
+    props,
+  );
+}
+
 /** The `document-shield` icon. */
 export function DocumentShieldIcon(props) {
   return render(
@@ -633,6 +642,15 @@ export function EyeIcon(props) {
   return render(
     "eye",
     '<g fill="currentColor" stroke="none" opacity="0.2"><path d="M2.75 12A9.713 9.713 0 0 1 21.25 12A9.713 9.713 0 0 1 2.75 12Z"/></g><path d="M2.75 12A9.713 9.713 0 0 1 21.25 12A9.713 9.713 0 0 1 2.75 12Z"/><circle cx="12" cy="12" r="3.25"/>',
+    props,
+  );
+}
+
+/** The `eye-check` icon. */
+export function EyeCheckIcon(props) {
+  return render(
+    "eye-check",
+    '<g fill="currentColor" stroke="none" opacity="0.2"><path d="M11.25 18.721A9.713 9.713 0 0 1 2.75 12A9.713 9.713 0 0 1 21.25 12Z"/></g><path d="M11.25 18.721A9.713 9.713 0 0 1 2.75 12A9.713 9.713 0 0 1 21.25 12"/><path d="m14.75 18.25 2.5 2.5 4.5-4.5"/><circle cx="12" cy="12" r="3.25"/>',
     props,
   );
 }
@@ -889,11 +907,29 @@ export function MagnifierIcon(props) {
   );
 }
 
+/** The `magnifier-dot` icon. */
+export function MagnifierDotIcon(props) {
+  return render(
+    "magnifier-dot",
+    '<g fill="currentColor" stroke="none" opacity="0.2"><circle cx="10.75" cy="10.75" r="7.5"/></g><circle cx="10.75" cy="10.75" r="7.5"/><path d="M16.053 16.053L20.75 20.75"/><circle cx="10.75" cy="10.75" r="1"/>',
+    props,
+  );
+}
+
 /** The `map` icon. */
 export function MapIcon(props) {
   return render(
     "map",
     '<g fill="currentColor" stroke="none" opacity="0.2"><path d="M5.842 5.204L8.105 4.072A1.5 1.5 0 0 1 9.405 4.052L14.595 6.448A1.5 1.5 0 0 0 15.895 6.428L19.079 4.835A1.5 1.5 0 0 1 21.25 6.177L21.25 16.323A1.5 1.5 0 0 1 20.421 17.665L15.895 19.928A1.5 1.5 0 0 1 14.595 19.948L9.405 17.552A1.5 1.5 0 0 0 8.105 17.572L4.921 19.165A1.5 1.5 0 0 1 2.75 17.823L2.75 7.677A1.5 1.5 0 0 1 3.579 6.335Z"/></g><path d="M5.842 5.204L8.105 4.072A1.5 1.5 0 0 1 9.405 4.052L14.595 6.448A1.5 1.5 0 0 0 15.895 6.428L19.079 4.835A1.5 1.5 0 0 1 21.25 6.177L21.25 16.323A1.5 1.5 0 0 1 20.421 17.665L15.895 19.928A1.5 1.5 0 0 1 14.595 19.948L9.405 17.552A1.5 1.5 0 0 0 8.105 17.572L4.921 19.165A1.5 1.5 0 0 1 2.75 17.823L2.75 7.677A1.5 1.5 0 0 1 3.579 6.335Z"/><path d="M8.75 4V17.5"/><path d="M15.25 6.5V20"/>',
+    props,
+  );
+}
+
+/** The `network` icon. */
+export function NetworkIcon(props) {
+  return render(
+    "network",
+    '<g fill="currentColor" stroke="none" opacity="0.2"><circle cx="12" cy="5.75" r="3"/><circle cx="5.75" cy="17.25" r="3"/><circle cx="18.25" cy="17.25" r="3"/></g><circle cx="12" cy="5.75" r="3"/><circle cx="5.75" cy="17.25" r="3"/><circle cx="18.25" cy="17.25" r="3"/><path d="M10.567 8.386L7.183 14.614"/><path d="M13.433 8.386L16.817 14.614"/><path d="M8.75 17.25h6.5"/>',
     props,
   );
 }
@@ -1056,6 +1092,15 @@ export function ReceiptIcon(props) {
   );
 }
 
+/** The `receipt-check` icon. */
+export function ReceiptCheckIcon(props) {
+  return render(
+    "receipt-check",
+    '<g fill="currentColor" stroke="none" opacity="0.2"><path d="M19 12.75V4.25A1.5 1.5 0 0 0 17.5 2.75H6.5A1.5 1.5 0 0 0 5 4.25V21.25L6.75 19.5L8.5 21.25L10.25 19.5V12.75Z"/></g><path d="M19 12.75V4.25A1.5 1.5 0 0 0 17.5 2.75H6.5A1.5 1.5 0 0 0 5 4.25V21.25L6.75 19.5L8.5 21.25L10.25 19.5"/><path d="m13.75 17.75 2.5 2.5 4.5-4.5"/><path d="M8.5 9.25h7"/>',
+    props,
+  );
+}
+
 /** The `receipt-minus` icon. */
 export function ReceiptMinusIcon(props) {
   return render(
@@ -1106,6 +1151,15 @@ export function RowsMergeIcon(props) {
   return render(
     "rows-merge",
     '<g fill="currentColor" stroke="none" opacity="0.2"><rect x="2.75" y="6.25" width="5.5" height="3.5" rx="1"/><rect x="2.75" y="14.25" width="5.5" height="3.5" rx="1"/><rect x="15.75" y="10" width="5.5" height="4" rx="1"/></g><rect x="2.75" y="6.25" width="5.5" height="3.5" rx="1"/><rect x="2.75" y="14.25" width="5.5" height="3.5" rx="1"/><rect x="15.75" y="10" width="5.5" height="4" rx="1"/><path d="M8.25 8l4 4h3.5"/><path d="M8.25 16l4-4"/>',
+    props,
+  );
+}
+
+/** The `rows-offset` icon. */
+export function RowsOffsetIcon(props) {
+  return render(
+    "rows-offset",
+    '<g fill="currentColor" stroke="none" opacity="0.2"><rect x="8.75" y="10" width="12.5" height="4" rx="1"/></g><rect x="2.75" y="3.25" width="12.5" height="4" rx="1"/><rect x="8.75" y="10" width="12.5" height="4" rx="1"/><rect x="2.75" y="16.75" width="12.5" height="4" rx="1"/>',
     props,
   );
 }
@@ -1169,6 +1223,15 @@ export function ShieldCheckIcon(props) {
   return render(
     "shield-check",
     '<g fill="currentColor" stroke="none" opacity="0.2"><path d="M14.875 2.75L17.75 2.75A1.5 1.5 0 0 1 19.25 4.25L19.25 11.015A6 6 0 0 1 17.493 15.257L12.707 20.043A1 1 0 0 1 11.293 20.043L6.507 15.257A6 6 0 0 1 4.75 11.015L4.75 4.25A1.5 1.5 0 0 1 6.25 2.75L12 2.75Z"/></g><path d="M14.875 2.75L17.75 2.75A1.5 1.5 0 0 1 19.25 4.25L19.25 11.015A6 6 0 0 1 17.493 15.257L12.707 20.043A1 1 0 0 1 11.293 20.043L6.507 15.257A6 6 0 0 1 4.75 11.015L4.75 4.25A1.5 1.5 0 0 1 6.25 2.75L12 2.75Z"/><path d="m8.25 10.75 2.5 2.5 5-5"/>',
+    props,
+  );
+}
+
+/** The `sieve` icon. */
+export function SieveIcon(props) {
+  return render(
+    "sieve",
+    '<g fill="currentColor" stroke="none" opacity="0.2"><path d="M2.75 5.25A7.5 7.5 0 0 0 17.75 5.25Z"/></g><path d="M2.75 5.25A7.5 7.5 0 0 0 17.75 5.25"/><path d="M2.75 5.25h18.5"/><circle cx="6.5" cy="16.75" r="0.5"/><circle cx="14" cy="16.75" r="0.5"/><circle cx="10.25" cy="19.75" r="0.5"/><path d="M6.75 8.5h0"/><path d="M10.25 8.5h0"/><path d="M13.75 8.5h0"/>',
     props,
   );
 }
@@ -1354,6 +1417,15 @@ export function UploadIcon(props) {
   return render(
     "upload",
     '<g fill="currentColor" stroke="none" opacity="0.2"><path d="M3.75 14.75V18.75A1.5 1.5 0 0 0 5.25 20.25H18.75A1.5 1.5 0 0 0 20.25 18.75V14.75Z"/></g><path d="M3.75 14.75V18.75A1.5 1.5 0 0 0 5.25 20.25H18.75A1.5 1.5 0 0 0 20.25 18.75V14.75"/><path d="M12 15.25V3.75M8 7.75l4-4 4 4"/>',
+    props,
+  );
+}
+
+/** The `valve` icon. */
+export function ValveIcon(props) {
+  return render(
+    "valve",
+    '<g fill="currentColor" stroke="none" opacity="0.2"><path d="M12 15.25L7.957 11.207A1 1 0 0 0 6.25 11.914V18.586A1 1 0 0 0 7.957 19.293L16.043 11.207A1 1 0 0 1 17.75 11.914V18.586A1 1 0 0 1 16.043 19.293Z"/></g><path d="M12 15.25L7.957 11.207A1 1 0 0 0 6.25 11.914V18.586A1 1 0 0 0 7.957 19.293L16.043 11.207A1 1 0 0 1 17.75 11.914V18.586A1 1 0 0 1 16.043 19.293Z"/><path d="M2.75 15.25h3.5"/><path d="M17.75 15.25h3.5"/><path d="M12 15.25V4.75"/><path d="M7.75 4.75h8.5"/>',
     props,
   );
 }

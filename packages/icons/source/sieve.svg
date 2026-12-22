@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" data-aliases="materiality materiality-threshold performance-materiality clearly-trivial threshold">
+  <path d="M2.75 5.25A7.5 7.5 0 0 0 17.75 5.25"/>
+  <path d="M2.75 5.25A7.5 7.5 0 0 0 17.75 5.25Z" data-role="silhouette"/>
+  <path d="M2.75 5.25h18.5"/>
+  <path d="M6.75 8.5h0" data-role="detail"/>
+  <path d="M10.25 8.5h0" data-role="detail"/>
+  <path d="M13.75 8.5h0" data-role="detail"/>
+  <circle cx="6.5" cy="16.75" r="0.5"/>
+  <circle cx="14" cy="16.75" r="0.5"/>
+  <circle cx="10.25" cy="19.75" r="0.5"/>
+</svg>

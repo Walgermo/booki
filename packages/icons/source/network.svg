@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" data-aliases="related-parties related-party related-party-transactions connected-parties" data-waive-angle="three nodes joined in a triangle; 45-degree sides would flatten it">
+  <circle cx="12" cy="5.75" r="3"/>
+  <circle cx="12" cy="5.75" r="3" data-role="silhouette"/>
+  <circle cx="5.75" cy="17.25" r="3"/>
+  <circle cx="5.75" cy="17.25" r="3" data-role="silhouette"/>
+  <circle cx="18.25" cy="17.25" r="3"/>
+  <circle cx="18.25" cy="17.25" r="3" data-role="silhouette"/>
+  <path d="M10.567 8.386L7.183 14.614"/>
+  <path d="M13.433 8.386L16.817 14.614"/>
+  <path d="M8.75 17.25h6.5"/>
+</svg>

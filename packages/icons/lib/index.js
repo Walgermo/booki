@@ -117,6 +117,8 @@ export const icons = {
     '<g fill="currentColor" stroke="none" opacity="0.2"><path d="M9.939 2.75L13.629 2.75A1.5 1.5 0 0 1 14.689 3.189L18.811 7.311A1.5 1.5 0 0 1 19.25 8.371L19.25 19.75A1.5 1.5 0 0 1 17.75 21.25L6.25 21.25A1.5 1.5 0 0 1 4.75 19.75L4.75 4.25A1.5 1.5 0 0 1 6.25 2.75Z"/></g><path d="M9.939 2.75L13.629 2.75A1.5 1.5 0 0 1 14.689 3.189L18.811 7.311A1.5 1.5 0 0 1 19.25 8.371L19.25 19.75A1.5 1.5 0 0 1 17.75 21.25L6.25 21.25A1.5 1.5 0 0 1 4.75 19.75L4.75 4.25A1.5 1.5 0 0 1 6.25 2.75Z"/><path d="M14.25 2.75v3.5a1.5 1.5 0 0 0 1.5 1.5h3.5"/><path d="M8.25 12.75v-.5a1 1 0 0 1 1-1h1M13.75 11.25h1a1 1 0 0 1 1 1v.5M8.25 16.25v.5a1 1 0 0 0 1 1h1M13.75 17.75h1a1 1 0 0 0 1-1v-.5"/>',
   "document-pen":
     '<g fill="currentColor" stroke="none" opacity="0.2"><path d="M10.25 21.25L6.25 21.25A1.5 1.5 0 0 1 4.75 19.75L4.75 4.25A1.5 1.5 0 0 1 6.25 2.75L13.629 2.75A1.5 1.5 0 0 1 14.689 3.189L18.811 7.311A1.5 1.5 0 0 1 19.25 8.371L19.25 10.25Z"/><path d="M15.293 20.75L15.836 20.75A1 1 0 0 0 16.543 20.457L20.043 16.957A1 1 0 0 0 20.043 15.543L18.957 14.457A1 1 0 0 0 17.543 14.457L14.043 17.957A1 1 0 0 0 13.75 18.664L13.75 19.75A1 1 0 0 0 14.75 20.75Z"/></g><path d="M10.25 21.25L6.25 21.25A1.5 1.5 0 0 1 4.75 19.75L4.75 4.25A1.5 1.5 0 0 1 6.25 2.75L13.629 2.75A1.5 1.5 0 0 1 14.689 3.189L18.811 7.311A1.5 1.5 0 0 1 19.25 8.371L19.25 10.25"/><path d="M15.293 20.75L15.836 20.75A1 1 0 0 0 16.543 20.457L20.043 16.957A1 1 0 0 0 20.043 15.543L18.957 14.457A1 1 0 0 0 17.543 14.457L14.043 17.957A1 1 0 0 0 13.75 18.664L13.75 19.75A1 1 0 0 0 14.75 20.75Z"/><path d="M14.25 2.75v3.5a1.5 1.5 0 0 0 1.5 1.5h3.5"/><path d="M18 19l-2.5-2.5"/>',
+  "document-pin":
+    '<g fill="currentColor" stroke="none" opacity="0.2"><path d="M11.25 21.25L6.25 21.25A1.5 1.5 0 0 1 4.75 19.75L4.75 4.25A1.5 1.5 0 0 1 6.25 2.75L13.629 2.75A1.5 1.5 0 0 1 14.689 3.189L18.811 7.311A1.5 1.5 0 0 1 19.25 8.371L19.25 10.25Z"/><path d="M17.75 21.75L15.275 19.225A3.5 3.5 0 1 1 20.225 19.225Z"/></g><path d="M11.25 21.25L6.25 21.25A1.5 1.5 0 0 1 4.75 19.75L4.75 4.25A1.5 1.5 0 0 1 6.25 2.75L13.629 2.75A1.5 1.5 0 0 1 14.689 3.189L18.811 7.311A1.5 1.5 0 0 1 19.25 8.371L19.25 10.25"/><path d="M17.75 21.75L15.275 19.225A3.5 3.5 0 1 1 20.225 19.225Z"/><path d="M14.25 2.75v3.5a1.5 1.5 0 0 0 1.5 1.5h3.5"/><path d="M17.75 16.75h0"/>',
   "document-shield":
     '<g fill="currentColor" stroke="none" opacity="0.2"><path d="M10.25 21.25L6.25 21.25A1.5 1.5 0 0 1 4.75 19.75L4.75 4.25A1.5 1.5 0 0 1 6.25 2.75L13.629 2.75A1.5 1.5 0 0 1 14.689 3.189L18.811 7.311A1.5 1.5 0 0 1 19.25 8.371L19.25 10.25Z"/><path d="M14.75 13.75h6a1 1 0 0 1 1 1v2.707a1.5 1.5 0 0 1-.439 1.061l-2.854 2.853a1 1 0 0 1-1.414 0l-2.854-2.853a1.5 1.5 0 0 1-.439-1.061V14.75a1 1 0 0 1 1-1Z"/></g><path d="M10.25 21.25L6.25 21.25A1.5 1.5 0 0 1 4.75 19.75L4.75 4.25A1.5 1.5 0 0 1 6.25 2.75L13.629 2.75A1.5 1.5 0 0 1 14.689 3.189L18.811 7.311A1.5 1.5 0 0 1 19.25 8.371L19.25 10.25"/><path d="M14.75 13.75h6a1 1 0 0 1 1 1v2.707a1.5 1.5 0 0 1-.439 1.061l-2.854 2.853a1 1 0 0 1-1.414 0l-2.854-2.853a1.5 1.5 0 0 1-.439-1.061V14.75a1 1 0 0 1 1-1Z"/><path d="M14.25 2.75v3.5a1.5 1.5 0 0 0 1.5 1.5h3.5"/>',
   "document-signature":
@@ -135,6 +137,8 @@ export const icons = {
   "external-link":
     '<g fill="currentColor" stroke="none" opacity="0.2"><path d="M10.75 6.75L5.25 6.75A1.5 1.5 0 0 0 3.75 8.25L3.75 18.75A1.5 1.5 0 0 0 5.25 20.25L15.75 20.25A1.5 1.5 0 0 0 17.25 18.75L17.25 13.25Z"/></g><path d="M10.75 6.75L5.25 6.75A1.5 1.5 0 0 0 3.75 8.25L3.75 18.75A1.5 1.5 0 0 0 5.25 20.25L15.75 20.25A1.5 1.5 0 0 0 17.25 18.75L17.25 13.25"/><path d="M14.25 3.75h6v6"/><path d="M10.75 13.25 20.25 3.75"/>',
   eye: '<g fill="currentColor" stroke="none" opacity="0.2"><path d="M2.75 12A9.713 9.713 0 0 1 21.25 12A9.713 9.713 0 0 1 2.75 12Z"/></g><path d="M2.75 12A9.713 9.713 0 0 1 21.25 12A9.713 9.713 0 0 1 2.75 12Z"/><circle cx="12" cy="12" r="3.25"/>',
+  "eye-check":
+    '<g fill="currentColor" stroke="none" opacity="0.2"><path d="M11.25 18.721A9.713 9.713 0 0 1 2.75 12A9.713 9.713 0 0 1 21.25 12Z"/></g><path d="M11.25 18.721A9.713 9.713 0 0 1 2.75 12A9.713 9.713 0 0 1 21.25 12"/><path d="m14.75 18.25 2.5 2.5 4.5-4.5"/><circle cx="12" cy="12" r="3.25"/>',
   "eye-off":
     '<g fill="currentColor" stroke="none" opacity="0.2"><path d="M10.343 5.393A9.713 9.713 0 0 1 21.25 12A9.713 9.713 0 0 1 19.79 14.84Z"/><path d="M13.657 18.607A9.713 9.713 0 0 1 2.75 12A9.713 9.713 0 0 1 4.21 9.16Z"/></g><path d="M10.343 5.393A9.713 9.713 0 0 1 21.25 12A9.713 9.713 0 0 1 19.79 14.84"/><path d="M13.657 18.607A9.713 9.713 0 0 1 2.75 12A9.713 9.713 0 0 1 4.21 9.16"/><path d="M3.25 3.25L20.75 20.75"/>',
   film: '<g fill="currentColor" stroke="none" opacity="0.2"><rect x="2.75" y="5.25" width="18.5" height="13.5" rx="1.5"/></g><rect x="2.75" y="5.25" width="18.5" height="13.5" rx="1.5"/><path d="M6.25 5.25v13.5M17.75 5.25v13.5"/><path d="M9.75 8.75v6.5l4.5-3.25Z"/>',
@@ -184,7 +188,11 @@ export const icons = {
     '<g fill="currentColor" stroke="none" opacity="0.2"><path d="M12 10.75L17.75 10.75A1.5 1.5 0 0 1 19.25 12.25L19.25 19.75A1.5 1.5 0 0 1 17.75 21.25L6.25 21.25A1.5 1.5 0 0 1 4.75 19.75L4.75 12.25A1.5 1.5 0 0 1 6.25 10.75Z"/></g><path d="M12 10.75L17.75 10.75A1.5 1.5 0 0 1 19.25 12.25L19.25 19.75A1.5 1.5 0 0 1 17.75 21.25L6.25 21.25A1.5 1.5 0 0 1 4.75 19.75L4.75 12.25A1.5 1.5 0 0 1 6.25 10.75Z"/><path d="M7.75 10.75V7.75A4.25 4.25 0 0 1 15.852 5.954"/><path d="M12 15.25v1.5"/>',
   magnifier:
     '<g fill="currentColor" stroke="none" opacity="0.2"><circle cx="10.75" cy="10.75" r="7.5"/></g><circle cx="10.75" cy="10.75" r="7.5"/><path d="M16.053 16.053L20.75 20.75"/>',
+  "magnifier-dot":
+    '<g fill="currentColor" stroke="none" opacity="0.2"><circle cx="10.75" cy="10.75" r="7.5"/></g><circle cx="10.75" cy="10.75" r="7.5"/><path d="M16.053 16.053L20.75 20.75"/><circle cx="10.75" cy="10.75" r="1"/>',
   map: '<g fill="currentColor" stroke="none" opacity="0.2"><path d="M5.842 5.204L8.105 4.072A1.5 1.5 0 0 1 9.405 4.052L14.595 6.448A1.5 1.5 0 0 0 15.895 6.428L19.079 4.835A1.5 1.5 0 0 1 21.25 6.177L21.25 16.323A1.5 1.5 0 0 1 20.421 17.665L15.895 19.928A1.5 1.5 0 0 1 14.595 19.948L9.405 17.552A1.5 1.5 0 0 0 8.105 17.572L4.921 19.165A1.5 1.5 0 0 1 2.75 17.823L2.75 7.677A1.5 1.5 0 0 1 3.579 6.335Z"/></g><path d="M5.842 5.204L8.105 4.072A1.5 1.5 0 0 1 9.405 4.052L14.595 6.448A1.5 1.5 0 0 0 15.895 6.428L19.079 4.835A1.5 1.5 0 0 1 21.25 6.177L21.25 16.323A1.5 1.5 0 0 1 20.421 17.665L15.895 19.928A1.5 1.5 0 0 1 14.595 19.948L9.405 17.552A1.5 1.5 0 0 0 8.105 17.572L4.921 19.165A1.5 1.5 0 0 1 2.75 17.823L2.75 7.677A1.5 1.5 0 0 1 3.579 6.335Z"/><path d="M8.75 4V17.5"/><path d="M15.25 6.5V20"/>',
+  network:
+    '<g fill="currentColor" stroke="none" opacity="0.2"><circle cx="12" cy="5.75" r="3"/><circle cx="5.75" cy="17.25" r="3"/><circle cx="18.25" cy="17.25" r="3"/></g><circle cx="12" cy="5.75" r="3"/><circle cx="5.75" cy="17.25" r="3"/><circle cx="18.25" cy="17.25" r="3"/><path d="M10.567 8.386L7.183 14.614"/><path d="M13.433 8.386L16.817 14.614"/><path d="M8.75 17.25h6.5"/>',
   "octagon-pause":
     '<g fill="currentColor" stroke="none" opacity="0.2"><path d="M12 3.25L15.129 3.25A1.5 1.5 0 0 1 16.189 3.689L20.311 7.811A1.5 1.5 0 0 1 20.75 8.871L20.75 15.129A1.5 1.5 0 0 1 20.311 16.189L16.189 20.311A1.5 1.5 0 0 1 15.129 20.75L8.871 20.75A1.5 1.5 0 0 1 7.811 20.311L3.689 16.189A1.5 1.5 0 0 1 3.25 15.129L3.25 8.871A1.5 1.5 0 0 1 3.689 7.811L7.811 3.689A1.5 1.5 0 0 1 8.871 3.25Z"/></g><path d="M12 3.25L15.129 3.25A1.5 1.5 0 0 1 16.189 3.689L20.311 7.811A1.5 1.5 0 0 1 20.75 8.871L20.75 15.129A1.5 1.5 0 0 1 20.311 16.189L16.189 20.311A1.5 1.5 0 0 1 15.129 20.75L8.871 20.75A1.5 1.5 0 0 1 7.811 20.311L3.689 16.189A1.5 1.5 0 0 1 3.25 15.129L3.25 8.871A1.5 1.5 0 0 1 3.689 7.811L7.811 3.689A1.5 1.5 0 0 1 8.871 3.25Z"/><path d="M9.75 9.25v5.5"/><path d="M14.25 9.25v5.5"/>',
   "ownership-tree":
@@ -219,6 +227,8 @@ export const icons = {
     '<g fill="currentColor" stroke="none" opacity="0.2"><path d="M12 12V2.75a9.25 9.25 0 0 1 6.541 2.709Z"/></g><circle cx="12" cy="12" r="9.25"/><path d="M12 12l6.541-6.541"/><path d="M7.25 11.25h.5"/><path d="M14.75 16.75h.5"/>',
   receipt:
     '<g fill="currentColor" stroke="none" opacity="0.2"><path d="M14.75 2.75L17.5 2.75A1.5 1.5 0 0 1 19 4.25L19 21.25L17.25 19.5L15.5 21.25L13.75 19.5L12 21.25L10.25 19.5L8.5 21.25L6.75 19.5L5 21.25L5 4.25A1.5 1.5 0 0 1 6.5 2.75L12 2.75Z"/></g><path d="M14.75 2.75L17.5 2.75A1.5 1.5 0 0 1 19 4.25L19 21.25L17.25 19.5L15.5 21.25L13.75 19.5L12 21.25L10.25 19.5L8.5 21.25L6.75 19.5L5 21.25L5 4.25A1.5 1.5 0 0 1 6.5 2.75L12 2.75Z"/><path d="M8.5 9.25h7"/><path d="M8.5 13.25h4.5"/>',
+  "receipt-check":
+    '<g fill="currentColor" stroke="none" opacity="0.2"><path d="M19 12.75V4.25A1.5 1.5 0 0 0 17.5 2.75H6.5A1.5 1.5 0 0 0 5 4.25V21.25L6.75 19.5L8.5 21.25L10.25 19.5V12.75Z"/></g><path d="M19 12.75V4.25A1.5 1.5 0 0 0 17.5 2.75H6.5A1.5 1.5 0 0 0 5 4.25V21.25L6.75 19.5L8.5 21.25L10.25 19.5"/><path d="m13.75 17.75 2.5 2.5 4.5-4.5"/><path d="M8.5 9.25h7"/>',
   "receipt-minus":
     '<g fill="currentColor" stroke="none" opacity="0.2"><path d="M19 12.75V4.25A1.5 1.5 0 0 0 17.5 2.75H6.5A1.5 1.5 0 0 0 5 4.25V21.25L6.75 19.5L8.5 21.25L10.25 19.5V12.75Z"/></g><path d="M19 12.75V4.25A1.5 1.5 0 0 0 17.5 2.75H6.5A1.5 1.5 0 0 0 5 4.25V21.25L6.75 19.5L8.5 21.25L10.25 19.5"/><path d="M13.75 17.25h7.5"/><path d="M8.5 9.25h7"/>',
   refresh:
@@ -231,6 +241,8 @@ export const icons = {
     '<g fill="currentColor" stroke="none" opacity="0.2"><circle cx="5.75" cy="18.25" r="3"/><circle cx="18.25" cy="5.75" r="3"/></g><circle cx="5.75" cy="18.25" r="3"/><circle cx="18.25" cy="5.75" r="3"/><path d="M8.75 18.25H16.75A1.5 1.5 0 0 0 18.25 16.75V8.75"/>',
   "rows-merge":
     '<g fill="currentColor" stroke="none" opacity="0.2"><rect x="2.75" y="6.25" width="5.5" height="3.5" rx="1"/><rect x="2.75" y="14.25" width="5.5" height="3.5" rx="1"/><rect x="15.75" y="10" width="5.5" height="4" rx="1"/></g><rect x="2.75" y="6.25" width="5.5" height="3.5" rx="1"/><rect x="2.75" y="14.25" width="5.5" height="3.5" rx="1"/><rect x="15.75" y="10" width="5.5" height="4" rx="1"/><path d="M8.25 8l4 4h3.5"/><path d="M8.25 16l4-4"/>',
+  "rows-offset":
+    '<g fill="currentColor" stroke="none" opacity="0.2"><rect x="8.75" y="10" width="12.5" height="4" rx="1"/></g><rect x="2.75" y="3.25" width="12.5" height="4" rx="1"/><rect x="8.75" y="10" width="12.5" height="4" rx="1"/><rect x="2.75" y="16.75" width="12.5" height="4" rx="1"/>',
   sample:
     '<g fill="currentColor" stroke="none" opacity="0.2"><circle cx="12" cy="4.75" r="2.75"/><circle cx="4.75" cy="19.25" r="2.75"/></g><path d="M4.75 4.75h0"/><circle cx="12" cy="4.75" r="2.75"/><path d="M19.25 4.75h0"/><path d="M4.75 12h0"/><path d="M12 12h0"/><path d="M19.25 12h0"/><circle cx="4.75" cy="19.25" r="2.75"/><path d="M12 19.25h0"/><path d="M19.25 19.25h0"/>',
   scale:
@@ -244,6 +256,8 @@ export const icons = {
     '<g fill="currentColor" stroke="none" opacity="0.2"><path d="M14.875 2.75L17.75 2.75A1.5 1.5 0 0 1 19.25 4.25L19.25 11.015A6 6 0 0 1 17.493 15.257L12.707 20.043A1 1 0 0 1 11.293 20.043L6.507 15.257A6 6 0 0 1 4.75 11.015L4.75 4.25A1.5 1.5 0 0 1 6.25 2.75L12 2.75Z"/></g><path d="M14.875 2.75L17.75 2.75A1.5 1.5 0 0 1 19.25 4.25L19.25 11.015A6 6 0 0 1 17.493 15.257L12.707 20.043A1 1 0 0 1 11.293 20.043L6.507 15.257A6 6 0 0 1 4.75 11.015L4.75 4.25A1.5 1.5 0 0 1 6.25 2.75L12 2.75Z"/><path d="M12 7.25v4.5m0 3.75v.25"/>',
   "shield-check":
     '<g fill="currentColor" stroke="none" opacity="0.2"><path d="M14.875 2.75L17.75 2.75A1.5 1.5 0 0 1 19.25 4.25L19.25 11.015A6 6 0 0 1 17.493 15.257L12.707 20.043A1 1 0 0 1 11.293 20.043L6.507 15.257A6 6 0 0 1 4.75 11.015L4.75 4.25A1.5 1.5 0 0 1 6.25 2.75L12 2.75Z"/></g><path d="M14.875 2.75L17.75 2.75A1.5 1.5 0 0 1 19.25 4.25L19.25 11.015A6 6 0 0 1 17.493 15.257L12.707 20.043A1 1 0 0 1 11.293 20.043L6.507 15.257A6 6 0 0 1 4.75 11.015L4.75 4.25A1.5 1.5 0 0 1 6.25 2.75L12 2.75Z"/><path d="m8.25 10.75 2.5 2.5 5-5"/>',
+  sieve:
+    '<g fill="currentColor" stroke="none" opacity="0.2"><path d="M2.75 5.25A7.5 7.5 0 0 0 17.75 5.25Z"/></g><path d="M2.75 5.25A7.5 7.5 0 0 0 17.75 5.25"/><path d="M2.75 5.25h18.5"/><circle cx="6.5" cy="16.75" r="0.5"/><circle cx="14" cy="16.75" r="0.5"/><circle cx="10.25" cy="19.75" r="0.5"/><path d="M6.75 8.5h0"/><path d="M10.25 8.5h0"/><path d="M13.75 8.5h0"/>',
   sitemap:
     '<g fill="currentColor" stroke="none" opacity="0.2"><path d="M12 2.75L14.25 2.75A1 1 0 0 1 15.25 3.75L15.25 7.25A1 1 0 0 1 14.25 8.25L9.75 8.25A1 1 0 0 1 8.75 7.25L8.75 3.75A1 1 0 0 1 9.75 2.75Z"/><path d="M5.75 15.75L7.75 15.75A1 1 0 0 1 8.75 16.75L8.75 20.25A1 1 0 0 1 7.75 21.25L3.75 21.25A1 1 0 0 1 2.75 20.25L2.75 16.75A1 1 0 0 1 3.75 15.75Z"/><path d="M18.25 15.75L20.25 15.75A1 1 0 0 1 21.25 16.75L21.25 20.25A1 1 0 0 1 20.25 21.25L16.25 21.25A1 1 0 0 1 15.25 20.25L15.25 16.75A1 1 0 0 1 16.25 15.75Z"/></g><path d="M12 2.75L14.25 2.75A1 1 0 0 1 15.25 3.75L15.25 7.25A1 1 0 0 1 14.25 8.25L9.75 8.25A1 1 0 0 1 8.75 7.25L8.75 3.75A1 1 0 0 1 9.75 2.75Z"/><path d="M5.75 15.75L7.75 15.75A1 1 0 0 1 8.75 16.75L8.75 20.25A1 1 0 0 1 7.75 21.25L3.75 21.25A1 1 0 0 1 2.75 20.25L2.75 16.75A1 1 0 0 1 3.75 15.75Z"/><path d="M18.25 15.75L20.25 15.75A1 1 0 0 1 21.25 16.75L21.25 20.25A1 1 0 0 1 20.25 21.25L16.25 21.25A1 1 0 0 1 15.25 20.25L15.25 16.75A1 1 0 0 1 16.25 15.75Z"/><path d="M12 8.25V12.25"/><path d="M5.75 15.75V13.75A1.5 1.5 0 0 1 7.25 12.25H16.75A1.5 1.5 0 0 1 18.25 13.75V15.75"/>',
   sliders:
@@ -284,6 +298,8 @@ export const icons = {
     '<g fill="currentColor" stroke="none" opacity="0.2"><path d="M2.75 11.25L2.75 6.75A1.5 1.5 0 0 1 4.25 5.25L12.75 5.25A1.5 1.5 0 0 1 14.25 6.75L14.25 8.25A1 1 0 0 0 15.25 9.25L17.836 9.25A1 1 0 0 1 18.543 9.543L20.957 11.957A1 1 0 0 1 21.25 12.664L21.25 16.25A1 1 0 0 1 20.25 17.25L4.25 17.25A1.5 1.5 0 0 1 2.75 15.75Z"/></g><path d="M5.25 17.25L4.25 17.25A1.5 1.5 0 0 1 2.75 15.75L2.75 6.75A1.5 1.5 0 0 1 4.25 5.25L12.75 5.25A1.5 1.5 0 0 1 14.25 6.75L14.25 8.25A1 1 0 0 0 15.25 9.25L17.836 9.25A1 1 0 0 1 18.543 9.543L20.957 11.957A1 1 0 0 1 21.25 12.664L21.25 16.25A1 1 0 0 1 20.25 17.25L19.25 17.25"/><path d="M9.25 17.25h6"/><circle cx="7.25" cy="17.25" r="2"/><circle cx="17.25" cy="17.25" r="2"/>',
   upload:
     '<g fill="currentColor" stroke="none" opacity="0.2"><path d="M3.75 14.75V18.75A1.5 1.5 0 0 0 5.25 20.25H18.75A1.5 1.5 0 0 0 20.25 18.75V14.75Z"/></g><path d="M3.75 14.75V18.75A1.5 1.5 0 0 0 5.25 20.25H18.75A1.5 1.5 0 0 0 20.25 18.75V14.75"/><path d="M12 15.25V3.75M8 7.75l4-4 4 4"/>',
+  valve:
+    '<g fill="currentColor" stroke="none" opacity="0.2"><path d="M12 15.25L7.957 11.207A1 1 0 0 0 6.25 11.914V18.586A1 1 0 0 0 7.957 19.293L16.043 11.207A1 1 0 0 1 17.75 11.914V18.586A1 1 0 0 1 16.043 19.293Z"/></g><path d="M12 15.25L7.957 11.207A1 1 0 0 0 6.25 11.914V18.586A1 1 0 0 0 7.957 19.293L16.043 11.207A1 1 0 0 1 17.75 11.914V18.586A1 1 0 0 1 16.043 19.293Z"/><path d="M2.75 15.25h3.5"/><path d="M17.75 15.25h3.5"/><path d="M12 15.25V4.75"/><path d="M7.75 4.75h8.5"/>',
   wallet:
     '<g fill="currentColor" stroke="none" opacity="0.2"><path d="M12 5.25L19.75 5.25A1.5 1.5 0 0 1 21.25 6.75L21.25 17.75A1.5 1.5 0 0 1 19.75 19.25L4.25 19.25A1.5 1.5 0 0 1 2.75 17.75L2.75 6.75A1.5 1.5 0 0 1 4.25 5.25Z"/></g><path d="M12 5.25L19.75 5.25A1.5 1.5 0 0 1 21.25 6.75L21.25 17.75A1.5 1.5 0 0 1 19.75 19.25L4.25 19.25A1.5 1.5 0 0 1 2.75 17.75L2.75 6.75A1.5 1.5 0 0 1 4.25 5.25Z"/><path d="M21.25 9.75H17.25A2.25 2.25 0 0 0 17.25 14.25H21.25"/>',
   wrench:
@@ -382,6 +398,7 @@ export const iconAliases = {
   "document-lines": ["voucher", "voucher-composer", "voucher-lines"],
   "document-pdf": ["pdf", "portable-document", "fixed-layout-file", "pdf-fil"],
   "document-pen": ["quote", "estimate", "draft"],
+  "document-pin": ["source", "source-reference", "provenance", "citation", "traced-to-source"],
   "document-shield": [
     "aml-report",
     "compliance-report",
@@ -424,6 +441,7 @@ export const iconAliases = {
   ],
   "external-link": ["external", "open-new"],
   eye: ["snapshot", "observe", "visible", "read"],
+  "eye-check": ["second-review", "reviewer", "quality-review", "engagement-quality-review", "four-eyes"],
   "eye-off": ["confidential", "redacted", "secret", "hidden"],
   film: ["video-file", "movie", "mp4", "webm", "mov", "film", "videofil"],
   fingerprint: ["fraud", "identity", "forensic"],
@@ -460,7 +478,9 @@ export const iconAliases = {
   lock: ["period-lock", "lock", "locked"],
   "lock-open": ["unlock", "reopen", "unlocked"],
   magnifier: ["audit-findings", "findings", "search"],
+  "magnifier-dot": ["audit-finding", "finding", "observation", "exception-found"],
   map: ["overview", "introduction"],
+  network: ["related-parties", "related-party", "related-party-transactions", "connected-parties"],
   "octagon-pause": ["approval-gate", "gate", "hold"],
   "ownership-tree": [
     "beneficial-owner",
@@ -511,6 +531,7 @@ export const iconAliases = {
     "løpende-oppfølging",
   ],
   receipt: ["invoice", "invoice-editor"],
+  "receipt-check": ["substantive-test", "substantive-procedure", "test-of-details", "vouching"],
   "receipt-minus": ["credit-note", "credit"],
   refresh: ["refresh", "sync", "recalculate", "reload"],
   repeat: ["recurring-revenue", "recurring"],
@@ -525,6 +546,7 @@ export const iconAliases = {
     "kontokobling",
     "kontoplanmapping",
   ],
+  "rows-offset": ["misstatement", "error-in-accounts", "difference", "deviation", "audit-adjustment"],
   sample: ["sampling", "sample", "selection"],
   scale: ["bank-reconciliation", "reconcile"],
   scan: ["ocr", "scan", "interpret"],
@@ -549,6 +571,7 @@ export const iconAliases = {
     "forsterkede-kundetiltak",
   ],
   "shield-check": ["sca", "sca-prompt"],
+  sieve: ["materiality", "materiality-threshold", "performance-materiality", "clearly-trivial", "threshold"],
   sitemap: ["group", "consolidation", "entities", "subsidiaries"],
   sliders: ["filter", "filters", "adjust"],
   sparkles: ["ai", "generated", "assistant"],
@@ -570,6 +593,7 @@ export const iconAliases = {
   "triangle-alert": ["exception-banner", "warning"],
   truck: ["supplier", "vendor", "delivery"],
   upload: ["upload", "import", "attach-file"],
+  valve: ["internal-control", "control", "key-control", "control-activity"],
   wallet: ["expense", "expense-claim"],
   wrench: ["tool", "tool-call", "function"],
   x: ["close", "cancel", "clear"],
@@ -737,16 +761,24 @@ export const iconCategories = [
     icons: [
       "briefcase",
       "clipboard",
+      "document-pin",
       "magnifier",
+      "magnifier-dot",
+      "rows-offset",
       "sample",
       "risk-matrix",
+      "sieve",
+      "valve",
       "flask",
+      "receipt-check",
       "route",
       "fingerprint",
       "sticky-note",
+      "eye-check",
       "speech-bubble",
       "gavel",
       "link-off",
+      "network",
       "sitemap",
     ],
   },

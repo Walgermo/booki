@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" data-aliases="internal-control control key-control control-activity">
+  <path d="M12 15.25L7.957 11.207A1 1 0 0 0 6.25 11.914V18.586A1 1 0 0 0 7.957 19.293L16.043 11.207A1 1 0 0 1 17.75 11.914V18.586A1 1 0 0 1 16.043 19.293Z"/>
+  <path d="M12 15.25L7.957 11.207A1 1 0 0 0 6.25 11.914V18.586A1 1 0 0 0 7.957 19.293L16.043 11.207A1 1 0 0 1 17.75 11.914V18.586A1 1 0 0 1 16.043 19.293Z" data-role="silhouette"/>
+  <path d="M2.75 15.25h3.5"/>
+  <path d="M17.75 15.25h3.5"/>
+  <path d="M12 15.25V4.75"/>
+  <path d="M7.75 4.75h8.5"/>
+</svg>

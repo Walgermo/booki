@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" data-aliases="source source-reference provenance citation traced-to-source">
+  <path d="M11.25 21.25L6.25 21.25A1.5 1.5 0 0 1 4.75 19.75L4.75 4.25A1.5 1.5 0 0 1 6.25 2.75L13.629 2.75A1.5 1.5 0 0 1 14.689 3.189L18.811 7.311A1.5 1.5 0 0 1 19.25 8.371L19.25 10.25"/>
+  <path d="M11.25 21.25L6.25 21.25A1.5 1.5 0 0 1 4.75 19.75L4.75 4.25A1.5 1.5 0 0 1 6.25 2.75L13.629 2.75A1.5 1.5 0 0 1 14.689 3.189L18.811 7.311A1.5 1.5 0 0 1 19.25 8.371L19.25 10.25Z" data-role="silhouette"/>
+  <path d="M14.25 2.75v3.5a1.5 1.5 0 0 0 1.5 1.5h3.5" data-role="detail"/>
+  <path d="M17.75 21.75L15.275 19.225A3.5 3.5 0 1 1 20.225 19.225Z"/>
+  <path d="M17.75 21.75L15.275 19.225A3.5 3.5 0 1 1 20.225 19.225Z" data-role="silhouette"/>
+  <path d="M17.75 16.75h0" data-role="detail"/>
+</svg>

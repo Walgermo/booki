@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" data-aliases="second-review reviewer quality-review engagement-quality-review four-eyes">
+  <path d="M11.25 18.721A9.713 9.713 0 0 1 2.75 12A9.713 9.713 0 0 1 21.25 12"/>
+  <path d="M11.25 18.721A9.713 9.713 0 0 1 2.75 12A9.713 9.713 0 0 1 21.25 12Z" data-role="silhouette"/>
+  <circle cx="12" cy="12" r="3.25" data-role="detail"/>
+  <path d="m14.75 18.25 2.5 2.5 4.5-4.5"/>
+</svg>
