@@ -2,7 +2,7 @@
 
 # What the icons cover
 
-153 icons for accounting and auditing UI, by theme. "Stands for" is what each icon means in
+161 icons for accounting and auditing UI, by theme. "Stands for" is what each icon means in
 Booki (its `data-aliases`), and what the search on booki.dev/docs/icons finds it by. Missing a use
 case? Draw the icon, add it to `categories.json`, and run `pnpm icons`.
 
@@ -160,16 +160,24 @@ case? Draw the icon, add it to `categories.json`, and run `pnpm icons`.
 | --- | --- |
 | `briefcase` | engagement, client file, assignment |
 | `clipboard` | audit workpaper, workpaper |
+| `document-pin` | source, source reference, provenance, citation, traced to source |
 | `magnifier` | audit findings, findings, search |
+| `magnifier-dot` | audit finding, finding, observation, exception found |
+| `rows-offset` | misstatement, error in accounts, difference, deviation, audit adjustment |
 | `sample` | sampling, sample, selection |
 | `risk-matrix` | risk, risk assessment, heat map |
+| `sieve` | materiality, materiality threshold, performance materiality, clearly trivial, threshold |
+| `valve` | internal control, control, key control, control activity |
 | `flask` | control test, test of controls, testing |
+| `receipt-check` | substantive test, substantive procedure, test of details, vouching |
 | `route` | walkthrough, process, flow |
 | `fingerprint` | fraud, identity, forensic |
 | `sticky-note` | review note, note, comment |
+| `eye-check` | second review, reviewer, quality review, engagement quality review, four eyes |
 | `speech-bubble` | client requests, requests, message |
 | `gavel` | compliance, regulation, legal |
 | `link-off` | auditor independence, independence review, conflict of interest, disconnected, unlink, uavhengighet, interessekonflikt |
+| `network` | related parties, related party, related party transactions, connected parties |
 | `sitemap` | group, consolidation, entities, subsidiaries |
 
 ## Customer due diligence

@@ -136,6 +136,8 @@ export declare function DocumentLinesIcon(props: IconProps): JSX.Element;
 export declare function DocumentPdfIcon(props: IconProps): JSX.Element;
 /** The `document-pen` icon. */
 export declare function DocumentPenIcon(props: IconProps): JSX.Element;
+/** The `document-pin` icon. */
+export declare function DocumentPinIcon(props: IconProps): JSX.Element;
 /** The `document-shield` icon. */
 export declare function DocumentShieldIcon(props: IconProps): JSX.Element;
 /** The `document-signature` icon. */
@@ -156,6 +158,8 @@ export declare function EnvelopeCheckIcon(props: IconProps): JSX.Element;
 export declare function ExternalLinkIcon(props: IconProps): JSX.Element;
 /** The `eye` icon. */
 export declare function EyeIcon(props: IconProps): JSX.Element;
+/** The `eye-check` icon. */
+export declare function EyeCheckIcon(props: IconProps): JSX.Element;
 /** The `eye-off` icon. */
 export declare function EyeOffIcon(props: IconProps): JSX.Element;
 /** The `film` icon. */
@@ -212,8 +216,12 @@ export declare function LockIcon(props: IconProps): JSX.Element;
 export declare function LockOpenIcon(props: IconProps): JSX.Element;
 /** The `magnifier` icon. */
 export declare function MagnifierIcon(props: IconProps): JSX.Element;
+/** The `magnifier-dot` icon. */
+export declare function MagnifierDotIcon(props: IconProps): JSX.Element;
 /** The `map` icon. */
 export declare function MapIcon(props: IconProps): JSX.Element;
+/** The `network` icon. */
+export declare function NetworkIcon(props: IconProps): JSX.Element;
 /** The `octagon-pause` icon. */
 export declare function OctagonPauseIcon(props: IconProps): JSX.Element;
 /** The `ownership-tree` icon. */
@@ -250,6 +258,8 @@ export declare function PuzzleIcon(props: IconProps): JSX.Element;
 export declare function RadarIcon(props: IconProps): JSX.Element;
 /** The `receipt` icon. */
 export declare function ReceiptIcon(props: IconProps): JSX.Element;
+/** The `receipt-check` icon. */
+export declare function ReceiptCheckIcon(props: IconProps): JSX.Element;
 /** The `receipt-minus` icon. */
 export declare function ReceiptMinusIcon(props: IconProps): JSX.Element;
 /** The `refresh` icon. */
@@ -262,6 +272,8 @@ export declare function RiskMatrixIcon(props: IconProps): JSX.Element;
 export declare function RouteIcon(props: IconProps): JSX.Element;
 /** The `rows-merge` icon. */
 export declare function RowsMergeIcon(props: IconProps): JSX.Element;
+/** The `rows-offset` icon. */
+export declare function RowsOffsetIcon(props: IconProps): JSX.Element;
 /** The `sample` icon. */
 export declare function SampleIcon(props: IconProps): JSX.Element;
 /** The `scale` icon. */
@@ -276,6 +288,8 @@ export declare function ShieldIcon(props: IconProps): JSX.Element;
 export declare function ShieldAlertIcon(props: IconProps): JSX.Element;
 /** The `shield-check` icon. */
 export declare function ShieldCheckIcon(props: IconProps): JSX.Element;
+/** The `sieve` icon. */
+export declare function SieveIcon(props: IconProps): JSX.Element;
 /** The `sitemap` icon. */
 export declare function SitemapIcon(props: IconProps): JSX.Element;
 /** The `sliders` icon. */
@@ -318,6 +332,8 @@ export declare function TriangleAlertIcon(props: IconProps): JSX.Element;
 export declare function TruckIcon(props: IconProps): JSX.Element;
 /** The `upload` icon. */
 export declare function UploadIcon(props: IconProps): JSX.Element;
+/** The `valve` icon. */
+export declare function ValveIcon(props: IconProps): JSX.Element;
 /** The `wallet` icon. */
 export declare function WalletIcon(props: IconProps): JSX.Element;
 /** The `wrench` icon. */
