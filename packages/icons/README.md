@@ -67,12 +67,29 @@ element.innerHTML = iconSvg(getFileIconName({ name: "ledger.csv" }))
 
 The sources are in `source/` (geometry only, one SVG per icon; shared shapes in
 `source/parts/`). The style is set once in `icons.yaml` at the repository root.
-Draw with the [draw-icons](https://github.com/ronykax/skills) skill
-(`npx skills add ronykax/skills --skill draw-icons`), then from the repository root:
+Add a new icon to `categories.json`, then from the repository root:
 
 ```bash
 pnpm icons
 ```
 
-That builds the SVG files and writes `lib/`; commit both. `pnpm test` fails if `lib/` is out
+That checks the drawings, builds the SVG files and writes `lib/` and `COVERAGE.md`; commit them
+with the source. It needs nothing beyond the repository. `pnpm test` fails if any of them is out
 of date with the drawings.
+
+A source is a flat `<svg>` of shapes with no colour, stroke or transform; the build adds those.
+`data-role` says what a shape is:
+
+| `data-role` | The shape is |
+| --- | --- |
+| none | a line |
+| `silhouette` | the closed outline of the body, tinted under the lines |
+| `detail` | a line inside the body |
+
+On the `<svg>`, `data-aliases` holds the search words and `data-style="filled"` makes a solid icon.
+
+The check stops the build when a source holds more than geometry, has no silhouette, leaves less
+than the padding, or uses an angle or a `<rect>` corner that `icons.yaml` does not list. Where the
+object needs an exception, give the reason on the `<svg>`: `data-waive-angle`, `data-waive-radius` or
+`data-waive-silhouette-missing`. The gaps between lines, the amount of detail and what the icon looks
+like are for a person to judge: view it at 16 and 20 px beside its neighbours, light and dark.
