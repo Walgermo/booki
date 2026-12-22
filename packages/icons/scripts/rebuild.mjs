@@ -1,33 +1,31 @@
-// One command after drawing or changing an icon: lint, build the SVGs from source/,
-// then write lib/. Uses the draw-icons skill (https://github.com/ronykax/skills):
-// install it with `npx skills add ronykax/skills --skill draw-icons`, or point
-// DRAW_ICONS at its folder.
+// One command after drawing or changing an icon: check the drawings in source/, build
+// the SVGs from them, then write lib/ and COVERAGE.md. It needs nothing but the repository.
 //
-//   pnpm icons
+//   pnpm icons                                       check and write
+//   pnpm --filter @booki-aui/icons rebuild --check   fail if a drawing breaks a rule or a file is out of date
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
-import { homedir } from "node:os";
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { compileAll, readStyle, staleFiles, writeAll } from "./drawing.mjs";
+
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const repo = join(root, "..", "..");
-const candidates = [
-  process.env.DRAW_ICONS,
-  join(homedir(), ".claude", "skills", "draw-icons"),
-  join(homedir(), ".agents", "skills", "draw-icons"),
-  join(repo, ".claude", "skills", "draw-icons"),
-].filter(Boolean);
-const skill = candidates.find((dir) => existsSync(join(dir, "scripts", "icons.js")));
-if (!skill) {
-  console.error(
-    "The draw-icons skill is not installed. Run `npx skills add ronykax/skills --skill draw-icons`, or set DRAW_ICONS to its folder.",
-  );
+const check = process.argv.includes("--check");
+
+try {
+  const files = compileAll(root, readStyle(readFileSync(join(root, "..", "..", "icons.yaml"), "utf8")));
+  const stale = check ? staleFiles(root, files) : writeAll(root, files);
+  if (check && stale.length) throw new Error(`Out of date: ${stale.join(", ")}. Run: pnpm icons`);
+  console.log(`${Object.keys(files).length} drawings checked, ${stale.length} SVG files changed.`);
+} catch (error) {
+  console.error(error.message);
   process.exit(1);
 }
-const cli = join(skill, "scripts", "icons.js");
-if (!existsSync(join(skill, "scripts", "node_modules"))) {
-  execFileSync("npm", ["install", "--prefix", join(skill, "scripts"), "--ignore-scripts"], { stdio: "inherit" });
+try {
+  execFileSync(process.execPath, [join(root, "scripts", "generate.mjs"), ...(check ? ["--check"] : [])], {
+    stdio: "inherit",
+  });
+} catch {
+  process.exit(1); // generate.mjs has said why
 }
-execFileSync("node", [cli, "build"], { cwd: repo, stdio: "inherit" });
-execFileSync("node", [join(root, "scripts", "generate.mjs")], { stdio: "inherit" });

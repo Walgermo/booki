@@ -1,4 +1,4 @@
-// Turns the built SVGs (written next to this package.json by the draw-icons `build`
+// Turns the built SVGs (written next to this package.json by rebuild.mjs
 // from source/) into the package's modules:
 //   lib/index.js  each icon's markup, its search words, and iconSvg() for any framework
 //   lib/react.js  one named component per icon (BanknoteIcon), plus <Icon name="…" />

@@ -74,7 +74,7 @@ Every public page has a share card, 1200 × 630, its title beside a picture of t
 - Layers: `base` (every industry), `accounting`, `auditing` and `sales` in core, primitives and react, and the same for core's server guards. The base never imports a domain, and a package root exports exactly the base (`layers.test` checks both, so never export a domain from an `index.ts`). `@booki-aui/angular` is the exception: its root still has every control. Put a new module in one layer; web, vue, svelte and solid get theirs from the primitives' barrels when you regenerate; `docs/other-industries.md` is the guide
 - `packages/react` — Unstyled agent-ready React primitives
 - `packages/styles` — Optional default look (CSS variables + `data-slot`)
-- `packages/icons` — Duotone icons (SVG, markup strings, React `<Icon />`). Style in `icons.yaml`; draw with the draw-icons skill, add each new icon to `packages/icons/categories.json`, then `pnpm icons`.
+- `packages/icons` — Duotone icons (SVG, markup strings, React `<Icon />`). Style in `icons.yaml`, source format in `packages/icons/README.md`; draw in `packages/icons/source/`, add each new icon to `packages/icons/categories.json`, then `pnpm icons`.
 - `apps/www` — Docs + live demos
 
 Use generic workflow terms and original artwork when reviewing icon coverage against a pilot product. Keep the pilot's identity and data private across Booki code, package metadata, UI, docs, examples, generated artifacts, branches, commits and pull requests.
