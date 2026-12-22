@@ -1,5 +1,11 @@
 # @booki-aui/icons
 
+## 0.6.4
+
+### Patch Changes
+
+- [#253](https://github.com/Walgermo/booki/pull/253) [`bf505b7`](https://github.com/Walgermo/booki/commit/bf505b706e059fbb92d003791dde0308023e60c1) Thanks [@Walgermo](https://github.com/Walgermo)! - Add eight audit icons: materiality (`sieve`), internal control (`valve`), substantive test (`receipt-check`), related parties (`network`), audit finding (`magnifier-dot`), misstatement (`rows-offset`), second review (`eye-check`) and source reference (`document-pin`).
+
 ## 0.6.3
 
 No changes in this release.

@@ -1,5 +1,14 @@
 # @booki/react
 
+## 0.6.4
+
+### Patch Changes
+
+- Updated dependencies [[`bf505b7`](https://github.com/Walgermo/booki/commit/bf505b706e059fbb92d003791dde0308023e60c1)]:
+  - @booki-aui/icons@0.6.4
+  - @booki-aui/core@0.6.4
+  - @booki-aui/primitives@0.6.4
+
 ## 0.6.3
 
 ### Patch Changes
