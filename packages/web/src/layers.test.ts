@@ -105,6 +105,7 @@ describe.each(FRAMEWORKS)("@booki-aui/%s's layers", (pkg) => {
 });
 
 describe("importing @booki-aui/web", () => {
+  // Imports some 250 modules once each: about 2 s, and 5.4 s measured under load, where the default limit is 5 s.
   it("registers the base's tags and no domain's", async () => {
     const root = await import("./index.js");
     expect(Object.keys(root).sort()).toEqual(Object.keys(await import("./base.js")).sort());
@@ -114,5 +115,5 @@ describe("importing @booki-aui/web", () => {
       expect(customElements.get(tag), `${tag} is registered`).toBeUndefined();
     await import("./accounting.js");
     expect(customElements.get("booki-voucher-composer")).toBeDefined();
-  });
+  }, 60_000);
 });
