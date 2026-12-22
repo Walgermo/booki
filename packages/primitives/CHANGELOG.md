@@ -1,5 +1,12 @@
 # @booki/primitives
 
+## 0.6.4
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @booki-aui/core@0.6.4
+
 ## 0.6.3
 
 ### Patch Changes
