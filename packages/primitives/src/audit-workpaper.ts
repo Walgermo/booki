@@ -1,3 +1,4 @@
+import { personOnly } from "./person-only.js";
 import { localToday } from "@booki-aui/core/financial-date";
 import {
   assertReadyForSignOff,
@@ -502,7 +503,7 @@ export const auditWorkpaper = definePrimitive({
         },
       }),
       prepare: slot({
-        attrs: () => ({ type: "button" }),
+        attrs: () => ({ type: "button", "data-person-only": personOnly("A person must decide this step") }),
         press: ({ api }, event) => {
           try {
             api.signAsPreparer(event);
@@ -512,7 +513,7 @@ export const auditWorkpaper = definePrimitive({
         },
       }),
       review: slot({
-        attrs: () => ({ type: "button" }),
+        attrs: () => ({ type: "button", "data-person-only": personOnly("A person must decide this step") }),
         press: ({ api }, event) => {
           try {
             api.signAsReviewer(event);
@@ -522,7 +523,11 @@ export const auditWorkpaper = definePrimitive({
         },
       }),
       withdraw: slot({
-        attrs: () => ({ type: "button", "data-variant": "secondary" }),
+        attrs: () => ({
+          type: "button",
+          "data-person-only": personOnly("A person must decide this step"),
+          "data-variant": "secondary",
+        }),
         press: ({ api }, event) => {
           try {
             api.withdraw(event);

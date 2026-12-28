@@ -15,7 +15,7 @@ import { AGENT_PROMPT, AGENT_PROMPT_FULL, REPO_URL, type LandingAgent } from "./
 export function Hero({ agent }: { agent: LandingAgent }) {
   const { t } = useLang();
   const markRef = useRef<HTMLSpanElement>(null);
-  const proofRef = useRef<HTMLDivElement>(null);
+
   const [promptOpen, setPromptOpen] = useState(false);
   return (
     <section className="site-ledger grid grid-cols-[minmax(0,1fr)] gap-12 pt-12 pb-16 md:gap-20 md:pt-[76px] md:pb-24">
@@ -157,9 +157,9 @@ export function Hero({ agent }: { agent: LandingAgent }) {
         </nav>
       </div>
 
-      <DemoCarousel agent={agent} from={markRef} to={proofRef} />
+      <DemoCarousel agent={agent} />
 
-      <div ref={proofRef}>
+      <div>
         <ProofStrip />
       </div>
     </section>

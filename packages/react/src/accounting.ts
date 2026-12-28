@@ -158,3 +158,7 @@ export * from "./chart-of-accounts.js";
 export * from "./fixed-asset-register.js";
 export * from "./aging-chart.js";
 export * from "./cashflow-waterfall.js";
+
+export * from "./tax-allocation.js";
+
+export * from "./exchange-rate-field.js";

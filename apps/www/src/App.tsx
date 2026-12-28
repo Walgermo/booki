@@ -1,6 +1,6 @@
 import { useLang } from "./lib/lang";
-import { Component, lazy, Suspense, type ComponentType, type ReactNode } from "react";
-import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { useLayoutEffect, Component, lazy, Suspense, type ComponentType, type ReactNode } from "react";
+import { Navigate, Route, Routes, useLocation, useNavigationType } from "react-router-dom";
 
 import { ANNOUNCEMENT_PATH, MarketingShell } from "./components/marketing-shell";
 import { LandingPage } from "./pages/landing";
@@ -69,6 +69,36 @@ class PageBoundary extends Component<{ children: ReactNode; fallback: ReactNode 
   }
 }
 
+const positions = new Map<string, number>();
+function RoutePosition() {
+  const { key, hash } = useLocation();
+  const action = useNavigationType();
+  useLayoutEffect(() => {
+    const heading = document.querySelector("h1");
+    let target: HTMLElement | null = null;
+    if (hash) {
+      try {
+        target = document.getElementById(decodeURIComponent(hash.slice(1)));
+      } catch {
+        /* invalid fragment */
+      }
+    }
+    if (action === "POP" && positions.has(key)) window.scrollTo(0, positions.get(key)!);
+    else if (target) target.scrollIntoView();
+    else if (action !== "POP") {
+      window.scrollTo(0, 0);
+      if (heading) {
+        heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
+      }
+    }
+    return () => {
+      positions.set(key, window.scrollY);
+      if (positions.size > 100) positions.delete(positions.keys().next().value!);
+    };
+  }, [key, action, hash]);
+  return null;
+}
 export function App() {
   const { t } = useLang();
   const { pathname, search, hash } = useLocation();
@@ -145,6 +175,7 @@ export function App() {
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        <RoutePosition />
       </Suspense>
     </PageBoundary>
   );

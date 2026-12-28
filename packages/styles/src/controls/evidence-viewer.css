@@ -1,0 +1,17 @@
+[data-slot="evidence-viewer"] {
+  display: grid;
+  gap: 0.625rem;
+  min-width: 0;
+  color: var(--bk-fg);
+  font-variant-numeric: tabular-nums;
+}
+
+[data-slot="evidence-page"] {
+  position: relative;
+}
+[data-slot="evidence-region"] {
+  position: absolute;
+  pointer-events: none;
+  outline: 2px solid var(--bk-fg);
+  background: color-mix(in oklch, var(--bk-warning) 20%, transparent);
+}

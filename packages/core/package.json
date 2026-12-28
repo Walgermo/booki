@@ -103,6 +103,14 @@
       "types": "./dist/reconciliation.d.ts",
       "default": "./dist/reconciliation.js"
     },
+    "./save": {
+      "types": "./dist/save.d.ts",
+      "default": "./dist/save.js"
+    },
+    "./tax-allocation": {
+      "types": "./dist/tax-allocation.d.ts",
+      "default": "./dist/tax-allocation.js"
+    },
     "./period-lock": {
       "types": "./dist/period-lock.d.ts",
       "default": "./dist/period-lock.js"

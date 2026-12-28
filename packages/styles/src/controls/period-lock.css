@@ -1,0 +1,13 @@
+[data-slot="period-strip"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.25rem;
+}
+[data-slot="period-preview"] {
+  flex-basis: 100%;
+  border-top: 1px solid var(--bk-border);
+}
+[data-slot="period-strip"] [aria-pressed="true"] {
+  outline: 2px solid var(--bk-fg);
+}

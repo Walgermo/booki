@@ -225,7 +225,7 @@ type ToolDefinition = { name?: string; execute?: (input: unknown, call?: unknown
  * it registers reports each call to `AgentLog`. Put back right after: the
  * registration is synchronous.
  */
-function withReportedTools(agent: AgentBridge, register: () => () => void): () => void {
+function withReportedTools(agent: AgentBridge, audit: RegisterToolsOptions, register: () => () => void): () => void {
   const report = toolReporters.get(agent);
   const context = (globalThis as { document?: { modelContext?: Record<string, unknown> } }).document?.modelContext;
   const original = context?.registerTool;
@@ -238,7 +238,21 @@ function withReportedTools(agent: AgentBridge, register: () => () => void): () =
         tool?.name === "act" && typeof execute === "function"
           ? {
               ...tool,
-              execute: (input: unknown, call?: unknown) => report(input as ActInput, async () => execute(input, call)),
+              execute: (input: unknown, call?: unknown) =>
+                report(input as ActInput, async () => {
+                  if (!audit.audit) return execute(input, call);
+                  // Observe the SDK's actual second-gate invocation. Never re-run the step.
+                  return actAndRecord(
+                    {
+                      snapshot: () => agent.snapshot(),
+                      act: async () =>
+                        (await execute(input, call)) as { ok: boolean; error?: { step: number; message: string } },
+                    },
+                    input as never,
+                    audit,
+                    call as { signal?: AbortSignal },
+                  );
+                }),
             }
           : tool;
       return (original as (tool: unknown, options: unknown) => unknown).call(this, wrapped, options);
@@ -372,7 +386,7 @@ const registerWithGate = bookiRegisterTools<AgentBridge>((agent, options) =>
 function registerTools(agent: AgentBridge, options: RegisterToolsOptions): () => void {
   if (options?.allow !== "bridge") {
     if (options?.prefix) throw new Error('registerTools: a prefix needs allow: "bridge".');
-    return withReportedTools(agent, () => registerWithGate(agent, options as never));
+    return withReportedTools(agent, options, () => registerWithGate(agent, options as never));
   }
   const prefix = options.prefix ? `${String(options.prefix).replace(/[^A-Za-z0-9_-]/g, "")}_` : "";
   const context = (globalThis as { document?: { modelContext?: ModelContext } }).document?.modelContext;

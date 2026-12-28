@@ -95,6 +95,8 @@ export type PostingContext = {
 
 /** The closed vocabularies and account rules a voucher is checked against. */
 export type VoucherRules = {
+  /** Public reasons the host cannot post yet. Recheck against the server before posting. */
+  blockers?: readonly string[];
   accounts?: AccountOption[];
   /** Every VAT code that exists. Omit to accept any code. */
   vatCodes?: string[];
@@ -433,7 +435,7 @@ export function setLineForeign(
  * a person can act on. Empty means postable.
  */
 export function voucherIssues(lines: VoucherLine[], rules: VoucherRules = {}, posting?: PostingContext): string[] {
-  const issues: string[] = [];
+  const issues: string[] = [...(rules.blockers ?? [])];
   if (posting && rules.periods) {
     try {
       assertPostingAllowed(rules.periods, posting.date, posting);

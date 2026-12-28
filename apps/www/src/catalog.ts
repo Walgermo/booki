@@ -4,6 +4,7 @@ export type CatalogItem = {
   description: string;
   group: "Getting started" | "Core" | "React";
   install: string;
+  layer?: "accounting" | "auditing" | "sales";
 };
 
 export function reactInstallCommand(add: "npm install" | "pnpm add") {
@@ -131,6 +132,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "bank-account-input",
     title: "BankAccountInput",
+    layer: "accounting",
     description: "Kontonummer (NO) or ABA routing + account (US).",
     group: "React",
     install: installCmd("@booki-aui/react"),
@@ -138,6 +140,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "payment-reference-input",
     title: "PaymentReferenceInput",
+    layer: "accounting",
     description: "KID (NO) or payment memo (US).",
     group: "React",
     install: installCmd("@booki-aui/react"),
@@ -145,6 +148,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "organization-number-input",
     title: "OrganizationNumberInput",
+    layer: "accounting",
     description: "Norwegian orgnr (mod11) or US EIN.",
     group: "React",
     install: installCmd("@booki-aui/react"),
@@ -152,6 +156,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "iban-input",
     title: "IbanInput",
+    layer: "accounting",
     description: "IBAN with checksum; secret; derives NO kontonummer.",
     group: "React",
     install: installCmd("@booki-aui/react"),
@@ -159,6 +164,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "financial-date-field",
     title: "FinancialDateField",
+    layer: "accounting",
     description: "Invoice, due, or posting date (ISO) for agents.",
     group: "React",
     install: installCmd("@booki-aui/react"),
@@ -166,6 +172,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "accounting-period-select",
     title: "AccountingPeriodSelect",
+    layer: "accounting",
     description: "Closed year / month / VAT-term period picker.",
     group: "React",
     install: installCmd("@booki-aui/react"),
@@ -173,6 +180,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "invoice-number-input",
     title: "InvoiceNumberInput",
+    layer: "accounting",
     description: "Supplier or sales invoice / document number.",
     group: "React",
     install: installCmd("@booki-aui/react"),
@@ -180,6 +188,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "attestation-status",
     title: "AttestationStatus",
+    layer: "auditing",
     description: "Shows whether an entry is pending, approved or rejected. A person decides.",
     group: "React",
     install: installCmd("@booki-aui/react"),
@@ -187,6 +196,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "voucher-lines",
     title: "VoucherLines",
+    layer: "accounting",
     description: "Read-only debit/credit table with balance footer.",
     group: "React",
     install: installCmd("@booki-aui/react"),
@@ -194,6 +204,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "voucher-composer",
     title: "VoucherComposer",
+    layer: "accounting",
     description: "Agent-operable journal — addLine, setDebit/Credit, assertBalance.",
     group: "React",
     install: installCmd("@booki-aui/react"),
@@ -201,6 +212,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "bank-reconciliation",
     title: "BankReconciliation",
+    layer: "accounting",
     description: "Match bank lines to open posts. An agent suggests matches; a person approves them.",
     group: "React",
     install: installCmd("@booki-aui/react"),
@@ -216,6 +228,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "period-lock",
     title: "PeriodLock",
+    layer: "accounting",
     description:
       "Open, closed and locked periods. An agent asks whether a date can be posted; a person closes and locks.",
     group: "React",
@@ -224,6 +237,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "close-checklist",
     title: "CloseChecklist",
+    layer: "accounting",
     description: "Period-close tasks in order. An agent prepares them; a second person signs off.",
     group: "React",
     install: installCmd("@booki-aui/react"),
@@ -231,6 +245,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "invoice-editor",
     title: "InvoiceEditor",
+    layer: "accounting",
     description: "Invoice and credit-note lines with totals computed from them. An agent drafts; a person finalizes.",
     group: "React",
     install: installCmd("@booki-aui/react"),
@@ -238,6 +253,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "payment-batch",
     title: "PaymentBatch",
+    layer: "accounting",
     description:
       "A payment run that needs two people. Account numbers stay hidden from an agent; duplicates are flagged.",
     group: "React",
@@ -246,6 +262,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "supplier-invoice-inbox",
     title: "SupplierInvoiceInbox",
+    layer: "accounting",
     description:
       "Incoming supplier invoices with extracted fields. An agent corrects and codes them; a person approves. Duplicates are named.",
     group: "React",
@@ -254,6 +271,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "evidence-list",
     title: "EvidenceList",
+    layer: "auditing",
     description:
       "Attachments linked to an entry. An agent links and classifies; the entry knows which evidence is still missing.",
     group: "React",
@@ -262,6 +280,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "expense-claim",
     title: "ExpenseClaim",
+    layer: "accounting",
     description: "Expenses, mileage and per diem against a policy. Exceptions need a second person.",
     group: "React",
     install: installCmd("@booki-aui/react"),
@@ -269,6 +288,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "ledger-table",
     title: "LedgerTable",
+    layer: "accounting",
     description: "Trial balance with drill-down to an account and its vouchers. Read-only, and capped for an agent.",
     group: "React",
     install: installCmd("@booki-aui/react"),
@@ -276,6 +296,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "aged-balances",
     title: "AgedBalances",
+    layer: "accounting",
     description: "Receivables or payables by age. An agent asks who is overdue.",
     group: "React",
     install: installCmd("@booki-aui/react"),
@@ -283,6 +304,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "vat-return",
     title: "VatReturn",
+    layer: "accounting",
     description: "A VAT return computed from a schema you supply. An agent checks it; a person submits.",
     group: "React",
     install: installCmd("@booki-aui/react"),
@@ -290,6 +312,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "audit-workpaper",
     title: "AuditWorkpaper",
+    layer: "auditing",
     description:
       "Materiality, a reproducible sample, tick marks and two sign-offs. An agent tests; people conclude and sign.",
     group: "React",
@@ -298,6 +321,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "audit-findings",
     title: "AuditFindings",
+    layer: "auditing",
     description:
       "The engagement's findings, each with its basis and evidence. An agent drafts and cites; a person confirms or withdraws, and a confidential finding stays unread.",
     group: "React",
@@ -306,6 +330,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "client-requests",
     title: "ClientRequests",
+    layer: "auditing",
     description:
       "Requests to the client, with due dates and answers. An agent drafts and records answers; a person sends, reminds and judges. The email never reaches the agent.",
     group: "React",
@@ -314,6 +339,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "deal-pipeline",
     title: "DealPipeline",
+    layer: "sales",
     description:
       "A sales board: deals in stages, each stage's totals per currency and a weighted forecast. An agent moves, values and assigns deals; a value without a source is shown, never summed; won and lost are a person's.",
     group: "React",
@@ -322,6 +348,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "activity-timeline",
     title: "ActivityTimeline",
+    layer: "sales",
     description:
       "A customer's history and next steps: calls, emails, meetings, notes and tasks. An agent logs and schedules, marked as the agent's; a call says what it can be checked against; removing an entry is a person's.",
     group: "React",
@@ -330,6 +357,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "funnel-chart",
     title: "FunnelChart",
+    layer: "sales",
     description:
       "How many deals reached each stage, the conversion from the step before and from the start, and where the most are lost. An agent reads every figure and drills into a step.",
     group: "React",
@@ -338,6 +366,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "forecast-chart",
     title: "ForecastChart",
+    layer: "sales",
     description:
       "Won, committed, best case and weighted revenue per month or quarter, from the same deals as the pipeline. Lost deals and amounts without a source are left out, and undated deals are named.",
     group: "React",
@@ -346,6 +375,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "recurring-revenue",
     title: "RecurringRevenue",
+    layer: "sales",
     description:
       "Recurring revenue from one date to another: opening, new, expansion, contraction, churn and closing, adding up exactly, as MRR or ARR. Each movement names its customers.",
     group: "React",
@@ -354,6 +384,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "stage-duration",
     title: "StageDurationChart",
+    layer: "sales",
     description:
       "How long deals stay in each stage: the median and the longest stay, a target per stage, and the deals over it.",
     group: "React",
@@ -410,6 +441,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "fixed-asset-register",
     title: "FixedAssetRegister",
+    layer: "accounting",
     description: "Assets, depreciation schedules and a proposed run. An agent proposes; a person confirms.",
     group: "React",
     install: installCmd("@booki-aui/react"),
@@ -457,6 +489,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "aging-chart",
     title: "AgingChart",
+    layer: "accounting",
     description:
       "Receivables or payables by age: not due, 1–30, 31–60, 61–90, over 90 days, with the share overdue and the largest late parties.",
     group: "React",
@@ -465,6 +498,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "cashflow-waterfall",
     title: "CashflowWaterfall",
+    layer: "accounting",
     description: "Opening balance, every in and out, closing balance, and a check that they add up.",
     group: "React",
     install: installCmd("@booki-aui/react"),
@@ -472,6 +506,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "chart-of-accounts",
     title: "ChartOfAccounts",
+    layer: "accounting",
     description:
       "The whole chart of accounts under its classes, with search, filters, inline edits and checks: duplicate numbers, numbers outside their class, a missing SAF-T mapping. An agent proposes; a person commits.",
     group: "React",
@@ -480,6 +515,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "account-picker",
     title: "AccountPicker",
+    layer: "accounting",
     description: "Unambiguous chart-of-accounts selection.",
     group: "React",
     install: installCmd("@booki-aui/react"),
@@ -487,6 +523,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "tax-code-select",
     title: "TaxCodeSelect",
+    layer: "accounting",
     description: "NO MVA / US sales-tax codes from BookiLocale profile.",
     group: "React",
     install: installCmd("@booki-aui/react"),
@@ -494,6 +531,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "payment-confirm",
     title: "PaymentConfirm",
+    layer: "accounting",
     description: "Typed APPROVE + data-agent-confirm.",
     group: "React",
     install: installCmd("@booki-aui/react"),
@@ -515,6 +553,7 @@ export const catalog: CatalogItem[] = [
   {
     name: "sca-prompt",
     title: "ScaPrompt",
+    layer: "accounting",
     description: "BankID (NO) or Passkey (US) mock SCA.",
     group: "React",
     install: installCmd("@booki-aui/react"),
@@ -598,4 +637,9 @@ export const catalog: CatalogItem[] = [
 
 export function getCatalogItem(name: string): CatalogItem | undefined {
   return catalog.find((item) => item.name === name);
+}
+
+export function reactImport(item: CatalogItem) {
+  const entry = "@booki-aui/react" + (item.layer ? "/" + item.layer : "");
+  return `import { ${item.title} } from "${entry}"`;
 }

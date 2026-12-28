@@ -199,3 +199,7 @@ export {
   withBalance,
   voucherComposer,
 } from "./voucher-composer.js";
+
+export { taxAllocation } from "./tax-allocation.js";
+
+export { exchangeRateField } from "./exchange-rate-field.js";

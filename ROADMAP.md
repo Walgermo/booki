@@ -23,7 +23,7 @@ Benchmarks:
 
 Product:
 
-- [#28](https://github.com/Walgermo/booki/issues/28) WebMCP: record a control's own refusals, not only the ones the bridge sees.
+- [#28](https://github.com/Walgermo/booki/issues/28) Booki records control refusals with `registerTools(agent, { allow: "bridge", audit })`. A second gate also records them when browser registration can be wrapped. Use the bridge gate for portable results.
 
 ## Not planned
 

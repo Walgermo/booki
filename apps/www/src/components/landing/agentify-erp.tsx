@@ -8,13 +8,13 @@ import {
   type AccountOption,
   type VoucherLine,
 } from "@booki-aui/react/accounting";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { cursor, setStepPolicy, whenCursorFree } from "@/agent";
+import { setStepPolicy, whenCursorFree } from "@/agent";
 import { Button } from "@/components/ui/button";
 import { useLang } from "@/lib/lang";
 import { ErpFrame, type FrameTab, type OtherDemo } from "./erp-frame";
-import { titleLanded } from "./hero-title";
+
 import { wait, type ActResult, type LandingAgent } from "./shared";
 
 /** The voucher's agent label: unique on the landing page, so the agent's ref finds this one. */
@@ -46,20 +46,15 @@ type Phase = "idle" | "running" | "waiting" | "posted";
 /** Voucher entry for a sample invoice, using the site's agent bridge. */
 export function ErpWindow({
   agent,
-  from,
-  to,
+
   tabs,
   other,
-  walkthrough = true,
+
   autoRun = false,
 }: {
   agent: LandingAgent;
-  from: RefObject<HTMLElement | null>;
-  to: RefObject<HTMLElement | null>;
   tabs: FrameTab[];
   other: OtherDemo;
-  /** Offer the walkthrough from the hero title: only on the page's first view of this demo. */
-  walkthrough?: boolean;
   /** Run as soon as it is shown: the visitor pressed this demo's button on the other one. */
   autoRun?: boolean;
 }) {
@@ -67,9 +62,20 @@ export function ErpWindow({
   const [lines, setLines] = useState<VoucherLine[]>([]);
   const [phase, setPhase] = useState<Phase>("idle");
   const active = useRef(false);
+  const [paused, setPaused] = useState(false);
+  const pausedRef = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   /** One agent step on the voucher, then a beat for the eye. */
   async function step(action: string, args: unknown[] = [], ref = LABEL) {
+    while (pausedRef.current && mounted.current) await wait(80);
+    if (!mounted.current) return { ok: false };
     const result = (await agent.act({
       steps: [{ ref, action, args }],
     } as never)) as ActResult;
@@ -129,81 +135,6 @@ export function ErpWindow({
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- on mount only
   }, []);
 
-  // The countdown for a screen reader: the cursor's label is decorative and hidden from it.
-  const [notice, setNotice] = useState("");
-
-  // The desktop walkthrough starts from the hero title. Touch, narrow screens, and reduced
-  // motion use the demo button, so reading the task or install guide never starts a scroll.
-  // Coming back from the other demo is not a new visit, so it never starts again then.
-  useEffect(() => {
-    const markedWord = from.current;
-    if (
-      !walkthrough ||
-      !markedWord ||
-      !window.matchMedia("(min-width: 48rem) and (pointer: fine) and (prefers-reduced-motion: no-preference)").matches
-    ) {
-      return;
-    }
-    const word = markedWord;
-    const position = word.getBoundingClientRect();
-    if (position.bottom <= 0 || position.top >= window.innerHeight || window.location.hash) return;
-
-    const inputs = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
-    let timer = 0;
-    let stopped = false;
-    let showCursorMessage = false;
-    function stop() {
-      stopped = true;
-      window.clearTimeout(timer);
-      for (const input of inputs) window.removeEventListener(input, stop);
-      if (showCursorMessage) cursor.settle(true);
-      showCursorMessage = false;
-      setNotice("");
-    }
-    for (const input of inputs) window.addEventListener(input, stop, { passive: true });
-
-    async function play() {
-      showCursorMessage = false;
-      setNotice("");
-      const posted = await run();
-      const firstMetric = to.current?.querySelector("dt");
-      if (!stopped && posted && firstMetric) {
-        firstMetric.scrollIntoView({ block: "center", behavior: "smooth" });
-        showCursorMessage = true;
-        cursor.rest(firstMetric, t("Benchmark results", "Måleresultater"));
-        await wait(2600);
-      }
-      stop();
-    }
-
-    function count(left: number) {
-      if (stopped) return;
-      if (left === 0) {
-        void play();
-        return;
-      }
-      showCursorMessage = true;
-      // Said once, when the countdown opens: any key skips it, as any scroll or click does.
-      if (left === 3) {
-        setNotice(
-          t(
-            "The invoice demo starts in 3 seconds and scrolls the page. Press any key to skip it.",
-            "Fakturademoen starter om 3 sekunder og ruller siden. Trykk en tast for å hoppe over.",
-          ),
-        );
-      }
-      cursor.rest(
-        word,
-        t(`Starts in ${left} · scroll or click to skip`, `Starter om ${left} · rull eller klikk for å hoppe over`),
-      );
-      timer = window.setTimeout(() => count(left - 1), 1000);
-    }
-    timer = window.setTimeout(() => count(3), titleLanded.ms);
-    return stop;
-    // Start once per visit to the homepage.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   const status =
     phase === "running"
       ? t("Agent working", "Agenten jobber")
@@ -215,9 +146,6 @@ export function ErpWindow({
 
   return (
     <section id="invoice-demo" aria-labelledby="invoice-demo-title" className="grid scroll-mt-6 gap-4">
-      <p className="sr-only" role="status">
-        {notice}
-      </p>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="grid gap-1">
           <h2 id="invoice-demo-title" className="m-0 text-lg font-semibold">
@@ -231,13 +159,22 @@ export function ErpWindow({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="lg" disabled={phase === "running"} onClick={() => void run()}>
-            {phase === "running"
-              ? t("Agent working…", "Agenten jobber …")
-              : phase === "idle"
-                ? t("Run invoice demo", "Kjør fakturademoen")
-                : t("Run again", "Kjør på nytt")}
-          </Button>
+          {phase === "running" ? (
+            <Button
+              variant="outline"
+              size="lg"
+              onClick={() => {
+                pausedRef.current = !pausedRef.current;
+                setPaused(pausedRef.current);
+              }}
+            >
+              {paused ? t("Resume", "Fortsett") : t("Pause", "Pause")}
+            </Button>
+          ) : (
+            <Button variant="outline" size="lg" onClick={() => void run()}>
+              {phase === "idle" ? t("Run invoice demo", "Kjør fakturademoen") : t("Run again", "Kjør på nytt")}
+            </Button>
+          )}
           <Button variant="outline" size="lg" disabled={phase === "running"} onClick={other.onRun}>
             {other.label}
           </Button>

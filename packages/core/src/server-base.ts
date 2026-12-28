@@ -379,3 +379,35 @@ export function toHttp<T>(verdict: Verdict<T>): { status: number; body: HttpBody
 
 /** What `toHttp` answers with: the value on success, `{ ok: false, code, message, issues? }` on a refusal. */
 export type HttpBody<T> = { ok: true; actor: string; value: T } | Omit<Refusal, "status">;
+
+/**
+ * Run inside the host's transaction, after locking the record. Bind the receipt
+ * to the authenticated actor, scope, operation, request ID and payload. Check
+ * access even on replay. Only the host supplies currentVersion and the receipt.
+ * Persist the successful result and receipt together before replying.
+ */
+export function guardSave<T>(
+  context: GuardContext,
+  permission: Permission,
+  transaction: { expectedVersion: string; currentVersion: string; receipt?: T },
+  write: () => T,
+): Verdict<T> {
+  const admitted = guard(context, permission, () => true);
+  if (!admitted.ok) return admitted;
+  if (transaction.receipt !== undefined) return { ...admitted, value: transaction.receipt };
+  if (!transaction.currentVersion || transaction.currentVersion !== transaction.expectedVersion)
+    return {
+      ok: false,
+      status: 409,
+      code: "save.stale",
+      message:
+        context.locale === "nb"
+          ? "Oppføringen er endret. Last inn på nytt."
+          : "The record changed. Reload before retrying.",
+    };
+  try {
+    return { ...admitted, value: write() };
+  } catch (error) {
+    return refuse(error, context.locale);
+  }
+}

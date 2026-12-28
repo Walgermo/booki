@@ -152,6 +152,7 @@
       "currency",
       "defaultValue",
       "disabled",
+      "language",
       "locale",
       "maxMinor",
       "minMinor",
@@ -288,6 +289,7 @@
       "kind",
       "kontonummer",
       "label",
+      "language",
       "onValueChange",
       "readOnly",
       "routingNumber"
@@ -373,6 +375,12 @@
       "cashflow-waterfall-value"
     ]
   },
+  "change-review": {
+    "actions": ["inspect"],
+    "options": ["expected", "fields", "version"],
+    "parts": ["root"],
+    "dataSlots": ["change-review"]
+  },
   "chart-of-accounts": {
     "actions": [
       "clearFilters",
@@ -402,6 +410,7 @@
       "pageSize",
       "proposal",
       "query",
+      "save",
       "scheme",
       "snapshotRows",
       "standardAccounts",
@@ -424,6 +433,7 @@
       "vat"
     ],
     "dataSlots": [
+      "chart-maintain",
       "chart-of-accounts-actions",
       "chart-of-accounts-agent",
       "chart-of-accounts-changes",
@@ -700,6 +710,18 @@
       "evidence-list-status"
     ]
   },
+  "evidence-viewer": {
+    "actions": ["locate"],
+    "options": ["currentVersion", "permitted", "reference"],
+    "parts": ["root"],
+    "dataSlots": ["evidence-page", "evidence-region", "evidence-viewer"]
+  },
+  "exchange-rate-field": {
+    "actions": ["preview"],
+    "options": ["input"],
+    "parts": ["root"],
+    "dataSlots": ["exchange-rate-field"]
+  },
   "expense-claim": {
     "actions": ["addLine", "assertSubmittable", "removeLine", "setLine"],
     "options": ["actor", "claim", "defaultClaim", "denied", "locale", "onClaimChange", "policy", "today"],
@@ -887,7 +909,7 @@
   },
   "iban-input": {
     "actions": ["clear", "setIban"],
-    "options": ["defaultValue", "description", "disabled", "label", "onValueChange", "readOnly", "value"],
+    "options": ["defaultValue", "description", "disabled", "label", "language", "onValueChange", "readOnly", "value"],
     "parts": ["input", "root"],
     "dataSlots": []
   },
@@ -1014,7 +1036,17 @@
   },
   "organization-number": {
     "actions": ["clear", "setDigits", "setOrganizationNumber"],
-    "options": ["defaultValue", "description", "disabled", "kind", "label", "onValueChange", "readOnly", "value"],
+    "options": [
+      "defaultValue",
+      "description",
+      "disabled",
+      "kind",
+      "label",
+      "language",
+      "onValueChange",
+      "readOnly",
+      "value"
+    ],
     "parts": ["input", "root"],
     "dataSlots": []
   },
@@ -1074,6 +1106,7 @@
       "disabled",
       "kind",
       "label",
+      "language",
       "onValueChange",
       "readOnly",
       "secretReference",
@@ -1084,15 +1117,23 @@
   },
   "period-lock": {
     "actions": ["assertPostingAllowed"],
-    "options": ["defaultPeriods", "denied", "onPeriodsChange", "periods"],
+    "options": ["defaultPeriods", "denied", "onPeriodsChange", "periods", "save"],
     "parts": ["root", "set"],
     "dataSlots": [
       "period-lock-actions",
       "period-lock-error",
       "period-lock-status",
       "period-lock-table",
+      "period-preview",
+      "period-strip",
       "visually-hidden"
     ]
+  },
+  "record-picker": {
+    "actions": ["choose", "setSearch"],
+    "options": ["items", "onSearchChange", "onSelectedChange", "search", "selected"],
+    "parts": ["input", "root", "select"],
+    "dataSlots": ["record-picker"]
   },
   "recurring-revenue": {
     "actions": ["drill", "setView"],
@@ -1238,6 +1279,12 @@
       "visually-hidden"
     ]
   },
+  "tax-allocation": {
+    "actions": ["preview"],
+    "options": ["allocation"],
+    "parts": ["root"],
+    "dataSlots": ["tax-allocation"]
+  },
   "tax-code-select": {
     "actions": ["clear", "setTaxCode", "setValue"],
     "options": ["codes", "defaultValue", "disabled", "label", "onValueChange", "readOnly", "value"],
@@ -1336,10 +1383,12 @@
     ],
     "options": [
       "accounts",
+      "blockers",
       "currency",
       "defaultLines",
       "departments",
       "dimensions",
+      "keepDrafts",
       "lines",
       "locale",
       "mayAdjustClosed",
@@ -1347,6 +1396,7 @@
       "periods",
       "postingDate",
       "projects",
+      "save",
       "taxCodes"
     ],
     "parts": [
@@ -1370,10 +1420,12 @@
       "voucher-composer-add",
       "voucher-composer-issues",
       "voucher-composer-status",
+      "voucher-draft",
       "voucher-line",
       "voucher-line-error",
       "voucher-lines",
-      "voucher-lines-table"
+      "voucher-lines-table",
+      "voucher-memo"
     ]
   }
 }

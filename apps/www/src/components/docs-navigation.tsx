@@ -24,7 +24,17 @@ function navigation(lang: Lang) {
       if (!item) return [];
       const { title, description } = catalogText(item, lang);
       const label = plainName(name, lang) ?? title;
-      const keywords = [name, item.title, title, label, description, section[lang]].join(" ").toLowerCase();
+      const aliases: Record<string, string> = {
+        installation:
+          "PERSON_ONLY useBookiField createBookiAgent registerTools AgentLog createBookiHistory server guard refusal migration adapter Vue Svelte Solid Angular Web Components",
+        examples:
+          "ReviewQueue DealHandoff ImportMapper RecordPicker ChangeReview EvidenceViewer TaxAllocation ExchangeRateField",
+        "agent-proposal": "keep revert conflict",
+        "first-action": "act snapshot press",
+      };
+      const keywords = [aliases[name], name, item.title, title, label, description, section[lang]]
+        .join(" ")
+        .toLowerCase();
       return [{ name, label, keywords }];
     }),
   }));
@@ -57,6 +67,11 @@ export function DocsNavigation() {
         {terms.length > 0 &&
           (count ? t(`Pages found: ${count}`, `Sider funnet: ${count}`) : t("No matching pages.", "Ingen treff."))}
       </p>
+      {terms.length > 0 && !count ? (
+        <NavLink className="site-link" to="/docs/installation#adopt">
+          {t("Try the migration guide", "Prøv veiledningen for overgang")}
+        </NavLink>
+      ) : null}
       <div className="site-docnav">
         {sections
           .filter((section) => section.pages.length)
@@ -69,7 +84,13 @@ export function DocsNavigation() {
                 {section.pages.map(({ name, label }) => (
                   <li key={name}>
                     <NavLink
-                      to={ROUTES[name] ?? `/docs/${name}`}
+                      to={
+                        terms.length &&
+                        name === "installation" &&
+                        /person_only|usebookifield|agentlog|history|guard/i.test(query)
+                          ? "/docs/installation#adopt"
+                          : (ROUTES[name] ?? `/docs/${name}`)
+                      }
                       end={name === "introduction"}
                       className="site-nav-link site-docnav-link"
                       onClick={(event) => {

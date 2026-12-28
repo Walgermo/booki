@@ -51,7 +51,7 @@ export function CodePanel({
         role="group"
         aria-labelledby={label ? labelId : undefined}
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- arrow keys scroll long code samples here
-        tabIndex={0}
+        tabIndex={wrap && !maxHeight ? undefined : 0}
         aria-live={live ? "polite" : undefined}
       >
         {children}

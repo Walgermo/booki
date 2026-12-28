@@ -139,6 +139,14 @@ const file = (id: string, kind?: string) => ({
 });
 
 const CONTROLS: Record<string, Control> = {
+  "change-review": { options: {}, probes: { inspect: NOTHING } },
+  "tax-allocation": { options: {}, probes: { preview: NOTHING } },
+  "exchange-rate-field": { options: {}, probes: { preview: NOTHING } },
+  "evidence-viewer": { options: {}, probes: { locate: NOTHING } },
+  "record-picker": {
+    options: { items: [{ id: "abc", label: "Example" }] },
+    probes: { choose: { args: ["missing"], names: ["abc"] }, setSearch: FREE_TEXT },
+  },
   "field-amount": {
     options: { currency: "NOK" },
     probes: { setMinor: { args: [125.5], names: ["minor units", "12500"] } },

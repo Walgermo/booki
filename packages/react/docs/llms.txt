@@ -276,3 +276,36 @@ A `set` step that leaves the value as it was fails (`didn't take: it is still â€
 
 - `data-agent-secret` on any part marks the component as private. Keep secrets out of `controlled`; the bridge can expose presentation state such as `open` or `visible`. Mark a plain element when it alone displays a secret.
 - A component whose inputs are all `disabled` offers an agent no actions. For a closed row use `aria-readonly` and ignore typing, not `disabled`.
+
+## Existing screens and save results
+
+For one field, keep the existing input and adapt it with `useBookiField` from
+`@booki-aui/react`. [Migration walkthrough](https://booki.dev/docs/installation#adopt)
+and [working examples](https://booki.dev/docs/examples#workflow-recipes).
+
+Create one `createBookiSave(initial, version, write)` from `@booki-aui/core/save` per
+record. Read it in React with `useSyncExternalStore(store.subscribe, store.read,
+store.read)`. Supply the controlled value and `save={state.save}` to
+`VoucherComposer`, `PeriodLock` or `ChartOfAccounts` from
+`@booki-aui/react/accounting`. In the change callback pass the draft, affected
+IDs and original source to `store.save(next, ids, details.source)`. If it returns
+false, call `details.cancel?.()`. Only use public IDs and reason codes in the save
+status. Keep drafts local when the status is refused. For a partial result return
+the authoritative value and failed IDs. Retry with `store.retry()`, applying
+only the requested IDs. On stale data use `store.reload(value, version)` after
+review. An unknown outcome reuses the same request ID.
+
+On the server derive the actor from authentication. In one transaction look up
+the record and an existing receipt scoped to actor, operation, payload and
+request ID. Call `guardSave` from `@booki-aui/core/server` with the trusted
+context, permission, expected version, current version and optional receipt.
+Run the business rule in its callback. Commit the guarded change and receipt
+together. Never trust the browser's `before` or `source` as authorization.
+
+- `VoucherComposer` accepts public `blockers` and includes them in `assertPostable`. Use `editable rapidEntry` for keyboard entry. Store private line notes separately with `memos` and `onMemoChange`.
+- `PeriodLock` accepts `compact` for monthly locks. Inspect `lockThrough(periods, code).changed` from core/accounting. A host may provide `reopen.canRequest` and `reopen.request` to request a reviewed exception with a reason. The control cannot reopen a hard close.
+- `ChartOfAccounts` accepts `maintain` for human entry and undo, plus `mapping={{year, allowed, suggestions}}`. The mapping identity includes the year, category and code. Use number or number#field for affected IDs.
+- `RecordPicker` from the root takes `label`, `scope` and either visible `items` or `load({scope,search,page,limit,signal})`. Enforce scope in the host. Call `setSearch(text)`, then `choose(id)` from the current page. Duplicate IDs and inactive records are unavailable.
+- `ChangeReview` from the root compares original, proposed and current values. `inspect()` returns public field metadata. Only a person can apply a selection. The host must check the version again.
+- `EvidenceViewer` from `@booki-aui/react/auditing` takes a permitted reference, current version, a page renderer and an optional region in page fractions. `locate()` returns a reference only while authorized and current. Never pass a document body as metadata.
+- `TaxAllocation` and `ExchangeRateField` from `@booki-aui/react/accounting` expose `preview()`. `allocateTax` uses a host-selected share from 0 to 10000 basis points. Its balanced rows already include tax. Do not apply another VAT code. `quoteExchange` requires a dated source and a rate in millionths. A rate override goes to human review.

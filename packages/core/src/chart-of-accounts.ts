@@ -15,7 +15,10 @@ export type AccountType = "asset" | "liability" | "equity" | "income" | "expense
 export const ACCOUNT_TYPES: readonly AccountType[] = ["asset", "liability", "equity", "income", "expense"];
 
 /** One account in the chart. `number` is its identity. */
+export type Grouping = { year: number; category: string; code: string };
+export type MappingSuggestion = Grouping & { number: string };
 export type ChartAccount = {
+  groupings?: Grouping[];
   /** Digits, like "1920". */
   number: string;
   name: string;
@@ -557,4 +560,42 @@ export function proposalIssues(
 ): AccountIssue[] {
   const touched = new Set(changes.map((change) => change.newNumber ?? change.number));
   return accountIssues(scheme, applyChanges(accounts, changes)).filter((issue) => touched.has(issue.number));
+}
+
+/** Apply a reviewed set atomically against the host's current year-specific list. */
+export function mapGroupings(
+  accounts: ChartAccount[],
+  suggestions: MappingSuggestion[],
+  year: number,
+  allowed: Grouping[],
+) {
+  const mapped = new Set<string>();
+  const next = accounts.slice();
+  for (const { number, category, code, year: target } of suggestions) {
+    const rows = accounts.filter((a) => a.number === number);
+    if (
+      target !== year ||
+      !Number.isSafeInteger(year) ||
+      !category.trim() ||
+      !code.trim() ||
+      allowed.filter((x) => x.year === year && x.category === category && x.code === code).length !== 1 ||
+      rows.length !== 1 ||
+      mapped.has(number)
+    )
+      throw chartMessages.error("chart.mapping-invalid", {
+        year: String(year),
+        items: allowed
+          .filter((x) => x.year === year)
+          .map((x) => x.category + "/" + x.code)
+          .join(", "),
+        accounts: accounts.map((a) => a.number).join(", "),
+      });
+    mapped.add(number);
+    const row = rows[0]!;
+    next[accounts.indexOf(row)] = {
+      ...row,
+      groupings: [...(row.groupings ?? []).filter((x) => x.year !== year), { year, category, code }],
+    };
+  }
+  return next;
 }

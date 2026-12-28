@@ -1,3 +1,6 @@
+import { WorkflowRecipes } from "../examples/workflow-recipes";
+import recipes from "../examples/workflow-recipes.tsx?raw";
+import { InstallBlock } from "../components/install-block";
 import { catalogMeta } from "@/lib/catalog-meta";
 import { usePageMeta } from "@/lib/lang";
 import { AgentPresence, BookiLocaleProvider } from "@booki-aui/react";
@@ -32,6 +35,11 @@ export function ExamplesPage() {
           )}
         </p>
       </div>
+      <WorkflowRecipes />
+      <details>
+        <summary>{t("Recipe source", "Kildekode for eksemplene")}</summary>
+        <InstallBlock label="workflow-recipes.tsx" language="jsx" command={recipes} />
+      </details>
       <TokenStory agent={agent} />
       <Flex agent={agent} />
       <Extend agent={agent} />

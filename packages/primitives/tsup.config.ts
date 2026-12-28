@@ -3,6 +3,11 @@ import { defineConfig } from "tsup";
 export default defineConfig({
   entry: [
     "src/index.ts",
+    "src/change-review.ts",
+    "src/evidence-viewer.ts",
+    "src/exchange-rate-field.ts",
+    "src/tax-allocation.ts",
+    "src/record-picker.ts",
     "src/base.ts",
     "src/accounting.ts",
     "src/auditing.ts",

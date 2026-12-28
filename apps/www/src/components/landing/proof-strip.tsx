@@ -71,6 +71,15 @@ export function ProofStrip() {
       <h2 id="benchmark-summary" className="sr-only">
         {t("Benchmark results", "Måleresultater")}
       </h2>
+      <p className="m-0 text-sm">
+        {t(
+          `Measured on ${f.runDate} · Dashboard reading and supplier invoice entry, four models and five runs per task on each screen. Voucher and sales invoice results are withdrawn. Scripted estimates are separate.`,
+          `Målt ${f.runDate} · Avlesning av oversikt og registrering av leverandørfaktura, fire modeller og fem kjøringer per oppgave på hver skjerm. Bilag og salgsfaktura er trukket fra målingen. Estimat fra skript vises separat.`,
+        )}{" "}
+        <a className="site-link" href="#benchmark-method">
+          {t("Method", "Metode")}
+        </a>
+      </p>
       <dl className="site-figures site-proof m-0">
         {figures.map((figure) => (
           <div key={figure.key} data-done="">
