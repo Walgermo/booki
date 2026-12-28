@@ -1,5 +1,13 @@
 # @booki/solid
 
+## 0.6.6
+
+### Patch Changes
+
+- Updated dependencies [[`9065043`](https://github.com/Walgermo/booki/commit/90650439e54c74110a6168f833591d589d069c05)]:
+  - @booki-aui/core@0.6.6
+  - @booki-aui/primitives@0.6.6
+
 ## 0.6.5
 
 ### Patch Changes
