@@ -146,6 +146,7 @@ function agingChartApi(context: PrimitiveContext<Options, AgingChartState, strin
 
   function drill(value: unknown, event?: Event) {
     if (value === null || value === undefined || value === "") {
+      if (!event && context.store.get().drill === null) return true;
       const ok = change("drill", null, { reason: "clear-drill", event });
       if (ok) refresh();
       return ok;
@@ -160,6 +161,7 @@ function agingChartApi(context: PrimitiveContext<Options, AgingChartState, strin
         buckets: buckets.map((bucket) => bucket.id).join(", "),
       });
     }
+    if (!event && context.store.get().drill === id) return true;
     const ok = change("drill", id, { reason: "drill", event });
     if (ok) refresh();
     return ok;

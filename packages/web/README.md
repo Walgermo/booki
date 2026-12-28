@@ -90,4 +90,4 @@ register a domain's tags. A tag whose entry is not imported stays an unknown
 element, with no error. See
 [Booki in your industry](https://github.com/Walgermo/booki/blob/main/docs/other-industries.md).
 
-Peer dependencies: `@ui-sdk/core` and `@ui-sdk/web` 0.1.0-beta.23.
+Peer dependencies: `@ui-sdk/core` and `@ui-sdk/web` 0.1.0-beta.26.

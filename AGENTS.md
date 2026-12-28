@@ -5,7 +5,7 @@
 **Booki** is an **agent contract for business UIs**, with the controls, rules and server guard that keep it. People and agents work in the same screens, in any industry. Accounting, auditing and sales are the domain layers that come with it:
 
 - Distribution = **npm packages** (`@booki-aui/core`, `@booki-aui/react`, `@booki-aui/styles`)
-- Behavior = **UI SDK** primitives/behaviors (`@ui-sdk/core` / `@ui-sdk/react` `0.1.0-beta.23`)
+- Behavior = **UI SDK** primitives/behaviors (`@ui-sdk/core` / `@ui-sdk/react` `0.1.0-beta.26`)
 - Scope = **global** with **country profiles** (Norway `NO`, United States `US`)
 - Base = what every industry uses: money, tables, documents and sign-off, approval chains, roles, policies, and the agent's bridge, cursor and proposals. It is the root of every package (`@booki-aui/core`, `@booki-aui/react`)
 - Domains = `/accounting` (vouchers, invoices, payments, bank, periods, VAT), `/auditing` (workpapers, findings, evidence, attestation) and `/sales` (pipeline, activities, forecast). Another industry declares its own policy on the base: `docs/other-industries.md`

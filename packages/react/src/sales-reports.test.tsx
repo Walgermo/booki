@@ -49,6 +49,9 @@ describe("FunnelChart", () => {
     expect(entry().biggestDropId).toBe("quote");
     expect((await act("drill", ["won"])).ok).toBe(true);
     expect(entry().drilled.id).toBe("won");
+    expect((await act("drill", ["won"])).ok).toBe(true);
+    expect((await act("drill", [null])).ok).toBe(true);
+    expect((await act("drill", [null])).ok).toBe(true);
     expect((await act("drill", ["meeting"])).error?.message).toMatch(/Steps: lead, quote, won/);
   });
 

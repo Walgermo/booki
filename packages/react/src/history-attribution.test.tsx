@@ -52,6 +52,8 @@ describe("an undo is the person's, not the agent's", () => {
     signedIn = "person:kari";
     await history.seek(0);
     expect(rows.at(-1)).toMatchObject({ actor: "person:kari" });
+    await history.seek(1);
+    expect(rows.map((row) => row.actor)).toEqual(["agent:assistant", "person:kari", "person:kari"]);
     stop();
     history.destroy();
   });
@@ -71,9 +73,28 @@ describe("an undo is the person's, not the agent's", () => {
     await history.undoSource("agent");
     expect(seen).toEqual([
       { value: 50_000, source: "agent", restoring: false },
-      { value: 10_000, source: "agent", restoring: true },
+      { value: 10_000, source: "programmatic", restoring: true },
     ]);
     expect(isHistoryRestoring()).toBe(false);
+    stop();
+    history.destroy();
+  });
+
+  it("does not audit an intervening edit as the requested undo", async () => {
+    const { agent, history, rows, stop } = setup({
+      allow: () => {
+        if (isHistoryRestoring()) {
+          const field = document.querySelector("input[aria-label=Total]") as HTMLInputElement;
+          fireEvent.focus(field);
+          fireEvent.input(field, { target: { value: "333" } });
+          fireEvent.blur(field);
+        }
+        return true;
+      },
+    });
+    await agent.act({ steps: [{ ref: "Total", action: "setMinor", args: [50_000] }] });
+    expect(await history.undoEntry(history.entries()[0]!.id)).toHaveLength(1);
+    expect(rows.map((row) => row.actor)).toEqual(["agent:assistant"]);
     stop();
     history.destroy();
   });

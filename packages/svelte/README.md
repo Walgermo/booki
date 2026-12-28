@@ -23,6 +23,6 @@ bridge. `@booki-aui/svelte/accounting`, `/auditing` and `/sales` have a
 domain's, and each control has an entry of its own. See
 [Booki in your industry](https://github.com/Walgermo/booki/blob/main/docs/other-industries.md).
 
-Peer dependencies: `@ui-sdk/core` and `@ui-sdk/svelte` 0.1.0-beta.23.
+Peer dependencies: `@ui-sdk/core` and `@ui-sdk/svelte` 0.1.0-beta.26.
 
 Load it through Vite with the Svelte plugin (SvelteKit has it), as with any Svelte component library.

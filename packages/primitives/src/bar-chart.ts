@@ -128,6 +128,7 @@ function barChartApi(context: PrimitiveContext<Options, BarChartState, string>) 
 
   function drill(value: unknown, event?: Event) {
     if (value === null || value === undefined || value === "") {
+      if (!event && context.store.get().drill === null) return true;
       const ok = change("drill", null, { reason: "clear-drill", event });
       if (ok) refresh();
       return ok;
@@ -148,6 +149,7 @@ function barChartApi(context: PrimitiveContext<Options, BarChartState, string>) 
             ids: `${listed.slice(0, 20).join(", ") || "none"}${listed.length > 20 ? `, … (${listed.length})` : ""}`,
           });
     }
+    if (!event && context.store.get().drill === id) return true;
     const ok = change("drill", id, { reason: "drill", event });
     if (ok) refresh();
     return ok;
