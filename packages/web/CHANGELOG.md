@@ -1,5 +1,16 @@
 # @booki/web
 
+## 0.6.5
+
+### Patch Changes
+
+- [#257](https://github.com/Walgermo/booki/pull/257) [`7054378`](https://github.com/Walgermo/booki/commit/7054378cfc3741a9e0d5bfe90191ed2c2ec6dd42) Thanks [@Walgermo](https://github.com/Walgermo)! - Upgrade `@ui-sdk/core` and your UI SDK framework adapter together to `0.1.0-beta.26`. Repeating a chart drill or clearing an already clear drill succeeds without firing another change.
+  
+  In React, queued history restores now report `source: "programmatic"` to change callbacks. `attachAudit` still credits the person specified by `by` for undo and redo.
+- Updated dependencies [[`7054378`](https://github.com/Walgermo/booki/commit/7054378cfc3741a9e0d5bfe90191ed2c2ec6dd42)]:
+  - @booki-aui/primitives@0.6.5
+  - @booki-aui/core@0.6.5
+
 ## 0.6.4
 
 ### Patch Changes
