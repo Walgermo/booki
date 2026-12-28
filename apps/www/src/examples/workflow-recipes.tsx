@@ -128,12 +128,13 @@ export function DealHandoff() {
 type ImportRow = Record<string, string>;
 const sample = [
   { ref: "A", cents: "1250" },
+  { ref: "C", cents: "?" },
   { ref: "B", cents: "480" },
   { ref: "B", cents: "450" },
-  { ref: "C", cents: "?" },
 ];
 export function dryRun(rows: ImportRow[], key: string, amount: string, accepted: ReadonlySet<number>) {
-  const seen = new Set<string>();
+  // A corrected row may come before an already accepted reference.
+  const seen = new Set([...accepted].map((index) => rows[index]?.[key]?.trim()));
   return rows.map((row, index) => {
     const ref = row[key]?.trim();
     const value = row[amount]?.trim();
@@ -174,6 +175,7 @@ export function ImportMapper() {
       ) : null}
       <DataTable
         aria-label={t("Dry run", "Forhåndsvisning")}
+        noExport
         rows={preview}
         columns={[
           { id: "row", header: t("Row", "Rad"), value: (row) => row.id },
@@ -191,6 +193,7 @@ export function ImportMapper() {
                 <label key={column}>
                   {column}{" "}
                   <input
+                    aria-label={t("Row", "Rad") + " " + id + " · " + column}
                     value={rows[index]![column]}
                     onChange={(event) =>
                       setRows(rows.map((row, i) => (i === index ? { ...row, [column]: event.target.value } : row)))

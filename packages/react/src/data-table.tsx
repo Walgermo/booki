@@ -228,7 +228,7 @@ function DataTable<Row extends AnyRow>({
               {noSearch ? null : (
                 <label data-slot="data-table-search-label">
                   <span data-slot="visually-hidden">{copy.search}</span>
-                  <DataTableSearch placeholder={copy.search} aria-label={copy.search} />
+                  <DataTableSearch placeholder={copy.search} aria-label={copy.search + " · " + ariaLabel} />
                 </label>
               )}
               <details data-slot="data-table-columns">
@@ -358,7 +358,7 @@ function DataTable<Row extends AnyRow>({
               </span>
               <label data-slot="data-table-page-size">
                 {copy.rowsPerPage}
-                <DataTablePageSize>
+                <DataTablePageSize aria-label={copy.rowsPerPage + " · " + ariaLabel}>
                   {[...new Set([...pageSizes, state.query.pageSize])]
                     .sort((a, b) => a - b)
                     .map((size) => (

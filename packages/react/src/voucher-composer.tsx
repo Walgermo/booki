@@ -1,3 +1,4 @@
+import type { BookiChangeDetails } from "./change-details.js";
 import { RecordPicker } from "./record-picker.js";
 import type { VoucherComposerApi } from "@booki-aui/primitives/voucher-composer";
 import { useState } from "react";
@@ -399,7 +400,7 @@ export type VoucherComposerProps = EntryOptions & {
    * table).
    */
   editable?: boolean;
-  onLinesChange?: (lines: VoucherLine[], details?: { reason: string; source?: string }) => void;
+  onLinesChange?: (lines: VoucherLine[], details?: BookiChangeDetails) => void;
   className?: string;
   "aria-label"?: string;
   /** Optional status strip under the table */

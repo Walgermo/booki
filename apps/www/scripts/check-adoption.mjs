@@ -64,8 +64,11 @@ try {
   assert(await button("Prepare quote").isDisabled());
   await button("Accept ready rows (2)").click();
   await button("Accept ready rows (0)").waitFor();
-  const row = page.locator("#workflow-recipes [data-agent-hidden] input").last();
-  await row.fill("1600");
+  const reference = page.getByLabel("Row 2 · ref", { exact: true });
+  await reference.fill("B");
+  await page.getByLabel("Row 2 · cents", { exact: true }).fill("1600");
+  assert(await button("Accept ready rows (0)").isDisabled());
+  await reference.fill("C");
   await button("Accept ready rows (1)").click();
   assert(await button("Accept ready rows (0)").isDisabled());
   const components = await page.evaluate(() => window.agent.snapshot().map((x) => x.component));

@@ -113,7 +113,7 @@ export function ComponentDocPage() {
   const docCode = (
     <div className="grid min-w-0 gap-8">
       {item.group === "React" && (
-        <InstallBlock label={t("Import", "Importer")} command={reactImport(item)} language="jsx" />
+        <InstallBlock wrap label={t("Import", "Importer")} command={reactImport(item)} language="jsx" />
       )}
       {item.install ? <InstallBlock label={t("Install", "Installer")} command={item.install} className="my-0" /> : null}
       <section className="control-example" aria-labelledby="example-title">
