@@ -32,6 +32,9 @@ export async function render(url: string): Promise<{ html: string; meta: PageMet
         </LangProvider>
       </StaticRouter>
     </StrictMode>,
+    // Static files have no progressive transport. Inline completed boundaries
+    // so non-script readers and the Markdown exporter see their real content.
+    { progressiveChunkSize: Number.MAX_SAFE_INTEGER },
   );
   let html = "";
   for await (const chunk of prelude) html += String(chunk);
