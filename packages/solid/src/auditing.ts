@@ -5,3 +5,4 @@ export * from "./audit-findings.js";
 export * from "./audit-workpaper.js";
 export * from "./client-requests.js";
 export * from "./evidence-list.js";
+export * from "./evidence-viewer.js";

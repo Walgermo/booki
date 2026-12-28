@@ -194,6 +194,26 @@
       "types": "./dist/payment-reference-input.d.ts",
       "default": "./dist/payment-reference-input.js"
     },
+    "./record-picker": {
+      "types": "./dist/record-picker.d.ts",
+      "default": "./dist/record-picker.js"
+    },
+    "./tax-allocation": {
+      "types": "./dist/tax-allocation.d.ts",
+      "default": "./dist/tax-allocation.js"
+    },
+    "./exchange-rate-field": {
+      "types": "./dist/exchange-rate-field.d.ts",
+      "default": "./dist/exchange-rate-field.js"
+    },
+    "./evidence-viewer": {
+      "types": "./dist/evidence-viewer.d.ts",
+      "default": "./dist/evidence-viewer.js"
+    },
+    "./change-review": {
+      "types": "./dist/change-review.d.ts",
+      "default": "./dist/change-review.js"
+    },
     "./period-lock": {
       "types": "./dist/period-lock.d.ts",
       "default": "./dist/period-lock.js"

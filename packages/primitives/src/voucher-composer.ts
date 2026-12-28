@@ -1,3 +1,4 @@
+import type { SaveStatus } from "@booki-aui/core/save";
 import { formatMoney, money, parseToMinor } from "@booki-aui/core/money";
 import type { TaxCode } from "@booki-aui/core/locale";
 import {
@@ -64,6 +65,9 @@ export const LINE_FIELDS = [
 ] as const;
 
 export type VoucherComposerOptions = {
+  save?: SaveStatus;
+  blockers?: string[];
+  keepDrafts?: boolean;
   lines?: VoucherLine[];
   defaultLines?: VoucherLine[];
   /** Closed chart of accounts. When set, agents can only post to these. */
@@ -141,6 +145,10 @@ export type LineExtras = { vatCode?: string; department?: string; project?: stri
 
 export function rulesOf(options: VoucherComposerOptions): VoucherRules {
   return {
+    blockers: [
+      ...(options.blockers ?? []),
+      ...(options.save && options.save.status !== "saved" ? [options.save.code ?? "save." + options.save.status] : []),
+    ],
     accounts: options.accounts,
     vatCodes: options.taxCodes?.map((tax) => tax.code),
     // With the rates, a line with a VAT code is read as its amount including
@@ -213,7 +221,8 @@ function voucherComposerState(options: VoucherComposerOptions) {
     locale: options.locale ?? "en-US",
   };
   return {
-    ...withBalance(options.lines ?? options.defaultLines ?? [], rulesOf(options)),
+    ...withBalance(options.lines ?? options.defaultLines ?? [], rulesOf(options), postingOf(options)),
+    save: options.save,
     ...edit,
     // Read before the first try, so an agent writes a line right the first time.
     lineFormat: LINE_FORMAT,
@@ -266,6 +275,11 @@ function voucherComposerApi(context: PrimitiveContext<VoucherComposerOptions, Vo
   };
 
   const rules = () => rulesOf(context.options());
+  context.onOptions((options) => {
+    const lines = options.lines ?? context.store.get().lines;
+    const { lines: _lines, ...derived } = withBalance(lines, rulesOf(options), postingOf(options));
+    context.store.set(derived);
+  });
 
   // The DOM event behind a person's edit, so the change reports how the
   // person made it (mouse, keyboard, …) instead of "programmatic".
@@ -520,7 +534,7 @@ function voucherComposerApi(context: PrimitiveContext<VoucherComposerOptions, Vo
   function byPerson(lineId: string | null, event: Event | undefined, run: () => unknown): boolean {
     personEvent = event;
     try {
-      run();
+      if (run() === false) return false;
       context.store.set({ rowError: null });
       return true;
     } catch (error) {
@@ -603,15 +617,18 @@ function voucherComposerApi(context: PrimitiveContext<VoucherComposerOptions, Vo
       const { [key]: _discarded, ...rest } = drafts;
       context.store.set({ drafts: rest });
     },
-    /** Commit a typed cell. Refused text is dropped and the cell shows the line again. */
+    /** Preserve refused drafts when the host opts in. */
     commitDraft: (lineId: string, field: LineField, event?: Event) => {
       const key = draftKey(lineId, field);
       const { drafts } = context.store.get();
       if (!(key in drafts)) return false;
       const { [key]: text = "", ...rest } = drafts;
-      context.store.set({ drafts: rest });
-      return editLine(lineId, field, text, event);
+      const ok = editLine(lineId, field, text, event);
+      if (ok || !context.options().keepDrafts) context.store.set({ drafts: rest });
+      return ok;
     },
+    addDraft: (account: string, debit: string, credit: string, event: Event) =>
+      byPerson(null, event, () => actions.addLine(account, undefined, typedAmount(debit), typedAmount(credit))),
     setNewAccount: (account: string) => {
       context.store.set({ newAccount: account });
     },
@@ -634,6 +651,9 @@ export interface VoucherComposerApi extends ReturnType<typeof voucherComposerApi
 export const voucherComposer = definePrimitive({
   name: "voucher-composer",
   options: {
+    blockers: "value",
+    keepDrafts: "boolean",
+    save: "value",
     lines: "value",
     defaultLines: "value",
     accounts: "value",
@@ -652,9 +672,10 @@ export const voucherComposer = definePrimitive({
   // `postable` and `postings` (what the ledger receives, VAT split out) are
   // added: the full list of issues comes back from `assertPostable`, so
   // ordinary edits stay cheap for an agent to read.
-  controlled: ["lines", "postable", "postings", "lineFormat", "foreignFormat"],
+  controlled: ["save", "lines", "postable", "postings", "lineFormat", "foreignFormat"],
   state: (options: VoucherComposerOptions): VoucherComposerState => voucherComposerState(options),
   sync: (options: VoucherComposerOptions) => ({
+    save: options.save,
     ...(options.lines === undefined ? {} : withBalance(options.lines, rulesOf(options), postingOf(options))),
     ...(options.currency === undefined ? {} : { currency: options.currency }),
     ...(options.locale === undefined ? {} : { locale: options.locale }),

@@ -80,7 +80,7 @@ function PaymentReferenceInput({
               id={id}
               required={required}
               {...field}
-              placeholder={kind === "kid" ? "12345678903" : "INV-1001"}
+              placeholder={kind === "kid" ? "•••••••••••" : "INV-1001"}
             />
             {invalid ? <FieldError>{fieldWord("kid", language)}</FieldError> : null}
             <FormValue name={name} value={state.value} disabled={disabled} />

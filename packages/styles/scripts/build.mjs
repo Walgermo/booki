@@ -66,7 +66,10 @@ const EXTRA = [
 const PRODUCT_OWNED = /^field-/;
 const prefixes = [...new Set([...Object.keys(contract), ...EXTRA])].filter((name) => !PRODUCT_OWNED.test(name)).sort();
 // [data-booki] lets your own control (built with definePrimitive) opt in to the same base look.
-const scope = ["[data-booki]", ...prefixes.map((name) => `[data-slot^="${name}"]`)].join(", ");
+// Every selector is a prefix match. A longer name covered by a shorter one
+// (e.g. voucher-composer under voucher-) adds no new elements to the scope.
+const distinct = prefixes.filter((name) => !prefixes.some((other) => other !== name && name.startsWith(other)));
+const scope = ["[data-booki]", ...distinct.map((name) => `[data-slot^="${name}"]`)].join(", ");
 const generic = (css.match(/:where\(\[data-slot\][ )]/g) ?? []).length;
 const scoped = (text) => {
   const out = text

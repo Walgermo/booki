@@ -1,3 +1,9 @@
+import { ACCOUNT_TYPES, type MappingSuggestion, type Grouping } from "@booki-aui/core/chart-of-accounts";
+import { personOnly } from "@booki-aui/primitives/person-only";
+import { useState } from "react";
+import { usePart, usePrimitive } from "@ui-sdk/react/primitive";
+import type { SaveStatus } from "@booki-aui/core/save";
+import { SaveFeedback } from "./save-feedback.js";
 import type { ReactNode } from "react";
 import {
   chartSchemeFor,
@@ -153,6 +159,9 @@ const COPY = {
 } as const;
 
 export type ChartOfAccountsProps = {
+  maintain?: boolean;
+  mapping?: { year: number; allowed: Grouping[]; suggestions: MappingSuggestion[] };
+  save?: SaveStatus;
   accounts?: ChartAccount[];
   defaultAccounts?: ChartAccount[];
   onAccountsChange?: (accounts: ChartAccount[], details: BookiChangeDetails) => void;
@@ -219,6 +228,9 @@ function SortHeader({ id, query, children }: { id: string; query: TableQuery; ch
  * proposal waiting for a person to commit, pages and a CSV.
  */
 function ChartOfAccounts({
+  maintain,
+  mapping,
+  save,
   accounts,
   defaultAccounts,
   onAccountsChange,
@@ -241,33 +253,48 @@ function ChartOfAccounts({
   const say = useSay();
   const access = useAccessFor({ commit: "chart.maintain", toggleActive: "chart.maintain" });
   const nb = language === "nb";
+  const [entry, setEntry] = useState({ number: "", name: "", type: "asset" as AccountType, standardAccount: "" });
+  const blocked = Boolean(access.denied?.commit || save?.status === "pending" || save?.status === "stale");
+  function attempt(run: () => boolean) {
+    try {
+      return run();
+    } catch {
+      return false;
+    }
+  }
+
   const copy = nb ? COPY.NO : COPY.EN;
   const rules = scheme ?? chartSchemeFor(profile.country);
   const classTitle = (cls: AccountClass) => (nb ? cls.names.nb : cls.names.en);
   const standardLabel = rules.requiresStandard ? copy.standardNo : copy.standard;
 
-  return (
-    <ChartOfAccountsRoot
-      accounts={accounts}
-      defaultAccounts={defaultAccounts}
-      onAccountsChange={onAccountsChange}
-      proposal={proposal}
-      defaultProposal={defaultProposal}
-      onProposalChange={onProposalChange}
-      country={profile.country}
-      scheme={scheme}
-      taxCodes={taxCodes}
-      standardAccounts={standardAccounts}
-      denied={access.denied}
-      snapshotRows={snapshotRows}
-      pageSize={pageSize}
-      query={query}
-      defaultQuery={defaultQuery}
-      onQueryChange={onQueryChange}
-      className={className}
-      aria-label={ariaLabel ?? copy.title}
-    >
-      {(state: RootState) => {
+  const handle = usePrimitive(chartOfAccounts, {
+    save,
+    accounts,
+    defaultAccounts,
+    onAccountsChange,
+    proposal,
+    defaultProposal,
+    onProposalChange,
+    country: profile.country,
+    scheme,
+    taxCodes,
+    standardAccounts,
+    denied: access.denied,
+    snapshotRows,
+    pageSize,
+    query,
+    defaultQuery,
+    onQueryChange,
+  });
+  return usePart(
+    handle,
+    "root",
+    {},
+    {
+      className,
+      "aria-label": ariaLabel ?? copy.title,
+      children: (state: RootState) => {
         const issuesOf = (number: string) => state.allIssues.filter((issue) => issue.number === number);
         const groups = groupAccounts(
           rules,
@@ -306,6 +333,97 @@ function ChartOfAccounts({
               : String(value);
         return (
           <>
+            <SaveFeedback save={save} />
+            {maintain ? (
+              <fieldset disabled={blocked} data-slot="chart-maintain">
+                <legend>{copy.add}</legend>
+                {(["number", "name", "standardAccount"] as const).map((key) => (
+                  <label key={key}>
+                    {key === "standardAccount" ? copy.standard : copy[key]}{" "}
+                    <input value={entry[key]} onChange={(e) => setEntry({ ...entry, [key]: e.target.value })} />
+                  </label>
+                ))}
+                <label>
+                  {copy.type}
+                  <select
+                    value={entry.type}
+                    onChange={(e) => setEntry({ ...entry, type: e.target.value as AccountType })}
+                  >
+                    {ACCOUNT_TYPES.map((type) => (
+                      <option key={type} value={type}>
+                        {copy.types[type]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  data-person-only={personOnly("A person adds an account")}
+                  onClick={(e) => {
+                    if (
+                      attempt(() =>
+                        handle.api.addByPerson(
+                          { ...entry, standardAccount: entry.standardAccount || undefined },
+                          e.nativeEvent,
+                        ),
+                      )
+                    )
+                      setEntry({ ...entry, name: "", number: "", standardAccount: "" });
+                  }}
+                >
+                  {nb ? "Legg til konto" : "Add account"}
+                </button>
+                <button
+                  type="button"
+                  data-person-only={personOnly("A person undoes an edit")}
+                  onClick={(e) => attempt(() => handle.api.undoEdit(e.nativeEvent))}
+                >
+                  {nb ? "Angre endring" : "Undo edit"}
+                </button>
+              </fieldset>
+            ) : null}
+            {mapping
+              ? (() => {
+                  const visible = mapping.suggestions.filter(
+                    (item) =>
+                      item.year === mapping.year &&
+                      state.pageRows.some((r) => r.number === item.number) &&
+                      !state.accounts
+                        .find((a) => a.number === item.number)
+                        ?.groupings?.some(
+                          (g) => g.year === mapping.year && g.category === item.category && g.code === item.code,
+                        ),
+                  );
+                  const apply = (items: MappingSuggestion[], event: Event) =>
+                    attempt(() => handle.api.mapByPerson(items, mapping.year, mapping.allowed, event));
+                  return (
+                    <fieldset disabled={blocked}>
+                      <legend>
+                        {mapping.year} · {nb ? "Foreslåtte koblinger" : "Suggested mappings"}
+                      </legend>
+                      {visible.map((item, i) => (
+                        <button
+                          type="button"
+                          key={i}
+                          data-person-only={personOnly("Mapping changes require review")}
+                          onClick={(e) => apply([item], e.nativeEvent)}
+                        >
+                          {item.number} → {item.category} / {item.code}
+                        </button>
+                      ))}
+                      {visible.length > 1 ? (
+                        <button
+                          type="button"
+                          data-person-only={personOnly("Mapping changes require review")}
+                          onClick={(e) => apply(visible, e.nativeEvent)}
+                        >
+                          {nb ? "Bruk alle viste" : "Accept all shown"}
+                        </button>
+                      ) : null}
+                    </fieldset>
+                  );
+                })()
+              : null}
             <div data-slot="chart-of-accounts-toolbar">
               <label data-slot="chart-of-accounts-field" data-wide="">
                 <span>{copy.search}</span>
@@ -507,6 +625,23 @@ function ChartOfAccounts({
                                       aria-label={copy.editLabel(copy.name, account.number)}
                                       aria-invalid={issues.some((issue) => issue.code === "name-empty") || undefined}
                                     />
+                                    {save?.affected.some(
+                                      (id) => id === account.number || id.startsWith(account.number + "#"),
+                                    ) ? (
+                                      <small role="status">
+                                        {save.status} {save.code}
+                                      </small>
+                                    ) : null}
+                                    {mapping
+                                      ? state.accounts
+                                          .find((a) => a.number === account.number)
+                                          ?.groupings?.filter((g) => g.year === mapping.year)
+                                          .map((g) => (
+                                            <small key={g.year}>
+                                              {g.category} / {g.code}
+                                            </small>
+                                          ))
+                                      : null}
                                     {issues.length ? (
                                       <ul data-slot="chart-of-accounts-issues">
                                         {issues.map((issue) => (
@@ -590,8 +725,9 @@ function ChartOfAccounts({
             ) : null}
           </>
         );
-      }}
-    </ChartOfAccountsRoot>
+      },
+    },
+    "div",
   );
 }
 

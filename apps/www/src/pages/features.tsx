@@ -140,11 +140,15 @@ export function FeaturesPage() {
             <div className="grid gap-4 sm:grid-cols-2">
               <AmountField aria-label={t("Amount excl. VAT", "Beløp eks. mva")} defaultValue={1_550_000} />
               <FinancialDateField aria-label={t("Posting date", "Bokføringsdato")} defaultValue="2026-10-31" />
-              <AccountPicker aria-label={t("Account", "Konto")} accounts={ACCOUNTS} defaultValue="6800" />
+              <AccountPicker
+                aria-label={t("Posting account", "Bokføringskonto")}
+                accounts={ACCOUNTS}
+                defaultValue="6800"
+              />
               <TaxCodeSelect aria-label={t("VAT code", "mva-kode")} />
               <BankAccountInput aria-label={t("Account number", "Kontonummer")} />
               <PaymentReferenceInput aria-label="KID" />
-              <OrganizationNumberInput aria-label={t("Organisation number", "Organisasjonsnummer")} />
+              <OrganizationNumberInput aria-label={t("Company registration number", "Firmaets organisasjonsnummer")} />
             </div>
           </Example>
         </div>

@@ -15,3 +15,5 @@ export * from "./evidence-list.js";
 export * from "./audit-workpaper.js";
 export * from "./audit-findings.js";
 export * from "./client-requests.js";
+
+export * from "./evidence-viewer.js";

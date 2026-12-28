@@ -1,3 +1,4 @@
+import { personOnly } from "./person-only.js";
 import { numberFormat } from "@booki-aui/core/intl";
 import { minorDigitsFor, parseToMinor } from "@booki-aui/core/money";
 import { supplierInvoiceMessages } from "@booki-aui/core/msg/supplier-invoice";
@@ -636,7 +637,7 @@ export const supplierInvoiceInbox = definePrimitive({
       }),
       approve: slot<{ value: string }>({
         props: { value: "string" },
-        attrs: () => ({ type: "button" }),
+        attrs: () => ({ type: "button", "data-person-only": personOnly("A person must decide this step") }),
         press: ({ api, key }, event) => {
           try {
             api.approve(String(key), event);
@@ -647,7 +648,11 @@ export const supplierInvoiceInbox = definePrimitive({
       }),
       reject: slot<{ value: string }>({
         props: { value: "string" },
-        attrs: () => ({ type: "button", "data-variant": "secondary" }),
+        attrs: () => ({
+          type: "button",
+          "data-person-only": personOnly("A person must decide this step"),
+          "data-variant": "secondary",
+        }),
         press: ({ api, key }, event) => {
           try {
             api.reject(String(key), event);

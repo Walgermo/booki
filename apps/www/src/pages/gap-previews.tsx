@@ -550,9 +550,16 @@ export const GAP_PREVIEWS: Record<GapName, () => React.JSX.Element> = {
   "cashflow-waterfall": () => (
     <CashflowWaterfall title="Kontantstrøm oktober" aria-label="Kontantstrøm" openingMinor={OPENING} steps={CASHFLOW} />
   ),
-  "supplier-invoice-inbox": () => (
-    <SupplierInvoiceInbox defaultInvoices={SUPPLIER_INVOICES} chart={CHART_NUMBERS} actor="kari" />
-  ),
+  "supplier-invoice-inbox": function InboxPreview() {
+    return (
+      <SupplierInvoiceInbox
+        fieldContext={useLang().t("Inbox", "Innboks")}
+        defaultInvoices={SUPPLIER_INVOICES}
+        chart={CHART_NUMBERS}
+        actor="kari"
+      />
+    );
+  },
   "evidence-list": () => (
     <EvidenceList
       defaultAttachments={EVIDENCE_LINKED}

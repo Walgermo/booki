@@ -165,6 +165,14 @@
     ]
   },
   {
+    "stem": "change-review",
+    "module": "change-review",
+    "definition": "changeReview",
+    "slots": [
+      "root"
+    ]
+  },
+  {
     "stem": "chart-of-accounts",
     "module": "chart-of-accounts",
     "definition": "chartOfAccounts",
@@ -287,6 +295,22 @@
       "link",
       "kind",
       "remove"
+    ]
+  },
+  {
+    "stem": "evidence-viewer",
+    "module": "evidence-viewer",
+    "definition": "evidenceViewer",
+    "slots": [
+      "root"
+    ]
+  },
+  {
+    "stem": "exchange-rate-field",
+    "module": "exchange-rate-field",
+    "definition": "exchangeRateField",
+    "slots": [
+      "root"
     ]
   },
   {
@@ -452,6 +476,16 @@
     ]
   },
   {
+    "stem": "record-picker",
+    "module": "record-picker",
+    "definition": "recordPicker",
+    "slots": [
+      "root",
+      "input",
+      "select"
+    ]
+  },
+  {
     "stem": "recurring-revenue",
     "module": "recurring-revenue",
     "definition": "recurringRevenue",
@@ -498,6 +532,14 @@
       "sort",
       "prev",
       "next"
+    ]
+  },
+  {
+    "stem": "tax-allocation",
+    "module": "tax-allocation",
+    "definition": "taxAllocation",
+    "slots": [
+      "root"
     ]
   },
   {

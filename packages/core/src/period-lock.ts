@@ -10,7 +10,7 @@ import { parsePeriodCode, periodBounds } from "./period.js";
 export type PeriodStatus = "open" | "soft-closed" | "hard-closed";
 
 /** The status of one period, by code: `2025`, `2025-03` or `2025-T2`. */
-export type PeriodState = { code: string; status: PeriodStatus };
+export type PeriodState = { code: string; status: PeriodStatus; lockedBy?: string; lockedAt?: string };
 
 const RANK: Record<PeriodStatus, number> = { open: 0, "soft-closed": 1, "hard-closed": 2 };
 
@@ -75,4 +75,19 @@ export function setPeriodStatus(states: PeriodState[], code: string, status: Per
   }
   const rest = states.filter((state) => state.code !== period.code);
   return status === "open" ? rest : [...rest, { code: period.code, status }];
+}
+
+/** Preview the monthly locks that would change, within the selected year only. */
+export function lockThrough(periods: PeriodState[], through: string) {
+  const month = parsePeriodCode(through);
+  if (!month || !/^\d{4}-\d{2}$/.test(through)) throw periodMessages.error("period.not-a-code", { code: through });
+  let next = periods;
+  const changed: string[] = [];
+  for (let i = 1; i <= Number(through.slice(-2)); i++) {
+    const code = through.slice(0, 5) + String(i).padStart(2, "0");
+    if (periods.some((p) => p.code === code && p.status === "hard-closed")) continue;
+    next = setPeriodStatus(next, code, "hard-closed");
+    changed.push(code);
+  }
+  return { next, changed };
 }

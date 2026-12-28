@@ -244,7 +244,8 @@ function toMarkdown(body, { url, title, description }) {
     if (node.nodeType === 3) return node.textContent.replace(/\s+/g, " ");
     if (node.nodeType !== 1) return "";
     const tag = node.tagName.toLowerCase();
-    const inner = [...node.childNodes].map(inline).join("");
+    const inner = [...node.childNodes].map(inline).join(["li", "dd", "div", "span"].includes(tag) ? " " : "");
+    if (["div", "p", "dt", "dd"].includes(tag)) return " " + inner + " ";
     if (tag === "code") return `\`${node.textContent}\``;
     if (tag === "strong" || tag === "b") return inner.trim() ? `**${inner.trim()}**` : "";
     if (tag === "em" || tag === "i") return inner.trim() ? `*${inner.trim()}*` : "";
@@ -409,6 +410,8 @@ for (const url of urls) {
   mkdirSync(dirname(join(dist, file)), { recursive: true });
   writeFileSync(join(dist, file), withFonts(await critical.process(html)));
   const markdown = toMarkdown(body, { url, title, description });
+  if (/Loading preview…|frameworkReact|dependenciesRun/.test(markdown) || (markdown.match(/^```/gm)?.length ?? 0) % 2)
+    failures.push(`${markdownPath}: incomplete Markdown`);
   writeFileSync(join(dist, markdownPath.slice(1)), markdown);
   pages.push({ url, title, description, markdownPath, words: markdown.split(/\s+/).length });
   // What the Markdown must not lose: a collapsed FAQ answer, the US controls on an English

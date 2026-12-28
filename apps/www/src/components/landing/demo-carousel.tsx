@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { useLang } from "@/lib/lang";
 import { ErpWindow } from "./agentify-erp";
@@ -15,22 +15,11 @@ const SLIDES: Slide[] = ["invoice", "crm"];
  * demo window's browser, or the arrow keys on a tab. Only the shown demo is mounted, so
  * the agent's snapshot holds one demo's controls.
  */
-export function DemoCarousel({
-  agent,
-  from,
-  to,
-}: {
-  agent: LandingAgent;
-  from: RefObject<HTMLElement | null>;
-  to: RefObject<HTMLElement | null>;
-}) {
+export function DemoCarousel({ agent }: { agent: LandingAgent }) {
   const { t } = useLang();
   const [slide, setSlide] = useState<Slide>("invoice");
   // Set when the visitor runs the other demo from a demo's header: it runs once it is shown.
   const [autoRun, setAutoRun] = useState<Slide | null>(null);
-  // The invoice demo's walkthrough from the hero title belongs to the first view only.
-  const [switched, setSwitched] = useState(false);
-  // The window remounts on a switch, so the new tab takes the focus once it is there.
   const refocus = useRef(false);
 
   useEffect(() => {
@@ -42,7 +31,7 @@ export function DemoCarousel({
   function go(next: Slide, run = false) {
     if (next === slide) return;
     refocus.current = true;
-    setSwitched(true);
+
     setAutoRun(run ? next : null);
     setSlide(next);
   }
@@ -81,10 +70,7 @@ export function DemoCarousel({
       {slide === "invoice" ? (
         <ErpWindow
           agent={agent}
-          from={from}
-          to={to}
           tabs={tabs}
-          walkthrough={!switched}
           autoRun={autoRun === "invoice"}
           other={{ label: t("Run CRM demo", "Kjør CRM-demo"), onRun: () => go("crm", true) }}
         />

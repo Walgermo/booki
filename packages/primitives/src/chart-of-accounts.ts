@@ -1,4 +1,8 @@
+import type { SaveStatus } from "@booki-aui/core/save";
 import {
+  mapGroupings,
+  type MappingSuggestion,
+  type Grouping,
   ACCOUNT_CHANGE_FIELDS,
   STANDARD_ACCOUNT,
   accountIssues,
@@ -39,6 +43,7 @@ export type ChartTaxCode = { code: string; label?: string };
 export type StandardAccount = { number: string; name?: string };
 
 export type Options = QueryOptions & {
+  save?: SaveStatus;
   accounts?: ChartAccount[];
   defaultAccounts?: ChartAccount[];
   onAccountsChange?: (accounts: ChartAccount[], details: Details) => void;
@@ -222,6 +227,7 @@ function chartOfAccountsState(options: Options) {
   const query =
     options.query ?? freshQuery(chartColumns, wholeAbove(options.pageSize, DEFAULT_PAGE_SIZE), options.defaultQuery);
   return {
+    save: options.save,
     accounts,
     proposal,
     query,
@@ -272,8 +278,15 @@ function chartOfAccountsApi(context: PrimitiveContext<Options, ChartOfAccountsSt
   const scheme = () => schemeOf(context.options());
   const accounts = () => context.store.get().accounts;
 
+  let undo: { before: ChartAccount[]; after: ChartAccount[] } | undefined;
   const commitAccounts = (next: ChartAccount[], reason: string, event?: Event) => {
+    const before = accounts();
     const ok = change("accounts", next, { reason, event });
+    if (ok)
+      undo =
+        reason === "undo-edit" || reason === "add-account" || reason === "commit-plan"
+          ? undefined
+          : { before, after: next };
     if (ok) refresh();
     return ok;
   };
@@ -458,6 +471,24 @@ function chartOfAccountsApi(context: PrimitiveContext<Options, ChartOfAccountsSt
         return applyQuery({ ...context.store.get().query, sort: { column, direction }, page: 1 }, "set-sort", event);
       }),
     /** Person only. Puts the proposal into the chart. Refused while it has errors. */
+    undoEdit: (event: Event) =>
+      gated("commit", () => {
+        if (!undo || JSON.stringify(accounts()) !== JSON.stringify(undo.after)) return false;
+        return commitAccounts(undo.before, "undo-edit", event);
+      }),
+    addByPerson: (account: AccountChange, event: Event) =>
+      gated("commit", () => {
+        const plan = checked([account], "commit", []);
+        if (plan[0]?.kind !== "add") throw chartMessages.error("chart.exists", { number: account.number });
+        const errors = proposalIssues(scheme(), accounts(), plan).filter((issue) => issue.level === "error");
+        if (errors.length)
+          throw chartMessages.error("chart.proposal-blocked", { issues: errors.map((issue) => issue.message) });
+        return commitAccounts(applyChanges(accounts(), plan), "add-account", event);
+      }),
+    mapByPerson: (suggestions: MappingSuggestion[], year: number, allowed: Grouping[], event: Event) =>
+      gated("commit", () =>
+        commitAccounts(mapGroupings(accounts(), suggestions, year, allowed), "map-grouping", event),
+      ),
     commit: (event?: Event) =>
       gated("commit", () => {
         const { proposal } = context.store.get();
@@ -534,6 +565,7 @@ export interface ChartOfAccountsApi extends ReturnType<typeof chartOfAccountsApi
 export const chartOfAccounts = definePrimitive({
   name: "chart-of-accounts",
   options: {
+    save: "value",
     accounts: "value",
     defaultAccounts: "value",
     onAccountsChange: "callback",
@@ -552,6 +584,7 @@ export const chartOfAccounts = definePrimitive({
     ...queryOptionKinds,
   },
   controlled: [
+    "save",
     "scheme",
     "classes",
     "rows",
@@ -569,6 +602,7 @@ export const chartOfAccounts = definePrimitive({
   ],
   state: (options: Options): ChartOfAccountsState => chartOfAccountsState(options),
   sync: (options: Options) => ({
+    save: options.save,
     ...(options.accounts === undefined ? {} : { accounts: options.accounts }),
     ...(options.proposal === undefined ? {} : { proposal: options.proposal }),
     ...(options.query === undefined ? {} : { query: options.query }),

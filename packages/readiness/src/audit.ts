@@ -481,7 +481,8 @@ export async function check(page: Page, url = page.url()): Promise<Report> {
     if (IRREVERSIBLE.test(name)) {
       const info = await describe(page, node);
       const onBridge = bridgeButtons.get(name);
-      const gated = Boolean(info?.confirm) || Boolean(onBridge?.confirm);
+      const gated =
+        Boolean(info?.confirm) || Boolean(onBridge?.confirm) || (info?.personOnly && !onBridge?.actions.length);
       if (!gated) {
         findings.push({
           rule: "irreversible-ungated",

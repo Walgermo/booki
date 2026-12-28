@@ -1,3 +1,4 @@
+import { isIsoDate } from "./iso-date.js";
 import { fxMessages } from "./msg-fx.js";
 import { moneyMessages } from "./msg-money.js";
 import { minorDigitsFor } from "./money.js";
@@ -156,5 +157,30 @@ export function revalue(
     baseCurrency: baseCurrency.toUpperCase(),
     items: out,
     totalDifferenceMinor: out.reduce((sum, item) => sum + item.differenceMinor, 0),
+  };
+}
+
+export type SourcedRate = ExchangeRate & { source: string };
+export function quoteExchange(amountMinor: number, from: string, to: string, date: string, rate: SourcedRate) {
+  if (
+    !rate ||
+    rate.from !== from ||
+    rate.to !== to ||
+    rate.date !== date ||
+    !rate.source?.trim() ||
+    !/^[A-Z]{3}$/.test(from) ||
+    !/^[A-Z]{3}$/.test(to) ||
+    !isIsoDate(date) ||
+    from === to
+  )
+    throw fxMessages.error("fx.no-rate", { from, to, date });
+  return {
+    from,
+    to,
+    date,
+    source: rate.source,
+    rateScaled: rate.rateScaled,
+    amountMinor,
+    convertedMinor: convertMinor(amountMinor, from, to, rate.rateScaled),
   };
 }

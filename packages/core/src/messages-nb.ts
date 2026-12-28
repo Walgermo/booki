@@ -41,6 +41,10 @@ export const NB: Readonly<Record<MessageCode, string>> = {
   "word.expense": "utgift",
   "word.mileage": "kjøregodtgjørelse",
   "word.per-diem": "diett",
+  "money.invalid-allocation":
+    "Oppgi tre ulike kontoer, brutto og MVA i hele minste enheter, MVA innenfor brutto og en fradragsandel fra 0 til 10000 basispunkter.",
+  "chart.mapping-invalid":
+    "Velg én kobling per konto for {year}. Tilgjengelige koblinger: {items}. Kontoer: {accounts}.",
   "period.posting-date-format": "En posteringsdato skrives ÅÅÅÅ-MM-DD, ikke {value}.",
   "period.not-a-code": '"{code}" er ikke en periodekode. Bruk 2025, 2025-03 eller 2025-T2.',
   "period.hard-closed":

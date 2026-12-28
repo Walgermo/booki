@@ -1,4 +1,7 @@
+import { personOnly } from "./person-only.js";
+import type { SaveStatus } from "@booki-aui/core/save";
 import {
+  lockThrough,
   assertPostingAllowed,
   periodStatusOn,
   setPeriodStatus,
@@ -9,6 +12,7 @@ import { createChange, definePrimitive, type PrimitiveContext } from "@ui-sdk/co
 import { refuseDenied } from "./access.js";
 
 export type Options = {
+  save?: SaveStatus;
   periods?: PeriodState[];
   defaultPeriods?: PeriodState[];
   /** A person's methods their role does not allow, each with the reason. Set by `BookiAccessProvider`. */
@@ -18,6 +22,7 @@ export type Options = {
 
 function periodLockState(options: Options) {
   return {
+    save: options.save,
     periods: options.periods ?? options.defaultPeriods ?? [],
     refusal: "",
   };
@@ -29,6 +34,11 @@ export interface PeriodLockState extends ReturnType<typeof periodLockState> {}
 function periodLockApi(context: PrimitiveContext<Options, PeriodLockState, string>) {
   const change = createChange(context);
   return {
+    lockThrough: (code: string, event: Event) => {
+      refuseDenied(context.options(), "setStatus");
+      const { changed, next } = lockThrough(context.store.get().periods, code);
+      return changed.length > 0 && change("periods", next, { reason: "lock-through", event });
+    },
     /** Person only. `status` is open, soft-closed or hard-closed. */
     setStatus: (code: string, status: PeriodStatus, event?: Event) => {
       try {
@@ -62,10 +72,13 @@ export interface PeriodLockApi extends ReturnType<typeof periodLockApi> {}
  */
 export const periodLock = definePrimitive({
   name: "period-lock",
-  options: { periods: "value", defaultPeriods: "value", denied: "value", onPeriodsChange: "callback" },
-  controlled: ["periods"],
+  options: { save: "value", periods: "value", defaultPeriods: "value", denied: "value", onPeriodsChange: "callback" },
+  controlled: ["save", "periods"],
   state: (options: Options): PeriodLockState => periodLockState(options),
-  sync: (options: Options) => (options.periods === undefined ? {} : { periods: options.periods }),
+  sync: (options: Options) => ({
+    save: options.save,
+    ...(options.periods === undefined ? {} : { periods: options.periods }),
+  }),
   api: (context): PeriodLockApi => periodLockApi(context),
   slots: (slot) => ({
     root: slot({
@@ -75,7 +88,7 @@ export const periodLock = definePrimitive({
     // One button per period and target status. `value` is "code|status".
     set: slot<{ value: string }>({
       props: { value: "string" },
-      attrs: () => ({ type: "button" }),
+      attrs: () => ({ type: "button", "data-person-only": personOnly("Period changes require a person") }),
       press: ({ api, key }, event) => {
         const [code = "", status = "open"] = String(key).split("|");
         try {

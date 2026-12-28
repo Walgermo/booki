@@ -53,3 +53,6 @@ export const blockPreviews = Object.fromEntries(
     lazy(async () => ({ default: (await import("./block-previews")).BLOCK_PREVIEWS[name] })),
   ]),
 );
+
+// Filled by the static entry only. Browser bundles still split the galleries.
+export const staticPreviews: Record<string, React.ComponentType> = {};

@@ -187,10 +187,15 @@ import { agent } from "./agent"
     `import { AgentProposal, useAgentProposal } from "@booki-aui/react"
 import { agent } from "./agent"
 
-const proposal = useAgentProposal(agent)
-await proposal.propose([{ ref: "Invoice amount", key: "minor", value: 985000 }])
-
-<AgentProposal applied={proposal.applied} onKeep={proposal.keep} onRevert={proposal.revert} />`,
+export function SuggestAmount() {
+  const proposal = useAgentProposal(agent)
+  return <>
+    <button type="button" onClick={() => proposal.propose([
+      { ref: "Invoice amount", key: "minor", value: 985000 }
+    ])}>Suggest amount</button>
+    <AgentProposal applied={proposal.applied} onKeep={proposal.keep} onRevert={proposal.revert} />
+  </>
+}`,
     "The new amount shows on the field as a proposal. Keep and Revert are marked for a person, so the agent cannot accept its own suggestion.",
     "Det nye beløpet vises i feltet som et forslag. Behold og Angre er merket for en person, så agenten kan ikke godta sitt eget forslag.",
   ),

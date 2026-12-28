@@ -246,8 +246,8 @@ export async function actAndRecord<A extends Actable>(
 /**
  * The same bridge, with `act` going through `actAndRecord`: give this to
  * `window.agent` and to any code of yours that calls `act` for a model.
- * The browser's own agent (`registerTools`, WebMCP) does not go through it:
- * its refusals by `allow` are recorded, a control's own refusal is not.
+ * For browser tools use Booki's registerTools(agent, { allow: "bridge", audit }).
+ * Register the original agent so each attempted step has only one recorder.
  */
 export function withRecordedAct<A extends Actable>(
   agent: A,

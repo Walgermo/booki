@@ -159,6 +159,8 @@ const COPY = {
 } as const;
 
 export type SupplierInvoiceInboxProps = {
+  /** Distinguish repeated labels when several examples share one page. */
+  fieldContext?: string;
   invoices?: SupplierInvoice[];
   defaultInvoices?: SupplierInvoice[];
   booked?: BookedSupplierInvoice[];
@@ -230,6 +232,7 @@ const mask = (account: string) => {
  * coding, and approve / reject.
  */
 function SupplierInvoiceInbox({
+  fieldContext,
   invoices,
   defaultInvoices,
   booked,
@@ -247,6 +250,7 @@ function SupplierInvoiceInbox({
   className,
   "aria-label": ariaLabel,
 }: SupplierInvoiceInboxProps) {
+  const qualify = (text: string) => (fieldContext ? fieldContext + " · " + text : text);
   const { country, language, profile } = useBookiLocaleOptional();
   const say = useSay();
   const access = useAccessFor({ approve: "supplier-invoice.approve", reject: "supplier-invoice.approve" }, actor);
@@ -326,7 +330,7 @@ function SupplierInvoiceInbox({
               <div data-slot="supplier-invoice-inbox-toolbar">
                 <label data-slot="supplier-invoice-inbox-filter">
                   <span data-slot="visually-hidden">{copy.search}</span>
-                  <SupplierInvoiceInboxSearch placeholder={copy.search} aria-label={copy.search} />
+                  <SupplierInvoiceInboxSearch placeholder={copy.search} aria-label={qualify(copy.search)} />
                 </label>
                 <label data-slot="supplier-invoice-inbox-filter">
                   <span data-slot="visually-hidden">{copy.status}</span>
@@ -471,7 +475,7 @@ function SupplierInvoiceInbox({
                           <span>{copy.fields[field]}</span>
                           <SupplierInvoiceInboxCell
                             value={`${open.id}|${field}`}
-                            aria-label={copy.fields[field]}
+                            aria-label={qualify(copy.fields[field])}
                             inputMode={amount ? "decimal" : undefined}
                             data-align={amount ? "end" : undefined}
                             aria-invalid={review ? "true" : undefined}
@@ -498,7 +502,7 @@ function SupplierInvoiceInbox({
                   <label>
                     <span>{copy.account}</span>
                     {chart && editable ? (
-                      <SupplierInvoiceInboxAccount value={open.id} aria-label={copy.account}>
+                      <SupplierInvoiceInboxAccount value={open.id} aria-label={qualify(copy.account)}>
                         <option value="" disabled>
                           {copy.chooseAccount}
                         </option>
@@ -509,7 +513,7 @@ function SupplierInvoiceInbox({
                         ))}
                       </SupplierInvoiceInboxAccount>
                     ) : (
-                      <SupplierInvoiceInboxCell value={`${open.id}|account`} aria-label={copy.account} />
+                      <SupplierInvoiceInboxCell value={`${open.id}|account`} aria-label={qualify(copy.account)} />
                     )}
                   </label>
                   <label>

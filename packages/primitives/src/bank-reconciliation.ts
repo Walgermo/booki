@@ -1,3 +1,4 @@
+import { personOnly } from "./person-only.js";
 import {
   assertReconciled,
   summarize,
@@ -293,7 +294,7 @@ export const bankReconciliation = definePrimitive({
     // key, so each button acts on its own match (ui-sdk's pattern for lists).
     approve: slot<{ value: string }>({
       props: { value: "string" },
-      attrs: () => ({ type: "button" }),
+      attrs: () => ({ type: "button", "data-person-only": personOnly("A person must decide this step") }),
       press: ({ api, key }, event) => {
         try {
           api.approveMatch(String(key), event);
@@ -304,7 +305,11 @@ export const bankReconciliation = definePrimitive({
     }),
     reject: slot<{ value: string }>({
       props: { value: "string" },
-      attrs: () => ({ type: "button", "data-variant": "secondary" }),
+      attrs: () => ({
+        type: "button",
+        "data-person-only": personOnly("A person must decide this step"),
+        "data-variant": "secondary",
+      }),
       press: ({ api, key }, event) => {
         try {
           api.rejectMatch(String(key), event);

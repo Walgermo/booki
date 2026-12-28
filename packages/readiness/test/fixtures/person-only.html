@@ -1,0 +1,7 @@
+<!doctype html><html lang="en"><body>
+<button data-person-only="Review">Approve</button>
+<button>Release</button>
+<button data-person-only="Review">Submit</button>
+<script>
+window.agent={snapshot:()=>[{ref:"a",component:"approval-chain",label:"Review",actions:["assertApproved"]},{ref:"b",component:"button",label:"Submit",actions:["press"]}]}
+</script></body></html>

@@ -279,3 +279,11 @@ describe("a page that sends the browser on", () => {
     expect((await run("clean")).redirectedFrom).toBeUndefined();
   });
 });
+
+it("recognizes person-only controls without hiding an actionable or unmarked button", async () => {
+  const report = await run("person-only");
+  const warnings = report.findings.filter((f) => f.rule === "irreversible-ungated").map((f) => f.message);
+  expect(warnings.join(" ")).not.toContain("Approve");
+  expect(warnings.join(" ")).toContain("Release");
+  expect(warnings.join(" ")).toContain("Submit");
+});

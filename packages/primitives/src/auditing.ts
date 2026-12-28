@@ -40,3 +40,5 @@ export {
   type Options as EvidenceListOptions,
   evidenceList,
 } from "./evidence-list.js";
+
+export { evidenceViewer } from "./evidence-viewer.js";

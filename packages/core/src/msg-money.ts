@@ -1,6 +1,8 @@
 import { createMessages } from "./message-render.js";
 
 export const MONEY_EN = {
+  "money.invalid-allocation":
+    "Supply three distinct accounts, gross and VAT in whole minor units, VAT within gross and a deductible share of 0 to 10000 basis points.",
   "money.no-minor-unit": "Currency {currency} has no defined minor unit in the current ISO 4217 list.",
   "money.not-decimal": '"{value}" is not decimal text in major units, like "1234.50".',
   "money.too-precise":

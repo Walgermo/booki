@@ -1,3 +1,9 @@
+import { RecordPicker } from "./record-picker.js";
+import type { VoucherComposerApi } from "@booki-aui/primitives/voucher-composer";
+import { useState } from "react";
+import { usePart, usePrimitive } from "@ui-sdk/react/primitive";
+import type { SaveStatus } from "@booki-aui/core/save";
+import { SaveFeedback } from "./save-feedback.js";
 import { formatMoney, money } from "@booki-aui/core/money";
 import type { TaxCode } from "@booki-aui/core/locale";
 import {
@@ -45,7 +51,15 @@ function withCurrent<T>(
   return current && !options.some((option) => codeOf(option) === current) ? [...options, make(current)] : options;
 }
 
-type EditableLinesProps = {
+type EntryOptions = {
+  /** Keyboard-first entry with a trailing draft, searchable chart and retained invalid text. */
+  rapidEntry?: boolean;
+  /** Private, host-owned text keyed by line ID. Never copied into lines or agent state. */
+  memos?: Readonly<Record<string, string>>;
+  onMemoChange?: (lineId: string, text: string, event: Event) => void;
+};
+type EditableLinesProps = EntryOptions & {
+  api: VoucherComposerApi;
   lines: VoucherLine[];
   rowError: RowError | null;
   accounts?: AccountOption[];
@@ -61,6 +75,10 @@ type EditableLinesProps = {
  * inside `VoucherComposerRoot` only.
  */
 function EditableLines({
+  api,
+  rapidEntry,
+  memos,
+  onMemoChange,
   lines,
   rowError,
   accounts,
@@ -72,6 +90,18 @@ function EditableLines({
   const { profile } = useBookiLocaleOptional();
   const copy = profile.copy;
   const balance = sumVoucher(lines);
+  const [draft, setDraft] = useState({ account: "", debit: "", credit: "" });
+  const nb = profile.locale.startsWith("nb");
+  const choices = accounts?.map((a) => ({ id: a.number, label: a.name }));
+  function insert(event: Event) {
+    if (!draft.account) return;
+    if (api.addDraft(draft.account, draft.debit, draft.credit, event)) {
+      setDraft({ account: "", debit: "", credit: "" });
+      const root = (event.target as HTMLElement).closest('[data-slot="voucher-lines"]');
+      requestAnimationFrame(() => root?.querySelector<HTMLElement>('[data-slot="voucher-draft"] input')?.focus());
+    }
+  }
+
   const listed = dimensions.filter((definition) => definition.options);
   const columns = 6 + (departments ? 1 : 0) + (projects ? 1 : 0) + listed.length;
   const fmt = (minor: number) => formatMoney(money(minor, profile.currency), { locale: profile.locale });
@@ -104,7 +134,28 @@ function EditableLines({
   }
 
   return (
-    <div data-slot="voucher-lines" data-editable="true">
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Delegate Enter between the editable cells, without adding another tab stop.
+    <div
+      data-slot="voucher-lines"
+      role="group"
+      data-editable="true"
+      onKeyDown={(e) => {
+        if (
+          !rapidEntry ||
+          e.key !== "Enter" ||
+          e.nativeEvent.isComposing ||
+          !(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)
+        )
+          return;
+        e.preventDefault();
+        const cells = Array.from(
+          e.currentTarget.querySelectorAll<HTMLElement>("input:not(:disabled),select:not(:disabled)"),
+        );
+        const following = cells[cells.indexOf(e.target) + 1];
+        if (following) following.focus();
+        else if (e.target.closest('[data-slot="voucher-draft"]')) insert(e.nativeEvent);
+      }}
+    >
       <table data-slot="voucher-lines-table">
         <thead>
           <tr>
@@ -131,7 +182,17 @@ function EditableLines({
             return [
               <tr key={line.id} data-slot="voucher-line">
                 <td>
-                  {accounts ? (
+                  {rapidEntry && choices ? (
+                    <RecordPicker
+                      label={copy.account + ", " + row}
+                      items={choices}
+                      scope={line.id}
+                      selected={line.account}
+                      onSelectedChange={(id, details) => {
+                        if (!api.editLine(line.id, "account", id, details.event)) details.cancel?.();
+                      }}
+                    />
+                  ) : accounts ? (
                     <parts.AccountSelect value={line.id} aria-label={`${copy.account}, ${row}`}>
                       {withCurrent(
                         accounts,
@@ -154,6 +215,15 @@ function EditableLines({
                   ) : (
                     <parts.NameInput value={line.id} aria-label={`${copy.accountName}, ${row}`} />
                   )}
+                  {onMemoChange ? (
+                    <input
+                      data-agent-secret=""
+                      data-slot="voucher-memo"
+                      aria-label={(nb ? "Linjetekst" : "Line memo") + ", " + row}
+                      value={memos?.[line.id] ?? ""}
+                      onChange={(e) => onMemoChange(line.id, e.target.value, e.nativeEvent)}
+                    />
+                  ) : null}
                 </td>
                 <td>
                   <parts.Vat value={line.id} aria-label={`${profile.tax.label}, ${row}`}>
@@ -221,6 +291,45 @@ function EditableLines({
               ) : null,
             ];
           })}
+          {rapidEntry ? (
+            <tr data-slot="voucher-draft" data-agent-hidden="">
+              <td>
+                {choices ? (
+                  <RecordPicker
+                    key={lines.length}
+                    scope="draft"
+                    items={choices}
+                    selected={draft.account}
+                    label={copy.addLine + ": " + copy.account}
+                    onSelectedChange={(id) => setDraft((d) => ({ ...d, account: id }))}
+                  />
+                ) : (
+                  <input
+                    aria-label={copy.addLine + ": " + copy.account}
+                    value={draft.account}
+                    onChange={(e) => setDraft({ ...draft, account: e.target.value })}
+                  />
+                )}
+              </td>
+              <td colSpan={columns - 4} />
+              {(["debit", "credit"] as const).map((key) => (
+                <td key={key}>
+                  <input
+                    data-agent-secret=""
+                    inputMode="decimal"
+                    aria-label={copy.addLine + ": " + copy[key]}
+                    value={draft[key]}
+                    onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+                  />
+                </td>
+              ))}
+              <td>
+                <button type="button" disabled={!draft.account} onClick={(e) => insert(e.nativeEvent)}>
+                  {copy.addLine}
+                </button>
+              </td>
+            </tr>
+          ) : null}
         </tbody>
         <tfoot>
           <tr data-balanced={balance.balanced ? "true" : "false"}>
@@ -232,19 +341,23 @@ function EditableLines({
         </tfoot>
       </table>
       <div data-slot="voucher-composer-add">
-        {accounts ? (
-          <parts.NewAccountSelect aria-label={`${copy.addLine}: ${copy.account}`}>
-            <option value="">{copy.selectAccount}</option>
-            {accounts.map((option) => (
-              <option key={option.number} value={option.number}>
-                {option.number} {option.name}
-              </option>
-            ))}
-          </parts.NewAccountSelect>
-        ) : (
-          <parts.NewAccountInput aria-label={`${copy.addLine}: ${copy.account}`} placeholder={copy.account} />
-        )}
-        <parts.Add>{copy.addLine}</parts.Add>
+        {!rapidEntry ? (
+          <>
+            {accounts ? (
+              <parts.NewAccountSelect aria-label={`${copy.addLine}: ${copy.account}`}>
+                <option value="">{copy.selectAccount}</option>
+                {accounts.map((option) => (
+                  <option key={option.number} value={option.number}>
+                    {option.number} {option.name}
+                  </option>
+                ))}
+              </parts.NewAccountSelect>
+            ) : (
+              <parts.NewAccountInput aria-label={`${copy.addLine}: ${copy.account}`} placeholder={copy.account} />
+            )}
+            <parts.Add>{copy.addLine}</parts.Add>
+          </>
+        ) : null}
         {/* A refusal that belongs to no row still on the page lands here. */}
         {rowError && !lines.some((line) => line.id === rowError.lineId) ? (
           <p data-slot="voucher-line-error" role="alert">
@@ -256,7 +369,9 @@ function EditableLines({
   );
 }
 
-export type VoucherComposerProps = {
+export type VoucherComposerProps = EntryOptions & {
+  blockers?: string[];
+  save?: SaveStatus;
   lines?: VoucherLine[];
   defaultLines?: VoucherLine[];
   /**
@@ -293,6 +408,11 @@ export type VoucherComposerProps = {
 };
 
 function VoucherComposer({
+  rapidEntry,
+  blockers,
+  memos,
+  onMemoChange,
+  save,
   lines,
   defaultLines,
   accounts,
@@ -314,25 +434,32 @@ function VoucherComposer({
   const say = useSay();
   const codes = taxCodes ?? profile.tax.codes;
 
-  return (
-    <VoucherComposerRoot
-      lines={lines}
-      defaultLines={defaultLines}
-      accounts={accounts}
-      taxCodes={codes}
-      departments={departments}
-      projects={projects}
-      dimensions={dimensions}
-      periods={periods}
-      postingDate={postingDate}
-      mayAdjustClosed={mayAdjustClosed}
-      currency={profile.currency}
-      locale={profile.locale}
-      onLinesChange={onLinesChange}
-      className={className}
-      aria-label={ariaLabel}
-    >
-      {({
+  const handle = usePrimitive(voucherComposer, {
+    save,
+    blockers,
+    keepDrafts: rapidEntry,
+    lines,
+    defaultLines,
+    accounts,
+    taxCodes: codes,
+    departments,
+    projects,
+    dimensions,
+    periods,
+    postingDate,
+    mayAdjustClosed,
+    currency: profile.currency,
+    locale: profile.locale,
+    onLinesChange,
+  });
+  return usePart(
+    handle,
+    "root",
+    {},
+    {
+      className,
+      "aria-label": ariaLabel,
+      children: ({
         lines: current,
         balanced,
         debitMinor,
@@ -350,8 +477,13 @@ function VoucherComposer({
         rowError: RowError | null;
       }) => (
         <>
+          <SaveFeedback save={save} />
           {editable ? (
             <EditableLines
+              api={handle.api}
+              rapidEntry={rapidEntry}
+              memos={memos}
+              onMemoChange={onMemoChange}
               lines={current}
               rowError={rowError}
               accounts={accounts}
@@ -389,8 +521,9 @@ function VoucherComposer({
           ) : null}
           {children}
         </>
-      )}
-    </VoucherComposerRoot>
+      ),
+    },
+    "div",
   );
 }
 

@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { Button } from "@booki-aui/react";
+import { agent } from "@/agent";
 import { Link } from "react-router-dom";
 import { InstallBlock } from "@/components/install-block";
 import { OnThisPage } from "@/components/on-this-page";
@@ -20,6 +23,31 @@ export function FirstActionPage() {
   usePageMeta(META);
   const label = t("Add task", "Legg til oppgave");
   const total = t("Tasks added", "Oppgaver lagt til");
+  const [reset, setReset] = useState(0);
+  const [receipt, setReceipt] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function run(refuse: boolean) {
+    const button = agent.snapshot().find((entry) => entry.label === label && entry.actions.includes("press"));
+    if (!button) {
+      setReceipt(t("Task button unavailable", "Oppgaveknappen er ikke tilgjengelig"));
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await agent.act({
+        steps: [{ ref: button.ref, action: refuse ? "unsupported" : "press", args: [] }],
+      });
+      setReceipt(
+        result.ok
+          ? t("Agent · task added", "Agent · oppgave lagt til")
+          : t("Agent · action refused. Try press instead.", "Agent · handling avvist. Prøv press i stedet."),
+      );
+    } catch {
+      setReceipt(t("Could not run the action", "Kunne ikke kjøre handlingen"));
+    } finally {
+      setBusy(false);
+    }
+  }
   const consoleExample = `const button = window.agent.snapshot().find(
   (entry) => entry.label === "${label}" && entry.actions.includes("press")
 )
@@ -63,25 +91,58 @@ createRoot(document.getElementById("root")!).render(
       <Section
         id="try"
         title={tryIt}
-        note={t("Use this live example and your browser console.", "Bruk eksemplet her og nettleserkonsollen.")}
+        note={t(
+          "Add one task yourself, then run the same action as an agent.",
+          "Legg til en oppgave selv og la agenten gjøre det samme.",
+        )}
       >
         <div className="site-sheet p-5">
-          <TaskButton label={label} totalLabel={total} />
+          <TaskButton
+            key={reset}
+            label={label}
+            totalLabel={total}
+            onAdded={() => setReceipt(t("Person · task added", "Person · oppgave lagt til"))}
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={busy} onClick={() => void run(false)}>
+              {t("Run as agent", "Kjør som agent")}
+            </Button>
+            <Button disabled={busy} onClick={() => void run(true)}>
+              {t("Try a refusal", "Prøv en avvisning")}
+            </Button>
+            <Button
+              disabled={busy}
+              onClick={() => {
+                setReset((x) => x + 1);
+                setReceipt("");
+              }}
+            >
+              {t("Reset", "Nullstill")}
+            </Button>
+          </div>
+          <p role="status">{receipt}</p>
         </div>
-        <p className="mt-5">
-          {t(
-            "Click Add task. With the counter at 1, run this in the browser console.",
-            "Trykk på Legg til oppgave. Når telleren viser 1, kjører du dette i nettleserkonsollen.",
-          )}
-        </p>
-        <InstallBlock label={t("Browser console", "Nettleserkonsoll")} command={consoleExample} language="javascript" />
-        <p>
-          {t("The result has", "Resultatet har")} <code>ok: true</code>.{" "}
-          {t(
-            "The counter now reads 2. The snapshot supplied the current button reference and its supported action.",
-            "Telleren viser nå 2. Øyeblikksbildet ga deg knappens gjeldende referanse og handlingen den støtter.",
-          )}
-        </p>
+        <details className="mt-5">
+          <summary>{t("Browser console", "Nettleserkonsoll")}</summary>
+          <p className="mt-5">
+            {t(
+              "Click Add task. With the counter at 1, run this in the browser console.",
+              "Trykk på Legg til oppgave. Når telleren viser 1, kjører du dette i nettleserkonsollen.",
+            )}
+          </p>
+          <InstallBlock
+            label={t("Browser console", "Nettleserkonsoll")}
+            command={consoleExample}
+            language="javascript"
+          />
+          <p>
+            {t("The result has", "Resultatet har")} <code>ok: true</code>.{" "}
+            {t(
+              "The counter now reads 2. The snapshot supplied the current button reference and its supported action.",
+              "Telleren viser nå 2. Øyeblikksbildet ga deg knappens gjeldende referanse og handlingen den støtter.",
+            )}
+          </p>
+        </details>
       </Section>
       <Section
         id="app"

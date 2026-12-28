@@ -1,3 +1,7 @@
+import { useState } from "react";
+import { Button } from "@booki-aui/react";
+import { Adoption } from "../examples/adoption";
+import adoptionSource from "../examples/adoption.tsx?raw";
 import { catalogMeta } from "@/lib/catalog-meta";
 import { usePageMeta } from "@/lib/lang";
 import { Link } from "react-router-dom";
@@ -139,7 +143,30 @@ await window.agent.act({
 /** Five-minute integration guide for a team with an existing product. The agent prompt comes first. */
 const PAGE_META = catalogMeta("installation");
 
+const frameworks = ["react", "vue", "svelte", "solid", "web", "angular"] as const;
 export function InstallationPage() {
+  const [framework, setFramework] = useState<(typeof frameworks)[number]>("react");
+  const command = (add: "npm install" | "pnpm add") =>
+    reactInstallCommand(add)
+      .replaceAll("/react", "/" + framework)
+      .replace(`"@booki-aui/core@$booki_version" `, framework === "react" ? `"@booki-aui/core@$booki_version" ` : "");
+  const parts = `<AmountField.Root currency="USD" locale="en-US"><AmountField.Input /></AmountField.Root>`;
+  const snippet =
+    framework === "web"
+      ? `<script type="module">
+  import "@booki-aui/web/amount-field"
+</script>
+<booki-amount-field aria-label="Amount" currency="USD">
+  <booki-amount-field-input><input /></booki-amount-field-input>
+</booki-amount-field>`
+      : framework === "solid"
+        ? `import { AmountField } from "@booki-aui/solid"
+export const Example = () => ${parts}`
+        : `<script${framework === "vue" ? " setup" : ""}>
+ import { AmountField } from "@booki-aui/${framework}"
+</script>
+${framework === "vue" ? "<template>" + parts + "</template>" : parts}`;
+
   usePageMeta(PAGE_META);
   const { lang, t } = useLang();
   const p = "m-0 max-w-prose text-sm text-muted-foreground";
@@ -173,6 +200,7 @@ export function InstallationPage() {
         links={[
           ["install", t("Install", "Installer")],
           ["provider", t("Provider", "Provider")],
+          ["adopt", t("Adopt one screen", "Ta i bruk én skjerm")],
           ["amount", t("Amount input", "Beløpsfelt")],
           ["voucher", t("Voucher table", "Bilagstabell")],
           ["bridge", t("Agent bridge", "Agentbro")],
@@ -196,8 +224,38 @@ export function InstallationPage() {
             </li>
           ))}
         </ul>
-        <InstallBlock label="npm" command={reactInstallCommand("npm install")} />
-        <InstallBlock label="pnpm" command={reactInstallCommand("pnpm add")} />
+        <div className="flex flex-wrap gap-2">
+          {frameworks.map((key) => (
+            <Button key={key} aria-pressed={key === framework} onClick={() => setFramework(key)}>
+              {key === "web" ? "Web Components" : key[0]!.toUpperCase() + key.slice(1)}
+            </Button>
+          ))}
+        </div>
+        {framework === "angular" ? (
+          <p>
+            {t(
+              "Angular 21 and 22 are tested in the repository. Publication on npm is pending.",
+              "Angular 21 og 22 testes i kodelageret. Publisering på npm gjenstår.",
+            )}{" "}
+            <a className="site-link" href="https://github.com/Walgermo/booki/issues/226">
+              #226
+            </a>
+          </p>
+        ) : (
+          <>
+            <p>
+              {framework === "react"
+                ? t("Supported · React 19+", "Støttet · React 19+")
+                : t(
+                    "Experimental adapter. The full guide below uses React.",
+                    "Eksperimentell adapter. Resten av guiden bruker React.",
+                  )}
+            </p>
+            <InstallBlock label="npm" command={command("npm install")} />
+            <InstallBlock label="pnpm" command={command("pnpm add")} />
+            {framework !== "react" ? <InstallBlock label={framework} command={snippet} /> : null}
+          </>
+        )}
         <p className={p}>
           {t(
             "The optional @booki-aui/styles package provides the default look.",
@@ -206,6 +264,13 @@ export function InstallationPage() {
         </p>
       </Section>
 
+      <Section id="adopt" title={t("Adopt one screen", "Ta i bruk én skjerm")}>
+        <Adoption />
+        <details>
+          <summary>{t("React source", "React-kode")}</summary>
+          <InstallBlock label="adoption.tsx" language="jsx" command={adoptionSource} />
+        </details>
+      </Section>
       <Section
         id="provider"
         title={t("Wrap the app", "Pakk inn appen")}

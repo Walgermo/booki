@@ -472,3 +472,27 @@ describe("attachAudit on a record added or removed", () => {
     expect(rows.at(-1)?.detail).toMatch(new RegExp(`-${id} \\(account=3000.*creditMinor=12500`));
   });
 });
+
+it.each(["direct", "bridge", "second"] as const)(
+  "records one refusal through %s without copying private arguments",
+  async (path) => {
+    const tools = webmcp();
+    const rows: AgentDecisionRow[] = [];
+    const audit = { audit: (row: AgentDecisionRow) => rows.push(row), agentId: "review" };
+    const agent = createBookiAgent({ agentId: "review" });
+    render(
+      <BookiLocaleProvider defaultCountry="US">
+        <AmountField aria-label="Entry" />
+      </BookiLocaleProvider>,
+    );
+    const input = { steps: [{ ref: "Entry", action: "setMinor", args: [12.5] }] };
+    if (path === "direct") await actAndRecord(agent, input, audit);
+    else {
+      const unregister = registerTools(agent, { ...audit, allow: path === "bridge" ? "bridge" : () => true });
+      await tools.find((t) => t.name === "act")!.execute(input);
+      unregister();
+    }
+    expect(rows).toMatchObject([{ action: "agent.failed", actor: "agent:review", target: "Entry" }]);
+    expect(rows[0]).not.toHaveProperty("args");
+  },
+);

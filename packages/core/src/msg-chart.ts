@@ -2,6 +2,8 @@ import { createMessages } from "./message-render.js";
 
 /** The "chart." sentences, on their own: a module that needs only these loads only these. */
 export const CHART_EN = {
+  "chart.mapping-invalid":
+    "Choose one mapping per account for {year}. Available mappings: {items}. Accounts: {accounts}.",
   "chart.no-account": 'No account "{number}" in the chart. Accounts: {numbers}.',
   "chart.no-account-more":
     'No account "{number}" in the chart of {count}. Closest: {numbers}. find(text) searches by number or name.',

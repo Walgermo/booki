@@ -157,7 +157,7 @@ function BankAccountInput({
           <Field invalid={invalid}>
             <FieldLabel>{profile.bankAccount.label}</FieldLabel>
             <FieldDescription>{profile.bankAccount.description}</FieldDescription>
-            <BankAccountKontonummer id={id} required={required} placeholder="1234 56 78903" {...field} />
+            <BankAccountKontonummer id={id} required={required} placeholder="•••• •• •••••" {...field} />
             {invalid ? <FieldError>{fieldWord("kontonummer", language)}</FieldError> : null}
             <FormValue name={name} value={state.digits} disabled={disabled} />
           </Field>

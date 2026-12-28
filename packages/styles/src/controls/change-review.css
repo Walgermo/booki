@@ -1,0 +1,7 @@
+[data-slot="change-review"] {
+  display: grid;
+  gap: 0.625rem;
+  min-width: 0;
+  color: var(--bk-fg);
+  font-variant-numeric: tabular-nums;
+}

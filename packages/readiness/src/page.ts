@@ -13,6 +13,7 @@ export type ElementInfo = {
   type: string | null;
   /** True when the element or an ancestor carries data-agent-confirm. */
   confirm: string | null;
+  personOnly?: boolean;
   /** True when the element or an ancestor carries data-agent-secret. */
   secret: boolean;
   /** The element or a descendant uses an icon font, by family or class. */
@@ -231,6 +232,7 @@ export function describeElement(element: Element): ElementInfo {
     html: html(element),
     context: contextOf(element),
     type: element.getAttribute("type"),
+    personOnly: element.hasAttribute("data-person-only"),
     confirm: confirmHost ? confirmHost.getAttribute("data-agent-confirm") || "(marked)" : null,
     secret: element.closest("[data-agent-secret]") !== null,
     iconFont: usesIconFont(element),

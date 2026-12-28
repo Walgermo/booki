@@ -33,7 +33,7 @@ import { AttestationStatus } from "@booki-aui/react/auditing";
 import { Navigate, useParams } from "react-router-dom";
 import { Fragment, Suspense, useMemo, useRef, useState } from "react";
 
-import { getCatalogItem } from "../catalog";
+import { getCatalogItem, reactImport } from "../catalog";
 import { catalogText, groupName } from "../catalog-nb";
 import { plainName, sectionOf } from "../docs-nav";
 import { useLang, usePageMeta, type PageMeta } from "@/lib/lang";
@@ -43,9 +43,9 @@ import { SiteAgentCursor } from "../components/site-agent-cursor";
 import { InstallBlock } from "../components/install-block";
 import { OnThisPage } from "../components/on-this-page";
 import { Preview } from "../components/preview";
-import { PREVIEW_RESERVE } from "./agent-demos";
+import { AGENT_DEMOS, PREVIEW_RESERVE } from "./agent-demos";
 import { controlExample, usesBridge } from "./control-examples";
-import { blockPreviews, gapPreviews } from "./lazy-previews";
+import { blockPreviews, gapPreviews, staticPreviews } from "./lazy-previews";
 import {
   ApprovalChainPreview,
   CloseChecklistPreview,
@@ -112,6 +112,9 @@ export function ComponentDocPage() {
   // Install, a usage example and the import note: under the preview, beside the agent's column.
   const docCode = (
     <div className="grid min-w-0 gap-8">
+      {item.group === "React" && (
+        <InstallBlock label={t("Import", "Importer")} command={reactImport(item)} language="jsx" />
+      )}
       {item.install ? <InstallBlock label={t("Install", "Installer")} command={item.install} className="my-0" /> : null}
       <section className="control-example" aria-labelledby="example-title">
         <h2 id="example-title" className="text-lg font-medium">
@@ -134,8 +137,6 @@ export function ComponentDocPage() {
       </section>
       {item.group === "React" && (
         <p className="m-0 text-sm text-muted-foreground">
-          {t("Import from ", "Importer fra ")}
-          <code>@booki-aui/react</code>.{" "}
           {t("For Booki's default styling, add ", "For Bookis standardutseende, legg til ")}
           <code>import &quot;@booki-aui/styles&quot;</code>.
         </p>
@@ -389,6 +390,28 @@ function renderPreview(
     case "button":
       return <ButtonPreview t={t} />;
     default: {
+      const Static = staticPreviews[name];
+      if (Static) {
+        const steps =
+          AGENT_DEMOS[name]?.({
+            country,
+            profile,
+            fmt: (minor) => formatMoney(money(minor, profile.currency), { locale: profile.locale }),
+          }) ?? [];
+        const actions = steps.flatMap((step) =>
+          step.kind === "act" ? [step.action + (step.expectRefusal ? " (expected refusal)" : "")] : [],
+        );
+        return (
+          <>
+            <Static key={country} />
+            {actions.length ? <p>Demo steps · {[...new Set(actions)].join(" → ")}</p> : null}
+            <p>
+              Check the current snapshot before acting. On refusal, keep the draft and follow the reason. A PERSON_ONLY
+              decision needs a person.
+            </p>
+          </>
+        );
+      }
       const Example = gapPreviews[name] ?? blockPreviews[name];
       if (Example)
         return (
