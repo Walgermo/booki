@@ -6,7 +6,12 @@ const base = process.argv[2] || "http://127.0.0.1:4173";
 const browser = await chromium.launch({ channel: "chrome" });
 try {
   for (const locale of ["en-US", "nb-NO"]) {
-    const page = await browser.newPage({ locale, viewport: { width: 1440, height: 960 }, reducedMotion: "reduce" });
+    const page = await browser.newPage({
+      locale,
+      timezoneId: "Asia/Tokyo",
+      viewport: { width: 1440, height: 960 },
+      reducedMotion: "reduce",
+    });
     page.setDefaultTimeout(8000);
     const errors = [];
     page.on("pageerror", (e) => errors.push(page.url() + " " + e.message));

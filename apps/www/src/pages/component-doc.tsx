@@ -355,12 +355,13 @@ function renderPreview(
     case "sca-prompt":
       return <ScaPrompt />;
     case "audit-trail":
+      // Local wall times keep this fictional schedule identical in every reader’s time zone.
       return (
         <AuditTrail
           events={[
             {
               id: "1",
-              at: "2026-11-20T09:12:00Z",
+              at: "2026-11-20T09:12:00",
               actor: "nina",
               action: "approve",
               target: t("Voucher 1042", "Bilag 1042"),
@@ -368,7 +369,7 @@ function renderPreview(
             },
             {
               id: "2",
-              at: "2026-11-20T09:10:00Z",
+              at: "2026-11-20T09:10:00",
               actor: "agent:bookkeeper",
               action: "update",
               target: `${t("Account", "Konto")} ${profile.accounts.bank.number}`,
@@ -376,7 +377,7 @@ function renderPreview(
             },
             {
               id: "3",
-              at: "2026-11-19T16:40:00Z",
+              at: "2026-11-19T16:40:00",
               actor: "nina",
               action: "review",
               target: t("Exception", "Avvik"),
