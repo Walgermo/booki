@@ -390,8 +390,10 @@ function renderPreview(
     case "button":
       return <ButtonPreview t={t} />;
     default: {
-      const Static = staticPreviews[name];
-      if (Static) {
+      // The same Suspense boundary and notes must surround both the server
+      // fixture and its lazy browser implementation during hydration.
+      const Example = staticPreviews[name] ?? gapPreviews[name] ?? blockPreviews[name];
+      if (Example) {
         const steps =
           AGENT_DEMOS[name]?.({
             country,
@@ -399,26 +401,32 @@ function renderPreview(
             fmt: (minor) => formatMoney(money(minor, profile.currency), { locale: profile.locale }),
           }) ?? [];
         const actions = steps.flatMap((step) =>
-          step.kind === "act" ? [step.action + (step.expectRefusal ? " (expected refusal)" : "")] : [],
+          step.kind === "act"
+            ? [step.action + (step.expectRefusal ? t(" (expected refusal)", " (forventet avvisning)") : "")]
+            : [],
         );
         return (
           <>
-            <Static key={country} />
-            {actions.length ? <p>Demo steps · {[...new Set(actions)].join(" → ")}</p> : null}
-            <p>
-              Check the current snapshot before acting. On refusal, keep the draft and follow the reason. A PERSON_ONLY
-              decision needs a person.
-            </p>
+            <Suspense fallback={<p role="status">{t("Loading preview…", "Laster forhåndsvisning…")}</p>}>
+              <Example key={country} />
+            </Suspense>
+            <details className="mt-3 text-sm text-muted-foreground">
+              <summary>{t("How to read the demo", "Slik leser du demoen")}</summary>
+              {actions.length ? (
+                <p>
+                  {t("Demo steps", "Demosteg")} · {[...new Set(actions)].join(" → ")}
+                </p>
+              ) : null}
+              <p>
+                {t(
+                  "Check the current snapshot before acting. On refusal, keep the draft and follow the reason. A PERSON_ONLY decision needs a person.",
+                  "Sjekk gjeldende tilstand før du handler. Ved avvisning beholder du utkastet og følger begrunnelsen. PERSON_ONLY krever en person.",
+                )}
+              </p>
+            </details>
           </>
         );
       }
-      const Example = gapPreviews[name] ?? blockPreviews[name];
-      if (Example)
-        return (
-          <Suspense fallback={<p role="status">{t("Loading preview…", "Laster forhåndsvisning…")}</p>}>
-            <Example key={country} />
-          </Suspense>
-        );
       return <p className="text-sm text-muted-foreground">{t("No preview.", "Ingen forhåndsvisning.")}</p>;
     }
   }
