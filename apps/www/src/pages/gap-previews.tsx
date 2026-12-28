@@ -425,22 +425,23 @@ const STAYS: StageStay[] = [
   { dealId: "Konsernrapportering", stageId: "tilbud", enteredAt: "2026-09-16", leftAt: "2026-11-18" },
   { dealId: "Konsernrapportering", stageId: "forhandling", enteredAt: "2026-11-18" },
 ];
+// Sample activities are known to the day, independent of the preview reader’s time zone.
 const TIMELINE: Activity[] = [
   {
     id: "A-1",
     kind: "meeting",
     subject: "Demo av rapportmodulen",
-    at: "2026-11-04T13:00:00Z",
+    at: "2026-11-04",
     by: "kari",
     evidence: "Kalender 4. nov.",
   },
-  { id: "A-2", kind: "email", subject: "Sendte tilbud 2026-114", at: "2026-11-10T08:30:00Z", by: "kari" },
-  { id: "A-3", kind: "call", subject: "Oppfølging av tilbudet", at: "2026-11-18T10:15:00Z", by: "kari" },
+  { id: "A-2", kind: "email", subject: "Sendte tilbud 2026-114", at: "2026-11-10", by: "kari" },
+  { id: "A-3", kind: "call", subject: "Oppfølging av tilbudet", at: "2026-11-18", by: "kari" },
   {
     id: "T-1",
     kind: "task",
     subject: "Avklar oppstartsdato",
-    at: "2026-11-18T10:20:00Z",
+    at: "2026-11-18",
     by: "kari",
     dueDate: "2026-11-20",
     assigneeId: "kari",
@@ -449,7 +450,7 @@ const TIMELINE: Activity[] = [
     id: "T-2",
     kind: "task",
     subject: "Send avtaleutkast",
-    at: "2026-11-18T10:21:00Z",
+    at: "2026-11-18",
     by: "kari",
     dueDate: "2026-11-28",
     assigneeId: "ola",
