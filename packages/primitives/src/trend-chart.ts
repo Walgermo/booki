@@ -227,6 +227,7 @@ function trendChartApi(context: PrimitiveContext<Options, TrendChartState, strin
 
   function drill(value: unknown, event?: Event) {
     if (value === null || value === undefined || value === "") {
+      if (!event && context.store.get().drill === null) return true;
       const ok = change("drill", null, { reason: "clear-drill", event });
       if (ok) refresh();
       return ok;
@@ -251,6 +252,7 @@ function trendChartApi(context: PrimitiveContext<Options, TrendChartState, strin
             latest: String(data.latest),
           });
     }
+    if (!event && context.store.get().drill === period) return true;
     const ok = change("drill", period, { reason: "drill", event });
     if (ok) refresh();
     return ok;

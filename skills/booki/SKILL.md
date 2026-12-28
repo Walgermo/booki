@@ -272,8 +272,7 @@ Take the first snapshot after the screen has rendered: `window.agent` exists bef
 has registered its controls.
 
 In Vite, `process` does not exist: replace the two checks with
-`import.meta.env.VITE_BOOKI_WEBMCP === "on"` and `import.meta.env.DEV`. `isHistoryRestoring`
-(imported where a change is saved, below) is not needed in this file.
+`import.meta.env.VITE_BOOKI_WEBMCP === "on"` and `import.meta.env.DEV`.
 
 ### Whose write it is
 
@@ -284,7 +283,7 @@ carries, and it must come from the change itself:
 <SupplierInvoiceInbox
   invoices={invoices}
   onInvoicesChange={(next, { source }) =>
-    save(next, source === "agent" && !isHistoryRestoring() ? "agent" : "person")
+    save(next, source === "agent" ? "agent" : "person")
   }
 />
 ```
@@ -292,9 +291,9 @@ carries, and it must come from the change itself:
 Every `on…Change` gets `{ reason, source }`, and a `Button` from `@ui-sdk/react/button`
 gives `onClick(event, { source })`. Don't keep an "agent is running" flag: the person can
 click while the agent's step waits for its pointer or for `allow`, and their click would
-be recorded as the agent's. An undo through `history` also reports `source: "agent"`, because
-the history puts the values back through the bridge; `isHistoryRestoring()` is true while it does, so
-the write is the person's. If the person's click changes the control first, the agent's
+be recorded as the agent's. Booki queues history restores, so the change reports
+`source: "programmatic"`. The audit trail uses `by` to identify the person who requested
+the restore. If the person's click changes the control first, the agent's
 waiting step then fails ("disabled now", or a refusal naming the new state): the person's
 action wins, and the agent reads the screen again. `save` sends the agent's writes with a token your server
 issued for the agent (short-lived, naming the person as `onBehalfOf`); the server never

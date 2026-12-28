@@ -1,4 +1,9 @@
-import { createHistory as createBridgeHistory, describeEntry, stageChanges } from "@ui-sdk/react/history";
+import {
+  createHistory as createBridgeHistory,
+  describeEntry,
+  stageChanges,
+  type HistoryEntry,
+} from "@ui-sdk/react/history";
 import { agentTools, createAgent, registerTools as registerBridgeTools } from "@ui-sdk/react/agent";
 import { elementOf } from "@ui-sdk/react/observe";
 import {
@@ -29,12 +34,10 @@ type AgentBridge = ReturnType<typeof createAgent>;
 const bridges = new WeakMap<AgentBridge, AgentBridge>();
 const bridgeOf = (agent: AgentBridge): AgentBridge => bridges.get(agent) ?? agent;
 
-/**
- * Who an undo running on a bridge is for. ui-sdk's history puts values back
- * through the bridge, so the change reports `source: "agent"`; this says it
- * was a person's undo.
- */
-const restorers = new WeakMap<AgentBridge, string>();
+// A restore can wait for permission while unrelated controls on the page keep changing.
+const restorers = new WeakMap<AgentBridge, { by: string; targets: Set<string> }>();
+const restoreTarget = (ref: string, key: string, value: unknown) =>
+  `${ref}.${key}:${typeof value}:${auditValue(value, Infinity)}`;
 let restoringCount = 0;
 
 /**
@@ -55,9 +58,7 @@ function inTurn<T>(bridge: AgentBridge, run: () => Promise<T>): Promise<T> {
 
 /**
  * True while a Booki history (`createBookiHistory`, `createHistory`) is putting
- * values back for an undo or a seek. Those changes report `source: "agent"`,
- * because ui-sdk restores through the bridge; check this in your own change
- * callback to record them as the person's undo, not the agent's work.
+ * values back for an undo or a seek. Queued restores report "programmatic".
  */
 function isHistoryRestoring(): boolean {
   return restoringCount > 0;
@@ -529,7 +530,7 @@ function changeText(key: string, value: unknown, previous: unknown): string {
 }
 
 /**
- * Subscribe to bridge changes and push audit rows when `source === "agent"`.
+ * Record agent changes and the changes a Booki history restores for a person.
  * Returns the unsubscribe function.
  */
 function attachAudit(
@@ -544,11 +545,11 @@ function attachAudit(
 
   const bridge = bridgeOf(agent);
   return agent.subscribe((change) => {
-    if (change.source !== "agent") return;
+    const restore = change.source === "programmatic" ? restorers.get(bridge) : undefined;
+    const undoneBy = restore?.targets.has(restoreTarget(change.ref, change.key, change.value)) ? restore.by : undefined;
+    if (!undoneBy && change.source !== "agent") return;
     // A value with secrets is reported on `<key>Shown`, the copy without them.
     const key = change.key.endsWith("Shown") ? change.key.slice(0, -"Shown".length) : change.key;
-    // An undo goes through the bridge too, but it is the person's.
-    const undoneBy = restorers.get(bridge);
     // The step a lone `act` ran, so the row says what the agent did, not only what changed.
     const step = undoneBy ? undefined : currentStep.get(bridge);
     push({
@@ -609,25 +610,45 @@ function createHistory(agent: AgentBridge, options: BookiHistoryOptions = {}) {
   const history = createBridgeHistory(bridge, rest);
   // Who it is for is read when the undo is asked for; it is marked when its turn starts,
   // after any agent turn already running or waiting on the same bridge.
-  const asPerson = <T>(run: () => Promise<T>): Promise<T> => {
+  type Mark = (entries: HistoryEntry[], target?: "previous" | "value") => void;
+  const asPerson = <T>(run: (mark: Mark) => Promise<T>): Promise<T> => {
     const who = (typeof by === "function" ? by() : by) || "person";
     return inTurn(bridge, async () => {
-      const before = restorers.get(bridge);
-      restorers.set(bridge, who);
+      const mark: Mark = (entries, target = "previous") => {
+        const targets = new Set<string>();
+        for (const entry of entries) {
+          if (entry.reverted || entry.redacted) continue;
+          targets.add(restoreTarget(entry.ref, entry.key, entry[target]));
+        }
+        restorers.set(bridge, { by: who, targets });
+      };
       restoringCount++;
       try {
-        return await run();
+        return await run(mark);
       } finally {
         restoringCount--;
-        if (before === undefined) restorers.delete(bridge);
-        else restorers.set(bridge, before);
+        restorers.delete(bridge);
       }
     });
   };
   return {
     ...history,
-    seek: (to: number) => asPerson(() => history.seek(to)),
-    undoSource: (source: string) => asPerson(() => history.undoSource(source)),
+    seek: (to: number) =>
+      asPerson((mark) => {
+        const from = history.position();
+        mark(history.entries().slice(Math.min(from, to), Math.max(from, to)), to > from ? "value" : "previous");
+        return history.seek(to);
+      }),
+    undoSource: (source: string) =>
+      asPerson((mark) => {
+        mark(
+          history
+            .entries()
+            .slice(0, history.position())
+            .filter((entry) => entry.source === source),
+        );
+        return history.undoSource(source);
+      }),
     /**
      * Undoes one entry, by id, only while it is still the latest applied change.
      * Checked when its turn runs, not when it is asked for: a change a person
@@ -635,7 +656,7 @@ function createHistory(agent: AgentBridge, options: BookiHistoryOptions = {}) {
      * refused (`history.later-changes`). An unknown id is refused with the ids there are.
      */
     undoEntry: (id: string) =>
-      asPerson(async () => {
+      asPerson(async (mark) => {
         const entries = history.entries();
         const index = entries.findIndex((item) => item.id === id);
         if (index < 0) {
@@ -645,6 +666,7 @@ function createHistory(agent: AgentBridge, options: BookiHistoryOptions = {}) {
           });
         }
         if (index !== history.position() - 1) throw historyMessages.error("history.later-changes", { id });
+        mark([entries[index]!]);
         return history.seek(index);
       }),
   };

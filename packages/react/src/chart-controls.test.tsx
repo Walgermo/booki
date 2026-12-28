@@ -194,6 +194,8 @@ describe("TrendChart", () => {
     });
 
     expect((await act("drill", ["2026-03"])).ok).toBe(true);
+    expect((await act("drill", ["2026-03"])).ok).toBe(true);
+    expect(onDrill).toHaveBeenCalledTimes(1);
     expect(entry().drilled).toEqual({
       period: "2026-03",
       values: [
@@ -378,6 +380,8 @@ describe("BarChart", () => {
     expect(entry()).toMatchObject({ limit: null, otherCount: 0 });
     expect(entry().rows.map((row: any) => row.id)).toEqual(["salaries", "rent", "software", "travel", "office"]);
     expect((await act("drill", ["travel"])).ok).toBe(true);
+    expect((await act("drill", ["travel"])).ok).toBe(true);
+    expect(onDrill).toHaveBeenCalledTimes(1);
     expect(entry().drilled).toMatchObject({ id: "travel", valueMinor: 150_00, sharePct: 5 });
     expect(onDrill).toHaveBeenCalledWith("travel", expect.objectContaining({ reason: "drill" }));
     // Folding travel away clears the drill.
@@ -566,6 +570,8 @@ describe("AgingChart", () => {
     ]);
 
     expect((await act("drill", ["31-60"])).ok).toBe(true);
+    expect((await act("drill", ["31-60"])).ok).toBe(true);
+    expect(onDrill).toHaveBeenCalledTimes(1);
     expect(entry().drilled).toEqual({
       bucket: "31-60",
       amountMinor: 300_00,
@@ -674,6 +680,8 @@ describe("CashflowWaterfall", () => {
       ["tax", 1100_00, 1050_00, "out"],
     ]);
     expect((await act("drill", ["rent"])).ok).toBe(true);
+    expect((await act("drill", ["rent"])).ok).toBe(true);
+    expect(onDrill).toHaveBeenCalledTimes(1);
     expect(entry().drilled).toMatchObject({ id: "rent", amountMinor: -200_00, startMinor: 1300_00, endMinor: 1100_00 });
     expect(onDrill).toHaveBeenCalledWith("rent", expect.objectContaining({ reason: "drill" }));
     expect((await act("drill", ["opening"])).error?.message).toBe(

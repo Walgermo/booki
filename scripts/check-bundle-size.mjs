@@ -7,15 +7,15 @@ const budgets = [
   {
     name: "AmountField",
     contents: 'export { AmountField } from "@booki-aui/react/amount-field";',
-    // UI SDK 0.1.0-beta.23 brings the measured initial bundle to 55,491 bytes, and the words of
-    // the country profiles in the other language (`language`) add 3 kB.
-    budget: 58 * 1024,
+    // With the same Booki build, UI SDK beta.23 → beta.26 adds 4,759 bytes here
+    // and 25,591 bytes to the base, mostly in the SDK's shared behaviors.
+    budget: 63 * 1024,
   },
   {
     // Every control any industry can use. A control that loads the whole message catalogue adds 48 kB.
     name: "The React base",
     contents: 'export * from "@booki-aui/react/base";',
-    budget: 475 * 1024,
+    budget: 500 * 1024,
   },
 ];
 
