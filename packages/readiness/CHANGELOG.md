@@ -1,5 +1,11 @@
 # @booki/readiness
 
+## 0.3.2
+
+### Patch Changes
+
+- [#259](https://github.com/Walgermo/booki/pull/259) [`9065043`](https://github.com/Walgermo/booki/commit/90650439e54c74110a6168f833591d589d069c05) Thanks [@Walgermo](https://github.com/Walgermo)! - Recognize person-only buttons while continuing to flag irreversible buttons that the bridge exposes without a gate.
+
 ## 0.3.1
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @booki/core
 
+## 0.6.6
+
+### Patch Changes
+
+- [#259](https://github.com/Walgermo/booki/pull/259) [`9065043`](https://github.com/Walgermo/booki/commit/90650439e54c74110a6168f833591d589d069c05) Thanks [@Walgermo](https://github.com/Walgermo)! - Add RecordPicker, ChangeReview, EvidenceViewer, TaxAllocation and ExchangeRateField. Track host saves and posting blockers, enter voucher lines from the keyboard, review month locks and maintain account mappings. Record control refusals through WebMCP with a separate browser gate.
+
 ## 0.6.5
 
 No changes in this release.
